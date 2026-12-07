@@ -9,3 +9,4 @@ keep_vars = true
 
 [vars]
 ALLOWED_ORIGIN = "https://xieyaozhong.github.io"
+GITHUB_CLIENT_ID = "Iv23limQrPWp3ozAubsi"

@@ -2,6 +2,6 @@
 // 設定步驟見 README 的「用 GitHub 登入」。兩個值都填好後，後台會顯示「用 GitHub 登入」按鈕；
 // 留空時只提供貼 Token 的連結方式。
 window.DURAS_ADMIN_LOGIN = {
-  clientId: '',   // GitHub App 的 Client ID，例如 Iv23li…
+  clientId: 'Iv23limQrPWp3ozAubsi',   // GitHub App duras-admin-xieyaozhong 的 Client ID
   tokenProxy: ''  // Cloudflare 登入中繼網址，例如 https://duras-github-login.你的帳號.workers.dev
 };
