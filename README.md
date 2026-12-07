@@ -34,6 +34,31 @@
 
 社群入口預留台灣 11 個、大陸 12 個，未提供帳號的入口標示即將開放。沒有假帳號或自動同步貼文。詢價內容由訪客確認後自行聯繫，不自動寄送；付款素材不等同線上收款或訂單系統。
 
+## 商品後台
+
+[開啟商品後台](https://xieyaozhong.github.io/DURAS/admin/)（手機、電腦皆可）。可切換台灣站／大陸站，在熟豆、生豆代烘、耳掛分類中新增、編輯、排序、下架或刪除商品。商品圖片可選：
+
+- **實拍照片**：在瀏覽器內縮小為最長 1400px 的 JPG，並移除拍攝地點等 EXIF 資訊後上傳到 `tw/assets/products/` 或 `cn/assets/products/`。
+- **內建圖示**：13 款原創線條圖示，定義在 `shared/product-icons.js`。
+- **品牌標籤**：原本的 DURAS 標籤樣式（舊商品的預設）。
+
+編輯時會即時顯示與官網相同的卡片預覽，也能預覽整頁。按「發布到官網」後，後台以一個 commit 寫入 `main`：該地區的 `catalog.js`、新照片、預先渲染的 7 個頁面，並移除不再使用的後台照片。GitHub Pages 約 1 分鐘內完成部署，後台會偵測並提示。若發布期間有人更新同一地區，後台會把自己的變更逐項合併到最新版本再寫入。
+
+### 連結 GitHub
+
+後台用 GitHub 的 Fine-grained personal access token 寫入儲存庫，Token 只存在使用者自己的瀏覽器（預設關閉分頁即清除，可選擇在這台裝置記住），不會寫進網站檔案。建立方式：
+
+1. 開啟 <https://github.com/settings/personal-access-tokens/new>。
+2. Repository access 選 **Only select repositories**，只勾選本儲存庫。
+3. Repository permissions → **Contents** 設為 **Read and write**。
+4. 產生後貼到後台的「連結 GitHub」。
+
+任何人都能打開後台頁面，但沒有寫入權限的 Token 就無法發布。人員異動時，到 GitHub 刪除對方的 Token 或移除協作者權限即可。
+
+### 商品資料欄位
+
+後台在既有欄位外會使用：`image`（`assets/products/` 下的照片路徑）、`icon`（`shared/product-icons.js` 的鍵名）、`hidden: true`（下架，資料保留但網站不顯示、不計數）、`originEn`（產地不在內建對照表時，卡片顯示的英文產地）。新商品 ID 由後台產生，建立後不再變更，詢價清單與品牌故事卡片都以 ID 連結；刪除或下架品牌故事遊戲連到的商品時，後台會提醒。
+
 ## 維護
 
 網站是純 HTML、CSS 與 JavaScript，無需安裝套件。
@@ -47,10 +72,15 @@
 | 各站 `app.js` | 頁面範本與互動 |
 | 各站 `site.css`、`premium.css` | 基礎與第二版視覺樣式 |
 | `scripts/prerender.mjs` | 更新 HTML 的靜態內容，方便搜尋引擎讀取 |
+| `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與商品後台共用，兩邊輸出一致 |
+| `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
+| `shared/product-icons.js` | 兩站與後台共用的內建商品圖示 |
 
 在 `platforms` 的對應項目填入官方 HTTPS `url`，或放入 `assets/` 圖片並填寫 `qr`。未填入的項目保持停用。跨平台內容可手動加入 `socialPosts`；自動同步需另行整合官方 API，公開檔案不可存放密碼或 Token。
 
-修改資料或頁面範本後，在儲存庫根目錄執行：
+預先渲染依賴 `app.js` 中的三個標記：`document.querySelector('#app').innerHTML=`、其後換行的 `const dialog=`，以及 `function renderCatalog(){`（單行）。調整 `app.js` 時請保留。
+
+手動修改資料或頁面範本後，在儲存庫根目錄執行：
 
 ```sh
 node scripts/prerender.mjs

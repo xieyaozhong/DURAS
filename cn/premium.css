@@ -7,3 +7,11 @@
 @media(prefers-reduced-motion:reduce){.taste-option,.coffee-emblem,.visual-discover,.hub-lanes a{transition:none}}
 
 @media(max-width:360px){.header-inner{gap:8px}.header .brand strong{font-size:23px;letter-spacing:.12em}.header .brand small{font-size:8px;letter-spacing:.12em}.header-actions{gap:8px}.menu-toggle{min-width:44px;min-height:44px;padding:10px}.header .bag{min-width:36px}.payment-grid{min-width:0}.payment-grid figure{min-width:0}}
+
+/* 後台上架：商品實拍照與內建圖示（shared/product-icons.js）。 */
+.coffee-emblem .product-icon{width:38px;height:38px;flex-shrink:0;margin:0 0 8px;stroke:var(--tone,var(--wine));stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.coffee-visual.has-photo:before{display:none}.coffee-visual.has-photo:after{width:auto;height:48%;top:auto;left:0;right:0;bottom:0;border:0;border-radius:0;background:linear-gradient(to top,#2219139c,#22191314 75%,transparent);z-index:1;pointer-events:none}
+.coffee-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}.coffee-visual.has-photo:hover .coffee-photo{transform:scale(1.035)}
+.coffee-visual.has-photo .coffee-no{display:none}.coffee-visual.has-photo .process-tag{z-index:2;background:#fcf9f1eb;border-color:transparent}.coffee-visual.has-photo .visual-origin,.coffee-visual.has-photo .visual-discover{z-index:2;color:#fffaf2}
+.dialog-photo{display:block;width:100%;max-height:46vh;aspect-ratio:4/3;object-fit:cover;margin:0 0 22px;background:#e4dcd2}
+@media(prefers-reduced-motion:reduce){.coffee-photo{transition:none}}
