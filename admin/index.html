@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#702b30">
+<title>商品後台｜DURAS</title>
+<link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
+<link rel="stylesheet" href="admin.css">
+<script defer src="../shared/product-icons.js"></script>
+<script defer src="../scripts/prerender-core.js"></script>
+<script defer src="admin.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand"><strong>DURAS</strong><span>商品後台</span></div>
+    <div class="region-switch" role="group" aria-label="選擇網站">
+      <button type="button" data-region="tw" aria-pressed="true">台灣站</button>
+      <button type="button" data-region="cn" aria-pressed="false">大陸站</button>
+    </div>
+    <button type="button" class="account-chip" id="account-button" aria-haspopup="dialog">
+      <span class="dot" aria-hidden="true"></span><span id="account-label">連結 GitHub</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <section class="notice" id="connect-notice" hidden>
+    <div>
+      <h2>要同步到官網，請先連結 GitHub</h2>
+      <p>不連結也可以先瀏覽、編輯草稿；按「發布到官網」時才需要。</p>
+    </div>
+    <button type="button" class="button" data-open-account>連結 GitHub</button>
+  </section>
+
+  <div class="page-title">
+    <div>
+      <p class="eyebrow" id="region-eyebrow">TAIWAN · 台灣站</p>
+      <h1>商品管理</h1>
+    </div>
+    <a class="text-link" id="site-link" href="../tw/coffee.html" target="_blank" rel="noopener">開啟官網精品咖啡頁 ↗</a>
+  </div>
+
+  <nav class="cat-tabs" id="cat-tabs" aria-label="商品分類"></nav>
+
+  <div class="toolbar">
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="搜尋商品名稱、產地或風味" aria-label="搜尋商品"></label>
+    <button type="button" class="button" id="add-product"><span aria-hidden="true">＋</span> 新增商品</button>
+  </div>
+
+  <p class="status-line" id="load-status" role="status">載入商品中⋯</p>
+  <ul class="product-list" id="product-list" aria-live="polite"></ul>
+  <div id="deleted-list"></div>
+</main>
+
+<footer class="publish-bar" id="publish-bar">
+  <div class="wrap publish-inner">
+    <p id="change-summary">沒有未發布的變更</p>
+    <div class="publish-actions">
+      <button type="button" class="button ghost" id="preview-page">預覽整頁</button>
+      <button type="button" class="button" id="publish" disabled>發布到官網</button>
+    </div>
+  </div>
+</footer>
+
+<dialog id="editor" class="sheet" aria-labelledby="editor-title">
+  <form method="dialog" id="editor-form" novalidate>
+    <header class="sheet-head">
+      <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
+      <h2 id="editor-title">新增商品</h2>
+      <button type="submit" class="button small" id="editor-save">完成</button>
+    </header>
+    <div class="sheet-body">
+      <p class="fine" id="editor-meta"></p>
+
+      <fieldset class="block">
+        <legend>商品圖片</legend>
+        <div class="segmented" role="radiogroup" aria-label="圖片類型">
+          <label><input type="radio" name="imageMode" value="photo"><span>實拍照片</span></label>
+          <label><input type="radio" name="imageMode" value="icon"><span>內建圖示</span></label>
+          <label><input type="radio" name="imageMode" value="label"><span>品牌標籤</span></label>
+        </div>
+        <div class="image-panel" data-panel="photo">
+          <div class="photo-drop" id="photo-preview"><span>尚未選擇照片</span></div>
+          <label class="button outline file-button">
+            <input type="file" id="photo-input" accept="image/*">
+            上傳或拍攝照片
+          </label>
+          <p class="fine">照片會在手機上自動縮小為最長 1400px 的 JPG，並移除拍攝地點等隱藏資訊後才上傳。</p>
+        </div>
+        <div class="image-panel" data-panel="icon">
+          <div class="icon-grid" id="icon-grid" role="radiogroup" aria-label="內建圖示"></div>
+        </div>
+        <div class="image-panel" data-panel="label">
+          <p class="fine">使用網站原本的 DURAS 品牌標籤，標籤上會顯示商品名稱與英文產地。</p>
+        </div>
+      </fieldset>
+
+      <details class="block preview-block" open>
+        <summary>官網卡片預覽</summary>
+        <iframe id="card-preview" title="官網商品卡片預覽"></iframe>
+      </details>
+
+      <fieldset class="block">
+        <legend>基本資料</legend>
+        <label class="field"><span>商品名稱 <b>*</b></span><input id="f-name" maxlength="60" required autocomplete="off"></label>
+        <div class="grid-2">
+          <label class="field"><span>產地</span><input id="f-origin" list="origin-list" maxlength="30" autocomplete="off"></label>
+          <label class="field"><span>卡片英文產地</span><input id="f-origin-en" maxlength="30" autocomplete="off" placeholder="依產地自動帶入"></label>
+          <label class="field"><span>品種</span><input id="f-variety" maxlength="40" autocomplete="off"></label>
+          <label class="field"><span>處理法</span><input id="f-process" list="process-list" maxlength="30" autocomplete="off"></label>
+          <label class="field"><span>海拔</span><input id="f-altitude" maxlength="30" autocomplete="off" placeholder="例如 1450–1750m"></label>
+          <label class="field" id="series-field"><span>系列</span><input id="f-series" maxlength="40" autocomplete="off"></label>
+        </div>
+        <datalist id="origin-list"></datalist>
+        <datalist id="process-list"></datalist>
+      </fieldset>
+
+      <fieldset class="block">
+        <legend>風味描述</legend>
+        <div class="chips" id="chips"><input id="chip-input" maxlength="30" autocomplete="off" placeholder="輸入一個風味後按 Enter" aria-label="新增風味描述"></div>
+        <p class="fine">前三個會顯示在商品卡片上；風味詞也決定卡片色調與「風味方向」篩選。可一次貼上用「、」分隔的多個風味。</p>
+      </fieldset>
+
+      <fieldset class="block" id="spec-block">
+        <legend>規格與價格</legend>
+        <div id="spec-rows"></div>
+        <button type="button" class="text-button" id="add-spec">＋ 新增規格</button>
+        <p class="fine" id="spec-hint"></p>
+      </fieldset>
+
+      <fieldset class="block" id="tier-block">
+        <legend>公斤級距（每公斤未稅單價）</legend>
+        <div id="tier-rows"></div>
+        <button type="button" class="text-button" id="add-tier">＋ 新增級距</button>
+        <p class="fine">網站會依「最低公斤數」排序，顯示為 1 至未滿 5 公斤、5 至未滿 30 公斤⋯。</p>
+      </fieldset>
+
+      <fieldset class="block">
+        <legend>上架狀態</legend>
+        <label class="switch"><input type="checkbox" id="f-visible" checked><span class="track" aria-hidden="true"></span><span>在官網顯示這個商品</span></label>
+        <p class="fine">關閉後商品資料會保留，但官網不會顯示（下架）。</p>
+      </fieldset>
+
+      <p class="form-error" id="editor-error" role="alert" hidden></p>
+
+      <div class="sheet-foot">
+        <button type="button" class="button danger-outline" id="delete-product">刪除商品</button>
+        <span class="fine">按「完成」先存成草稿，最後再一次發布。</span>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="account-dialog" class="sheet narrow" aria-labelledby="account-title">
+  <div class="sheet-head">
+    <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
+    <h2 id="account-title">連結 GitHub</h2>
+    <span></span>
+  </div>
+  <div class="sheet-body">
+    <div id="account-connected" hidden>
+      <p class="connected-as">已連線：<strong id="account-user"></strong></p>
+      <p class="fine" id="account-repo"></p>
+      <button type="button" class="button outline" id="sign-out">登出並清除 Token</button>
+    </div>
+    <form id="token-form">
+      <p>官網放在 GitHub 上。後台用你的 GitHub Token，把商品資料與照片直接寫回網站，約 1 分鐘後官網就會更新。</p>
+      <label class="field"><span>GitHub Token</span><input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_⋯" required></label>
+      <label class="check"><input type="checkbox" id="remember-token"> 在這台裝置記住（共用電腦請勿勾選）</label>
+      <p class="form-error" id="token-error" role="alert" hidden></p>
+      <button type="submit" class="button" id="token-submit">連結</button>
+    </form>
+    <details class="howto">
+      <summary>如何取得 Token？（約 2 分鐘）</summary>
+      <ol>
+        <li>用有這個網站儲存庫權限的 GitHub 帳號登入，打開 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">建立 Fine-grained token ↗</a>。</li>
+        <li><b>Token name</b> 填「DURAS 商品後台」，<b>Expiration</b> 建議選 90 天。</li>
+        <li><b>Repository access</b> 選 <i>Only select repositories</i>，只勾選 <code id="howto-repo">xieyaozhong/DURAS</code>。</li>
+        <li><b>Permissions → Repository permissions → Contents</b> 改成 <i>Read and write</i>。</li>
+        <li>按 <b>Generate token</b>，複製 <code>github_pat_</code> 開頭的字串，貼到上面。</li>
+      </ol>
+      <p class="fine">Token 只存在這個瀏覽器，不會寫進網站檔案。不再使用時，可到 GitHub 的 Token 頁面刪除。</p>
+    </details>
+    <details class="howto">
+      <summary>進階設定</summary>
+      <div class="grid-2">
+        <label class="field"><span>帳號（owner）</span><input id="set-owner" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>儲存庫（repo）</span><input id="set-repo" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>分支（branch）</span><input id="set-branch" autocomplete="off" spellcheck="false" placeholder="預設分支"></label>
+      </div>
+      <button type="button" class="button outline small" id="save-settings">儲存設定並重新載入</button>
+    </details>
+  </div>
+</dialog>
+
+<dialog id="publish-dialog" class="sheet narrow" aria-labelledby="publish-title">
+  <div class="sheet-head">
+    <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
+    <h2 id="publish-title">發布到官網</h2>
+    <span></span>
+  </div>
+  <div class="sheet-body">
+    <div id="publish-review">
+      <p>以下變更會同步到 <strong id="publish-region"></strong>：</p>
+      <ul class="change-list" id="publish-changes"></ul>
+      <button type="button" class="button wide" id="publish-confirm">確認發布</button>
+    </div>
+    <ol class="steps" id="publish-steps" hidden></ol>
+    <div id="publish-result" hidden></div>
+  </div>
+</dialog>
+
+<dialog id="preview-dialog" class="sheet full" aria-labelledby="preview-title">
+  <div class="sheet-head">
+    <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
+    <h2 id="preview-title">預覽整頁（含未發布的草稿）</h2>
+    <select id="preview-category" aria-label="預覽分類"></select>
+  </div>
+  <iframe id="page-preview" title="官網精品咖啡頁預覽"></iframe>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<noscript><p style="padding:24px">商品後台需要啟用 JavaScript。</p></noscript>
+</body>
+</html>
