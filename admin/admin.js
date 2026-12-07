@@ -33,7 +33,8 @@ const PROCESSES = {
   cn: ['日晒', '水洗', '蜜处理', '厌氧', '葡萄干蜜处理', '半水洗']
 };
 const PHOTO_MAX = 1400, PHOTO_QUALITY = 0.85, MAX_FILE_BYTES = 30 * 1024 * 1024;
-const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v1';
+const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1';
+const OAUTH_STATE_KEY = 'duras-admin-oauth-state', OAUTH_REMEMBER_KEY = 'duras-admin-oauth-remember', STASH_KEY = 'duras-admin-stash-v1';
 const safeImage = s => typeof s === 'string' && /^assets\/products\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(s) && !s.includes('..') ? s : '';
 const iconSvg = key => ICONS[key] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ICONS[key].svg}</svg>` : '';
 const fmt = n => Number(n).toLocaleString('zh-TW');
@@ -62,9 +63,36 @@ const tokenStore = {
   remembered() { try { return !!localStorage.getItem(TOKEN_KEY); } catch { return false; } }
 };
 
+// 「用 GitHub 登入」：admin/login-config.js 填入 GitHub App 的 Client ID 與 Cloudflare 登入中繼網址後啟用。
+const LOGIN_CONFIG = (() => {
+  const c = window.DURAS_ADMIN_LOGIN || {};
+  const clientId = typeof c.clientId === 'string' ? c.clientId.trim() : '';
+  const tokenProxy = typeof c.tokenProxy === 'string' ? c.tokenProxy.trim().replace(/\/+$/, '') : '';
+  return clientId && /^https:\/\//.test(tokenProxy) ? {clientId, tokenProxy} : null;
+})();
+const loginStore = {
+  get() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOGIN_KEY) || sessionStorage.getItem(LOGIN_KEY) || 'null');
+      return saved && saved.accessToken ? saved : null;
+    } catch { return null; }
+  },
+  set(login, remember) {
+    try {
+      const text = JSON.stringify(login);
+      sessionStorage.setItem(LOGIN_KEY, text);
+      if (remember) localStorage.setItem(LOGIN_KEY, text); else localStorage.removeItem(LOGIN_KEY);
+    } catch { /* 只保留在記憶體中 */ }
+  },
+  clear() { try { sessionStorage.removeItem(LOGIN_KEY); localStorage.removeItem(LOGIN_KEY); } catch { /* ignore */ } },
+  remembered() { try { return !!localStorage.getItem(LOGIN_KEY); } catch { return false; } }
+};
+const savedLogin = LOGIN_CONFIG ? loginStore.get() : null;
+
 const state = {
   settings: loadSettings(),
-  token: tokenStore.get(),
+  login: savedLogin,               // {accessToken, refreshToken, expiresAt, refreshExpiresAt}；用 Token 連結時為 null
+  token: savedLogin ? savedLogin.accessToken : tokenStore.get(),
   user: '',
   branch: '',
   canPush: null,
@@ -84,15 +112,20 @@ class ApiError extends Error {
 const encPath = path => path.split('/').map(encodeURIComponent).join('/');
 function explain(res, data) {
   const msg = (data && data.message) || '';
-  if (res.status === 401) return 'Token 無效或已過期，請重新連結 GitHub。';
-  if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub 暫時限制查詢次數，請稍候幾分鐘，或先連結 GitHub。';
-  if (res.status === 403) return 'Token 沒有寫入權限。請確認 Token 有選這個儲存庫，且 Contents 權限是「Read and write」。';
-  if (res.status === 404) return '找不到儲存庫或檔案。請確認 Token 有這個儲存庫的權限，或檢查「進階設定」。';
+  if (res.status === 401) return state.login ? 'GitHub 登入已過期，請重新登入。' : 'Token 無效或已過期，請重新連結 GitHub。';
+  if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub 暫時限制查詢次數，請稍候幾分鐘，或先登入 GitHub。';
+  if (res.status === 403) return state.login ? '你的 GitHub 帳號沒有這個網站的寫入權限，或 GitHub App 的 Contents 權限不是「Read and write」。' : 'Token 沒有寫入權限。請確認 Token 有選這個儲存庫，且 Contents 權限是「Read and write」。';
+  if (res.status === 404) return state.login ? '找不到儲存庫。請確認 GitHub App 已安裝到這個儲存庫（Install App → Only select repositories），且你的帳號有權限。' : '找不到儲存庫或檔案。請確認 Token 有這個儲存庫的權限，或檢查「進階設定」。';
   if (res.status === 409) return `儲存庫目前無法更新${msg ? '（' + msg + '）' : ''}。`;
   if (res.status === 422) return `網站在發布期間剛好被其他人更新${msg ? '（' + msg + '）' : ''}，請再發布一次。`;
   return `GitHub 回應錯誤 ${res.status}${msg ? '：' + msg : ''}`;
 }
-async function gh(path, {method = 'GET', body, raw = false} = {}) {
+async function gh(path, options = {}, retried = false) {
+  const {method = 'GET', body, raw = false} = options;
+  // GitHub App 的登入權杖約 8 小時到期，到期前自動換新。
+  if (!retried && state.login && state.login.expiresAt && Date.now() > state.login.expiresAt - 120000) {
+    try { await refreshLogin(); } catch { /* 交給下方請求回報 */ }
+  }
   const {owner, repo} = state.settings;
   const url = path.startsWith('https://') ? path : `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${path}`;
   const headers = {Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
@@ -105,6 +138,11 @@ async function gh(path, {method = 'GET', body, raw = false} = {}) {
     throw new ApiError(0, '網路連線失敗，請確認網路後再試一次。');
   }
   if (!res.ok) {
+    if (res.status === 401 && state.login && !retried) {
+      let refreshed = true;
+      try { await refreshLogin(); } catch { refreshed = false; }
+      if (refreshed) return gh(path, options, true);
+    }
     let data = {};
     try { data = await res.json(); } catch { /* 非 JSON 錯誤 */ }
     throw new ApiError(res.status, explain(res, data));
@@ -295,10 +333,16 @@ function renderBar() {
 function renderAccount() {
   const connected = !!(state.token && state.user);
   $('#account-button').classList.toggle('connected', connected);
-  $('#account-label').textContent = connected ? '@' + state.user : '連結 GitHub';
+  $('#account-label').textContent = connected ? '@' + state.user : LOGIN_CONFIG ? '用 GitHub 登入' : '連結 GitHub';
   $('#connect-notice').hidden = connected;
+  $('#notice-title').textContent = LOGIN_CONFIG ? '要同步到官網，請先用 GitHub 登入' : '要同步到官網，請先連結 GitHub';
+  $('#notice-connect').textContent = LOGIN_CONFIG ? '用 GitHub 登入' : '連結 GitHub';
   $('#account-connected').hidden = !connected;
-  $('#token-form').hidden = connected;
+  $('#login-section').hidden = connected || !LOGIN_CONFIG;
+  $('#token-area').hidden = connected || (!!LOGIN_CONFIG && !state.showTokenForm);
+  $('#show-token').hidden = !!state.showTokenForm;
+  $('#login-setup-hint').hidden = connected || !!LOGIN_CONFIG;
+  $('#account-method').textContent = state.login ? '登入方式：GitHub 登入（到期前自動續期）' : '登入方式：GitHub Token';
   $('#account-user').textContent = '@' + state.user;
   const {owner, repo} = state.settings;
   $('#account-repo').textContent = `儲存庫：${owner}/${repo}（${state.branch || '預設分支'}）` + (state.canPush === false ? '　⚠ 這個帳號沒有寫入權限' : '');
@@ -820,18 +864,162 @@ async function waitForLive(region, text, el) {
 /* ---------- 連結 GitHub ---------- */
 function openAccount(message) {
   renderAccount();
-  const error = $('#token-error');
+  const error = $('#account-error');
   error.textContent = message || '';
   error.hidden = !message;
-  $('#account-dialog').showModal();
+  $('#token-error').hidden = true;
+  if (!$('#account-dialog').open) $('#account-dialog').showModal();
 }
+function signOut() {
+  tokenStore.clear();
+  loginStore.clear();
+  state.token = ''; state.user = ''; state.login = null; state.canPush = null;
+  renderAccount();
+}
+
+const adminUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const randomState = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+function loginFromResponse(data) {
+  const now = Date.now();
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token || '',
+    expiresAt: data.expires_in ? now + data.expires_in * 1000 : 0,
+    refreshExpiresAt: data.refresh_token_expires_in ? now + data.refresh_token_expires_in * 1000 : 0
+  };
+}
+function loginError(code) {
+  const messages = {
+    access_denied: '已取消 GitHub 登入。',
+    bad_verification_code: '登入授權碼已失效，請再按一次「用 GitHub 登入」。',
+    bad_refresh_token: '登入已過期，請重新用 GitHub 登入。',
+    origin_not_allowed: '登入中繼不接受這個網址，請檢查 Cloudflare 的 ALLOWED_ORIGIN。',
+    not_configured: '登入中繼尚未設定 GitHub App 的 Client ID／Client secret。',
+    incorrect_client_credentials: 'GitHub App 的 Client ID 或 Client secret 不正確，請檢查 Cloudflare 的設定。',
+    redirect_uri_mismatch: 'GitHub App 的 Callback URL 與後台網址不一致。',
+    bad_redirect_uri: 'GitHub App 的 Callback URL 與後台網址不一致。'
+  };
+  return messages[code] || `GitHub 登入失敗${code ? '（' + code + '）' : ''}，請再試一次。`;
+}
+async function callLoginProxy(path, body) {
+  let res;
+  try {
+    res = await fetch(LOGIN_CONFIG.tokenProxy + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store'});
+  } catch {
+    throw new ApiError(0, '無法連到登入中繼，請稍後再試，或請管理員確認 login-config.js 的網址。');
+  }
+  let data = {};
+  try { data = await res.json(); } catch { /* 非 JSON */ }
+  if (!res.ok || !data.access_token) throw new ApiError(res.status || 400, loginError(data.error));
+  return data;
+}
+let refreshing = null;
+function refreshLogin() {
+  if (!LOGIN_CONFIG || !state.login || !state.login.refreshToken) return Promise.reject(new ApiError(401, 'GitHub 登入已過期，請重新登入。'));
+  if (!refreshing) {
+    const remember = loginStore.remembered();
+    refreshing = callLoginProxy('/refresh', {refresh_token: state.login.refreshToken})
+      .then(data => { state.login = loginFromResponse(data); state.token = state.login.accessToken; loginStore.set(state.login, remember); })
+      .catch(err => { signOut(); throw err; })
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+// 登入會離開後台到 GitHub 授權頁，先把未發布的草稿與照片暫存，回來後還原。
+const blobToDataUrl = blob => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+async function stashDrafts() {
+  const data = {};
+  for (const region of Object.keys(REGIONS)) if (state.data[region] && diff(region).length) data[region] = state.data[region];
+  try { sessionStorage.removeItem(STASH_KEY); } catch { return false; }
+  if (!Object.keys(data).length) return true;
+  const photos = {};
+  for (const [key, pending] of state.pending) if (!pending.published) photos[key] = await blobToDataUrl(pending.blob);
+  const stash = {region: state.region, category: state.category, data, photos};
+  try { sessionStorage.setItem(STASH_KEY, JSON.stringify(stash)); return true; }
+  catch {
+    try { sessionStorage.setItem(STASH_KEY, JSON.stringify({...stash, photos: {}})); } catch { /* 空間不足 */ }
+    return false;
+  }
+}
+async function restoreStash() {
+  let stash = null;
+  try { stash = JSON.parse(sessionStorage.getItem(STASH_KEY) || 'null'); sessionStorage.removeItem(STASH_KEY); } catch { return false; }
+  if (!stash || !stash.data) return false;
+  for (const region of Object.keys(REGIONS)) if (stash.data[region]) state.data[region] = stash.data[region];
+  for (const [key, dataUrl] of Object.entries(stash.photos || {})) {
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      state.pending.set(key, {blob, url: URL.createObjectURL(blob), published: false});
+    } catch { /* 照片需重新上傳 */ }
+  }
+  if (REGIONS[stash.region]) state.region = stash.region;
+  if (CATS[stash.category]) state.category = stash.category;
+  return true;
+}
+
+let leavingForLogin = false;
+async function startLogin() {
+  if (!LOGIN_CONFIG) { openAccount(); return; }
+  const loginState = randomState();
+  try {
+    sessionStorage.setItem(OAUTH_STATE_KEY, loginState);
+    sessionStorage.setItem(OAUTH_REMEMBER_KEY, $('#login-remember').checked ? '1' : '0');
+  } catch {
+    openAccount('這個瀏覽器不允許暫存登入狀態（可能是無痕模式），請改用一般視窗。');
+    return;
+  }
+  const stashed = await stashDrafts();
+  if (!stashed && !confirm('尚未發布的照片太大無法暫存，登入回來後需要重新上傳。要繼續登入嗎？')) return;
+  const url = new URL('https://github.com/login/oauth/authorize');
+  url.searchParams.set('client_id', LOGIN_CONFIG.clientId);
+  url.searchParams.set('redirect_uri', adminUrl());
+  url.searchParams.set('state', loginState);
+  leavingForLogin = true;
+  location.assign(url.href);
+}
+async function handleLoginCallback() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('code') && !params.has('error')) return null;
+  let expected = '', remember = true;
+  try {
+    expected = sessionStorage.getItem(OAUTH_STATE_KEY) || '';
+    remember = sessionStorage.getItem(OAUTH_REMEMBER_KEY) !== '0';
+    sessionStorage.removeItem(OAUTH_STATE_KEY);
+    sessionStorage.removeItem(OAUTH_REMEMBER_KEY);
+  } catch { /* ignore */ }
+  history.replaceState(null, '', adminUrl() + location.hash);
+  if (params.get('error')) return loginError(params.get('error'));
+  if (!LOGIN_CONFIG) return null;
+  if (!expected || params.get('state') !== expected) return '登入驗證失敗，請再按一次「用 GitHub 登入」。';
+  try {
+    const data = await callLoginProxy('/token', {code: params.get('code'), redirect_uri: adminUrl()});
+    tokenStore.clear();
+    state.login = loginFromResponse(data);
+    state.token = state.login.accessToken;
+    loginStore.set(state.login, remember);
+    return '';
+  } catch (err) {
+    return err.message;
+  }
+}
+
 async function connect(token, remember) {
-  state.token = token;
+  if (token !== undefined) {
+    loginStore.clear();
+    state.login = null;
+    state.token = token;
+  }
   const [user, repo] = await Promise.all([gh('https://api.github.com/user'), gh('')]);
   state.user = user.login;
   state.branch = state.settings.branch || repo.default_branch;
   state.canPush = repo.permissions ? !!repo.permissions.push : null;
-  tokenStore.set(token, remember);
+  if (token !== undefined) tokenStore.set(token, remember);
   // 未連結時讀到的是已發布版本；沒有草稿的地區改讀儲存庫最新版本。
   for (const region of Object.keys(REGIONS)) {
     if (state.data[region] && !diff(region).length) {
@@ -859,6 +1047,7 @@ document.addEventListener('click', event => {
     renderAll();
     return;
   }
+  if (el.hasAttribute('data-login') || el.id === 'notice-connect') { if (LOGIN_CONFIG) startLogin(); else openAccount(); return; }
   if (el.hasAttribute('data-open-account') || el.id === 'account-button') { openAccount(); return; }
   if (el.hasAttribute('data-close')) {
     const dialog = el.closest('dialog');
@@ -882,10 +1071,13 @@ document.addEventListener('click', event => {
     case 'publish': openPublish(); break;
     case 'publish-confirm': runPublish(); break;
     case 'sign-out':
-      tokenStore.clear();
-      state.token = ''; state.user = ''; state.canPush = null;
+      signOut();
+      toast('已登出，這個瀏覽器不再保存登入資訊。');
+      break;
+    case 'show-token':
+      state.showTokenForm = true;
       renderAccount();
-      toast('已登出，這個瀏覽器不再保存 Token。');
+      $('#token-input').focus();
       break;
     case 'save-settings': {
       const settings = {owner: $('#set-owner').value.trim(), repo: $('#set-repo').value.trim(), branch: $('#set-branch').value.trim()};
@@ -947,7 +1139,7 @@ $('#token-form').addEventListener('submit', async event => {
     if (state.canPush === false) { error.textContent = '已連線，但這個帳號對儲存庫沒有寫入權限，無法發布。'; error.hidden = false; }
     else $('#account-dialog').close();
   } catch (err) {
-    state.token = ''; state.user = '';
+    state.token = ''; state.user = ''; state.login = null;
     error.textContent = err.message;
     error.hidden = false;
   } finally {
@@ -961,6 +1153,7 @@ $$('dialog').forEach(dialog => dialog.addEventListener('click', event => {
   if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
 }));
 window.addEventListener('beforeunload', event => {
+  if (leavingForLogin) return;
   if (Object.keys(REGIONS).some(region => diff(region).length)) { event.preventDefault(); event.returnValue = ''; }
 });
 
@@ -969,15 +1162,19 @@ window.addEventListener('beforeunload', event => {
   if (!PR) { setStatus('缺少 scripts/prerender-core.js，後台無法運作。', true); return; }
   renderAccount();
   fetch('../our-story/assets/blessings.js', {cache: 'no-cache'}).then(r => r.ok ? r.text() : '').then(text => { state.blessings = text; }).catch(() => {});
+  const loginMessage = await handleLoginCallback();
+  const restored = await restoreStash();
   if (state.token) {
-    try { await connect(state.token, tokenStore.remembered()); }
-    catch (err) {
-      if (err.status === 401) tokenStore.clear();
-      state.token = ''; state.user = '';
-      toast(err.message);
+    try {
+      await connect();
+      if (loginMessage === '') toast(`已用 GitHub 登入：@${state.user}${restored ? '，草稿已還原' : ''}`);
+    } catch (err) {
+      signOut();
+      openAccount(err.message);
     }
     renderAccount();
   }
-  await showRegion('tw');
+  if (loginMessage) openAccount(loginMessage);
+  await showRegion(state.region);
 })();
 })();
