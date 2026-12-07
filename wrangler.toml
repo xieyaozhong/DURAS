@@ -1,0 +1,11 @@
+# Cloudflare Workers：只部署「用 GitHub 登入」的登入中繼，不影響 GitHub Pages 官網。
+# 在 Cloudflare 匯入本儲存庫時，專案名稱請填 duras-github-login（必須與下方 name 相同）。
+# GITHUB_CLIENT_SECRET 請在 Cloudflare → 這個 Worker → Settings → Variables and Secrets 以 Secret 新增，切勿寫在這裡。
+name = "duras-github-login"
+main = "cloudflare/github-login-worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+keep_vars = true
+
+[vars]
+ALLOWED_ORIGIN = "https://xieyaozhong.github.io"

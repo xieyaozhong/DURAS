@@ -66,12 +66,16 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 
 **2. 建立 Cloudflare 登入中繼**（免費方案即可）
 
-1. 登入 <https://dash.cloudflare.com> → Workers & Pages → Create → Create Worker，名稱例如 `duras-github-login` → Deploy。
-2. Edit code，把 `cloudflare/github-login-worker.js` 的內容整段貼上 → Deploy。
-3. Settings → Variables and Secrets 新增：`GITHUB_CLIENT_ID`（Text，填 Client ID）、`GITHUB_CLIENT_SECRET`（**Secret**，填 client secret）、`ALLOWED_ORIGIN`（Text，填 `https://xieyaozhong.github.io`）。
+儲存庫根目錄的 `wrangler.toml` 只會部署 `cloudflare/github-login-worker.js`，不影響官網。
+
+1. 登入 <https://dash.cloudflare.com> → Workers & Pages → Create → 匯入 Git 儲存庫，選 `xieyaozhong/DURAS`。
+2. 專案名稱填 **`duras-github-login`**（必須與 `wrangler.toml` 的 `name` 相同），組建命令留空，部署命令保持 `npx wrangler deploy` → 部署。
+3. 部署完成後，到這個 Worker 的 Settings → Variables and Secrets 新增 `GITHUB_CLIENT_SECRET`，類型選 **Secret**。`ALLOWED_ORIGIN` 已寫在 `wrangler.toml`；`GITHUB_CLIENT_ID` 會在第 3 步一併寫進去。
 4. 記下 Worker 網址，例如 `https://duras-github-login.你的帳號.workers.dev`。
 
-**3. 填入 `admin/login-config.js`**：`clientId` 填 Client ID、`tokenProxy` 填 Worker 網址，commit 到 `main`。兩個值都不是機密。部署後後台就會出現「用 GitHub 登入」。
+不想連結儲存庫也可以改用「從 Hello World 開始」建立 Worker，把 `cloudflare/github-login-worker.js` 整段貼上，並手動新增 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ALLOWED_ORIGIN` 三個變數。
+
+**3. 填入 Client ID 與 Worker 網址**：`admin/login-config.js` 的 `clientId` 填 Client ID、`tokenProxy` 填 Worker 網址；`wrangler.toml` 的 `[vars]` 加上 `GITHUB_CLIENT_ID = "Client ID"`。兩個值都不是機密，commit 到 `main` 後，官網與 Cloudflare 會各自自動部署，後台就會出現「用 GitHub 登入」。
 
 ### 用 Token 連結（備用）
 
@@ -105,6 +109,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
 | `admin/login-config.js` | 「用 GitHub 登入」的 Client ID 與登入中繼網址 |
 | `cloudflare/github-login-worker.js` | GitHub 登入中繼（部署在 Cloudflare Workers） |
+| `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
 | `shared/product-icons.js` | 兩站與後台共用的內建商品圖示 |
 
 在 `platforms` 的對應項目填入官方 HTTPS `url`，或放入 `assets/` 圖片並填寫 `qr`。未填入的項目保持停用。跨平台內容可手動加入 `socialPosts`；自動同步需另行整合官方 API，公開檔案不可存放密碼或 Token。
