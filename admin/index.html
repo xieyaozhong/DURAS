@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="admin.css">
 <script defer src="../shared/product-icons.js"></script>
 <script defer src="../scripts/prerender-core.js"></script>
+<script defer src="login-config.js"></script>
 <script defer src="admin.js"></script>
 </head>
 <body>
@@ -30,10 +31,10 @@
 <main class="wrap" id="main">
   <section class="notice" id="connect-notice" hidden>
     <div>
-      <h2>要同步到官網，請先連結 GitHub</h2>
-      <p>不連結也可以先瀏覽、編輯草稿；按「發布到官網」時才需要。</p>
+      <h2 id="notice-title">要同步到官網，請先連結 GitHub</h2>
+      <p>不登入也可以先瀏覽、編輯草稿；按「發布到官網」時才需要。</p>
     </div>
-    <button type="button" class="button" data-open-account>連結 GitHub</button>
+    <button type="button" class="button" id="notice-connect">連結 GitHub</button>
   </section>
 
   <div class="page-title">
@@ -162,11 +163,21 @@
     <span></span>
   </div>
   <div class="sheet-body">
+    <p class="form-error" id="account-error" role="alert" hidden></p>
     <div id="account-connected" hidden>
       <p class="connected-as">已連線：<strong id="account-user"></strong></p>
+      <p class="fine" id="account-method"></p>
       <p class="fine" id="account-repo"></p>
-      <button type="button" class="button outline" id="sign-out">登出並清除 Token</button>
+      <button type="button" class="button outline" id="sign-out">登出</button>
     </div>
+    <div id="login-section" hidden>
+      <p>用你平常的 GitHub 帳號登入。會先打開 GitHub 授權頁，同意後自動回到後台，尚未發布的草稿會保留。</p>
+      <button type="button" class="button wide login-button" data-login>用 GitHub 登入</button>
+      <label class="check"><input type="checkbox" id="login-remember" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
+      <p class="fine">只有對這個網站儲存庫有寫入權限的 GitHub 帳號能發布。</p>
+      <button type="button" class="text-button" id="show-token">改用 Token 連結</button>
+    </div>
+    <div id="token-area">
     <form id="token-form">
       <p>官網放在 GitHub 上。後台用你的 GitHub Token，把商品資料與照片直接寫回網站，約 1 分鐘後官網就會更新。</p>
       <label class="field"><span>GitHub Token</span><input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_⋯" required></label>
@@ -185,6 +196,8 @@
       </ol>
       <p class="fine">Token 只存在這個瀏覽器，不會寫進網站檔案。不再使用時，可到 GitHub 的 Token 頁面刪除。</p>
     </details>
+    <p class="fine" id="login-setup-hint" hidden>想讓大家直接「用 GitHub 登入」、不必貼 Token？管理員依 README 的「用 GitHub 登入」設定一次即可。</p>
+    </div>
     <details class="howto">
       <summary>進階設定</summary>
       <div class="grid-2">

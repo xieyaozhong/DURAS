@@ -44,7 +44,40 @@
 
 編輯時會即時顯示與官網相同的卡片預覽，也能預覽整頁。按「發布到官網」後，後台以一個 commit 寫入 `main`：該地區的 `catalog.js`、新照片、預先渲染的 7 個頁面，並移除不再使用的後台照片。GitHub Pages 約 1 分鐘內完成部署，後台會偵測並提示。若發布期間有人更新同一地區，後台會把自己的變更逐項合併到最新版本再寫入。
 
-### 連結 GitHub
+### 用 GitHub 登入（建議）
+
+設定一次後，工作人員在後台按「用 GitHub 登入」，用平常的 GitHub 帳號授權即可發布，不必貼 Token。只有對本儲存庫有寫入權限的帳號能發布。登入約 8 小時到期，後台會自動續期；登入前尚未發布的草稿與照片會暫存，回來後還原。
+
+GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換，所以需要一個免費的小型登入中繼（`cloudflare/github-login-worker.js`）。Client secret 只放在中繼，不會進到網站。
+
+**1. 建立 GitHub App**（<https://github.com/settings/apps/new>）
+
+| 欄位 | 填寫 |
+|---|---|
+| GitHub App name | 任何未被使用的名稱，例如 `DURAS 商品後台 xieyaozhong` |
+| Homepage URL | `https://xieyaozhong.github.io/DURAS/` |
+| Callback URL | `https://xieyaozhong.github.io/DURAS/admin/` |
+| Expire user authorization tokens | 保持勾選 |
+| Webhook → Active | **取消勾選** |
+| Repository permissions → Contents | **Read and write** |
+| Where can this GitHub App be installed? | Only on this account |
+
+建立後記下 **Client ID**，按 **Generate a new client secret** 並複製 secret（只顯示一次）。再到左側 **Install App** → Install → **Only select repositories** → 選本儲存庫。
+
+**2. 建立 Cloudflare 登入中繼**（免費方案即可）
+
+儲存庫根目錄的 `wrangler.toml` 只會部署 `cloudflare/github-login-worker.js`，不影響官網。
+
+1. 登入 <https://dash.cloudflare.com> → Workers & Pages → Create → 匯入 Git 儲存庫，選 `xieyaozhong/DURAS`。
+2. 專案名稱填 **`duras-github-login`**（必須與 `wrangler.toml` 的 `name` 相同），組建命令留空，部署命令保持 `npx wrangler deploy` → 部署。
+3. 部署完成後，到這個 Worker 的 Settings → Variables and Secrets 新增 `GITHUB_CLIENT_SECRET`，類型選 **Secret**。`ALLOWED_ORIGIN` 已寫在 `wrangler.toml`；`GITHUB_CLIENT_ID` 會在第 3 步一併寫進去。
+4. 記下 Worker 網址，例如 `https://duras-github-login.你的帳號.workers.dev`。
+
+不想連結儲存庫也可以改用「從 Hello World 開始」建立 Worker，把 `cloudflare/github-login-worker.js` 整段貼上，並手動新增 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ALLOWED_ORIGIN` 三個變數。
+
+**3. 填入 Client ID 與 Worker 網址**：`admin/login-config.js` 的 `clientId` 填 Client ID、`tokenProxy` 填 Worker 網址；`wrangler.toml` 的 `[vars]` 加上 `GITHUB_CLIENT_ID = "Client ID"`。兩個值都不是機密，commit 到 `main` 後，官網與 Cloudflare 會各自自動部署，後台就會出現「用 GitHub 登入」。
+
+### 用 Token 連結（備用）
 
 後台用 GitHub 的 Fine-grained personal access token 寫入儲存庫，Token 只存在使用者自己的瀏覽器（預設關閉分頁即清除，可選擇在這台裝置記住），不會寫進網站檔案。建立方式：
 
@@ -74,6 +107,9 @@
 | `scripts/prerender.mjs` | 更新 HTML 的靜態內容，方便搜尋引擎讀取 |
 | `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與商品後台共用，兩邊輸出一致 |
 | `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
+| `admin/login-config.js` | 「用 GitHub 登入」的 Client ID 與登入中繼網址 |
+| `cloudflare/github-login-worker.js` | GitHub 登入中繼（部署在 Cloudflare Workers） |
+| `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
 | `shared/product-icons.js` | 兩站與後台共用的內建商品圖示 |
 
 在 `platforms` 的對應項目填入官方 HTTPS `url`，或放入 `assets/` 圖片並填寫 `qr`。未填入的項目保持停用。跨平台內容可手動加入 `socialPosts`；自動同步需另行整合官方 API，公開檔案不可存放密碼或 Token。

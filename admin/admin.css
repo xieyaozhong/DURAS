@@ -171,6 +171,8 @@ dialog::backdrop{background:#1b1410a6;backdrop-filter:blur(3px)}
 
 /* Account & publish */
 .connected-as{font-size:16px;margin:0 0 4px}
+.login-button{margin:14px 0 12px;font-size:16px;min-height:50px}
+#login-section>p:first-child{margin-top:0}
 .howto{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
 .howto summary{cursor:pointer;font-weight:600;font-size:14px}
 .howto ol{padding-left:20px;font-size:14px;line-height:1.8;margin:10px 0 0}
