@@ -108,11 +108,23 @@
       <fieldset class="block">
         <legend>基本資料</legend>
         <label class="field"><span>商品名稱 <b>*</b></span><input id="f-name" maxlength="60" required autocomplete="off"></label>
+        <div class="field quick-field">
+          <label for="f-origin"><span>產地</span></label>
+          <input id="f-origin" list="origin-list" maxlength="30" autocomplete="off" placeholder="點下方選項，或直接輸入">
+          <div class="picks" data-pick-for="f-origin" data-key="origin" data-mode="single" aria-label="常用產地"></div>
+        </div>
+        <div class="field quick-field">
+          <label for="f-variety"><span>品種</span></label>
+          <input id="f-variety" maxlength="40" autocomplete="off" placeholder="可多選，例如 卡杜拉＋卡杜艾">
+          <div class="picks" data-pick-for="f-variety" data-key="variety" data-mode="multi" aria-label="常用品種（可多選）"></div>
+        </div>
+        <div class="field quick-field">
+          <label for="f-process"><span>處理法</span></label>
+          <input id="f-process" list="process-list" maxlength="30" autocomplete="off" placeholder="點下方選項，或直接輸入">
+          <div class="picks" data-pick-for="f-process" data-key="process" data-mode="single" aria-label="常用處理法"></div>
+        </div>
         <div class="grid-2">
-          <label class="field"><span>產地</span><input id="f-origin" list="origin-list" maxlength="30" autocomplete="off"></label>
           <label class="field"><span>卡片英文產地</span><input id="f-origin-en" maxlength="30" autocomplete="off" placeholder="依產地自動帶入"></label>
-          <label class="field"><span>品種</span><input id="f-variety" maxlength="40" autocomplete="off"></label>
-          <label class="field"><span>處理法</span><input id="f-process" list="process-list" maxlength="30" autocomplete="off"></label>
           <label class="field"><span>海拔</span><input id="f-altitude" maxlength="30" autocomplete="off" placeholder="例如 1450–1750m"></label>
           <label class="field" id="series-field"><span>系列</span><input id="f-series" maxlength="40" autocomplete="off"></label>
         </div>
@@ -123,7 +135,8 @@
       <fieldset class="block">
         <legend>風味描述</legend>
         <div class="chips" id="chips"><input id="chip-input" maxlength="30" autocomplete="off" placeholder="輸入一個風味後按 Enter" aria-label="新增風味描述"></div>
-        <p class="fine">前三個會顯示在商品卡片上；風味詞也決定卡片色調與「風味方向」篩選。可一次貼上用「、」分隔的多個風味。</p>
+        <p class="fine">點下方的常用風味即可加入，再點一次移除；也可以直接輸入，一次貼上用「、」分隔的多個風味。前三個會顯示在商品卡片上，風味詞也決定卡片色調與「風味方向」篩選。</p>
+        <div class="note-picks" id="note-picks" aria-label="常用風味"></div>
       </fieldset>
 
       <fieldset class="block" id="spec-block">

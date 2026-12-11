@@ -32,6 +32,28 @@ const PROCESSES = {
   tw: ['日曬', '水洗', '蜜處理', '厭氧', '葡萄乾蜜處理', '半水洗'],
   cn: ['日晒', '水洗', '蜜处理', '厌氧', '葡萄干蜜处理', '半水洗']
 };
+// 快捷選單的常用詞。實際顯示時，會把目前商品已用過的詞排在前面，再補上這些常用詞。
+const VARIETIES = {
+  tw: ['藝伎', '帕卡瑪拉', '波旁', '粉紅波旁', '卡杜拉', '卡杜艾', '紅卡度艾', '黃卡杜艾', '帕卡斯', '鐵比卡', '帕萊內馬', '原生種', 'SL28', 'SL34'],
+  cn: ['瑰夏', '艺伎', '帕卡马拉', '波旁', '粉红波旁', '卡杜拉', '卡杜艾', '红卡度艾', '黄卡杜艾', '帕卡斯', '铁皮卡', '帕莱内马', '原生种', 'SL28', 'SL34']
+};
+// 風味分組對應官網的四個「風味方向」，另加口感與酸質。
+const FLAVOR_GROUPS = {
+  tw: [
+    ['花香・茶感', ['花香', '白花', '茉莉花', '橙花', '玫瑰', '接骨木', '佛手柑', '紅茶', '烏龍茶', '伯爵茶']],
+    ['明亮果韻', ['柑橘', '檸檬', '香橙', '橘子醬', '葡萄柚', '莓果', '藍莓', '覆盆子', '草莓', '葡萄', '楊桃', '山竹', '桃子香', '杏桃', '西洋梨', '李子', '梅子', '甜瓜', '熱帶水果', '百香果', '芒果', '蘋果']],
+    ['堅果・可可', ['堅果', '杏仁', '榛果', '可可', '可可茶', '巧克力', '黑巧克力', '牛奶巧克力']],
+    ['蜂蜜・糖香', ['蜂蜜', '焦糖', '紅糖', '黑糖', '棕糖', '黃糖', '蔗糖甜', '楓糖', '太妃糖', '香草', '奶油']],
+    ['口感・酸質', ['口感飽和', '飽滿立體', '濃郁絲滑', '果汁感', '乾淨', '圓潤', '明亮的酸值', '清爽的果酸', '柑橘酸甜', '尾韻悠長', '酒釀發酵香氣']]
+  ],
+  cn: [
+    ['花香・茶感', ['花香', '白花', '茉莉花', '橙花', '玫瑰', '接骨木', '佛手柑', '红茶', '乌龙茶', '伯爵茶']],
+    ['明亮果韵', ['柑橘', '柠檬', '香橙', '橘子酱', '葡萄柚', '莓果', '蓝莓', '覆盆子', '草莓', '葡萄', '杨桃', '山竹', '桃子香', '杏桃', '西洋梨', '李子', '梅子', '甜瓜', '热带水果', '百香果', '芒果', '苹果']],
+    ['坚果・可可', ['坚果', '杏仁', '榛果', '可可', '可可茶', '巧克力', '黑巧克力', '牛奶巧克力']],
+    ['蜂蜜・糖香', ['蜂蜜', '焦糖', '红糖', '黑糖', '棕糖', '黄糖', '蔗糖甜', '枫糖', '太妃糖', '香草', '奶油']],
+    ['口感・酸质', ['口感饱和', '饱满立体', '浓郁丝滑', '果汁感', '干净', '圆润', '明亮的酸值', '清爽的果酸', '柑橘酸甜', '尾韵悠长', '酒酿发酵香气']]
+  ]
+};
 const PHOTO_MAX = 1400, PHOTO_QUALITY = 0.85, MAX_FILE_BYTES = 30 * 1024 * 1024;
 const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1';
 const OAUTH_STATE_KEY = 'duras-admin-oauth-state', OAUTH_REMEMBER_KEY = 'duras-admin-oauth-remember', STASH_KEY = 'duras-admin-stash-v1';
@@ -439,6 +461,69 @@ function renderChips() {
   const input = $('#chip-input');
   $$('#chips .chip').forEach(chip => chip.remove());
   edit.notes.forEach((note, i) => input.insertAdjacentHTML('beforebegin', `<span class="chip${i < 3 ? ' top3' : ''}">${esc(note)}<button type="button" data-chip="${i}" aria-label="移除 ${esc(note)}">×</button></span>`));
+  $$('#note-picks [data-note-pick]').forEach(b => b.setAttribute('aria-pressed', String(edit.notes.includes(b.dataset.notePick))));
+}
+
+/* ---------- 快捷選單 ---------- */
+const splitMulti = text => String(text || '').split(/\s*[＋+、,，\/]\s*/).map(s => s.trim()).filter(Boolean);
+// 目前這個地區所有商品（含草稿）用過的值，依使用次數排序。
+function usedValues(region, key, multi) {
+  const d = state.data[region], count = new Map();
+  if (!d) return [];
+  for (const source of [d.draft, d.catalog]) for (const {key: k} of Object.values(CATS)) for (const p of source[k] || []) {
+    const raw = p[key];
+    const values = Array.isArray(raw) ? raw : multi ? splitMulti(raw) : [raw];
+    for (const v of values) if (typeof v === 'string' && v.trim()) count.set(v.trim(), (count.get(v.trim()) || 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).map(([v]) => v);
+}
+function pickOptions(region, key) {
+  const defaults = key === 'origin' ? ORIGINS[region] : key === 'process' ? PROCESSES[region] : VARIETIES[region];
+  return [...new Set([...usedValues(region, key, key === 'variety'), ...defaults])].slice(0, 30);
+}
+function syncPicks(box) {
+  const input = $('#' + box.dataset.pickFor);
+  const current = box.dataset.mode === 'multi' ? splitMulti(input.value) : [input.value.trim()];
+  $$('[data-pick]', box).forEach(b => b.setAttribute('aria-pressed', String(current.includes(b.dataset.pick))));
+}
+// 風味：常用詞依分組顯示；目前商品用過、但不在常用詞裡的，依字面歸到最接近的分組。
+function noteGroups(region) {
+  const groups = FLAVOR_GROUPS[region].map(([label, items]) => ({label, items: [...items]}));
+  const known = new Set(groups.flatMap(g => g.items));
+  const other = {label: region === 'cn' ? '其他（目前商品用过）' : '其他（目前商品用過）', items: []};
+  const rules = [/花|茶/, /果|柑|橘|莓|桃|檸|柠|檬|葡萄|梨|李|梅|瓜|芒|蘋|苹|楊|杨|山竹|橙/, /堅|坚|巧克力|可可|杏仁|榛/, /糖|蜜|甜|香草|奶|焦/, /口感|酸|滑|飽|饱|醇|乾淨|干净|尾韻|尾韵|發酵|发酵/];
+  for (const note of usedValues(region, 'notes')) {
+    if (known.has(note)) continue;
+    const i = rules.findIndex(r => r.test(note));
+    (i >= 0 ? groups[i] : other).items.push(note);
+  }
+  return other.items.length ? [...groups, other] : groups;
+}
+function renderPicks() {
+  for (const box of $$('#editor .picks[data-pick-for]')) {
+    box.innerHTML = pickOptions(edit.region, box.dataset.key).map(v => `<button type="button" class="pick" data-pick="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join('');
+    syncPicks(box);
+  }
+  $('#note-picks').innerHTML = noteGroups(edit.region).map(g => `<div class="pick-group"><b>${esc(g.label)}</b><div class="picks">${g.items.map(v => `<button type="button" class="pick" data-note-pick="${esc(v)}" aria-pressed="${edit.notes.includes(v)}">${esc(v)}</button>`).join('')}</div></div>`).join('');
+}
+function choosePick(button) {
+  const box = button.closest('.picks[data-pick-for]'), input = $('#' + box.dataset.pickFor), value = button.dataset.pick;
+  if (box.dataset.mode === 'multi') {
+    const list = splitMulti(input.value), i = list.indexOf(value);
+    if (i >= 0) list.splice(i, 1); else list.push(value);
+    input.value = list.join('＋');
+  } else {
+    input.value = input.value.trim() === value ? '' : value;
+  }
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+}
+function toggleNote(value) {
+  const i = edit.notes.indexOf(value);
+  if (i >= 0) edit.notes.splice(i, 1);
+  else if (edit.notes.length >= 12) { toast('風味最多 12 個，請先移除一個。'); return; }
+  else edit.notes.push(value);
+  renderChips();
+  schedulePreview();
 }
 function addChips(text) {
   const parts = String(text).split(/[、,，;；\n]+/).map(s => s.trim()).filter(Boolean);
@@ -494,6 +579,7 @@ function openEditor(id) {
   $('#chip-input').value = '';
   renderImagePanels();
   renderChips();
+  renderPicks();
   edit.snapshot = JSON.stringify(readForm(true).product);
   $('#card-preview').srcdoc = '';
   editor.showModal();
@@ -1061,6 +1147,8 @@ document.addEventListener('click', event => {
     return;
   }
   if (el.dataset.chip && edit) { edit.notes.splice(Number(el.dataset.chip), 1); renderChips(); schedulePreview(); return; }
+  if (el.dataset.pick !== undefined && edit) { choosePick(el); return; }
+  if (el.dataset.notePick !== undefined && edit) { toggleNote(el.dataset.notePick); return; }
   if (el.hasAttribute('data-remove-row')) { el.closest('.spec-row').remove(); refreshRemoveButtons(); schedulePreview(); return; }
   switch (el.id) {
     case 'add-product': openEditor(null); break;
@@ -1110,6 +1198,8 @@ $('#chip-input').addEventListener('blur', event => {
 });
 $('#editor-form').addEventListener('input', event => {
   if (event.target.id === 'f-origin') updateOriginPlaceholder();
+  const pickBox = event.target.id && $(`.picks[data-pick-for="${event.target.id}"]`);
+  if (pickBox) syncPicks(pickBox);
   if (event.target.id !== 'photo-input') schedulePreview();
 });
 $('#editor-form').addEventListener('change', event => {
