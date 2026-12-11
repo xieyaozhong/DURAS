@@ -265,7 +265,7 @@ function swapPending(region, html) {
 }
 function previewDoc(region, page, body, css = '') {
   const base = new URL(`../${region}/`, location.href).href;
-  return `<!doctype html><html lang="${REGIONS[region].lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}" target="_blank"><link rel="stylesheet" href="site.css"><link rel="stylesheet" href="premium.css"><style>html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--paper)}a,button{pointer-events:none}${css}</style></head><body data-region="${region}" data-page="${page}">${body}</body></html>`;
+  return `<!doctype html><html lang="${REGIONS[region].lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}" target="_blank"><link rel="stylesheet" href="site.css"><link rel="stylesheet" href="premium.css"><link rel="stylesheet" href="../shared/polish.css"><style>html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--paper)}a,button{pointer-events:none}${css}</style></head><body data-region="${region}" data-page="${page}">${body}</body></html>`;
 }
 
 /* ---------- 畫面 ---------- */

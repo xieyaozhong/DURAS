@@ -32,3 +32,7 @@
 @media(max-width:760px){.arrival-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.arrivals{padding-block:42px}.arrival-heading{gap:10px}.arrival-heading h2{font-size:32px}.arrival-stamp{display:none}.arrival-grid{grid-template-columns:1fr;gap:16px}.arrival-no{display:flex}.arrival-no span{display:inline;margin:0}.arrival-card{padding:22px}.arrival-card h3{margin-top:14px}.arrival-notes{min-height:0}.arrival-prices dd{font-size:21px}.arrival-prices{gap:12px}.arrival-bottom{display:block}.arrival-bottom .read{margin-top:15px}}
 @media(max-width:400px){.arrival-prices{grid-template-columns:1fr;gap:8px}.arrival-prices>div{display:flex;align-items:center;justify-content:space-between;gap:16px}.arrival-prices dd{margin:0}}
+
+/* 質感修飾：標題平衡斷行，內文避免單字成行。 */
+h1,h2,h3{text-wrap:balance}
+p,li{text-wrap:pretty}
