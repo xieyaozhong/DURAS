@@ -111,6 +111,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `cloudflare/github-login-worker.js` | GitHub 登入中繼（部署在 Cloudflare Workers） |
 | `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
 | `shared/product-icons.js` | 兩站與後台共用的內建商品圖示 |
+| `shared/polish.css` | 兩站共用的質感修飾層（標題斷行、商品卡對齊、標籤紙感、手機精選左右滑動），載入於 `premium.css` 之後 |
 
 在 `platforms` 的對應項目填入官方 HTTPS `url`，或放入 `assets/` 圖片並填寫 `qr`。未填入的項目保持停用。跨平台內容可手動加入 `socialPosts`；自動同步需另行整合官方 API，公開檔案不可存放密碼或 Token。
 

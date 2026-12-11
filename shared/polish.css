@@ -1,0 +1,140 @@
+/* DURAS 質感修飾層：台灣站與大陸站共用，載入於 site.css、premium.css 之後。
+   只調整呈現（字距、行斷、對齊、層次、紙感），不改內容與版面結構；要還原，移除頁面 <head> 中這一行即可。 */
+
+:root {
+  color-scheme: light;
+  accent-color: var(--wine);
+  /* 英文小標用拉丁字型優先，避免撇號等符號落到中文字型而變成全形。 */
+  --latin: "Avenir Next", "Helvetica Neue", "Segoe UI", Arial, var(--sans);
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .29 0 0 0 0 .21 0 0 0 .075 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- 文字 ---------- */
+body { font-kerning: normal; text-rendering: optimizeLegibility; font-synthesis: none; }
+::selection { background: var(--wine); color: #fffaf2; }
+
+/* 標題：平衡斷行，避免最後一行只剩「結。」這種孤字。 */
+h1, h2, h3,
+.coffee-emblem strong,
+.dialog-content h2 {
+  text-wrap: balance;
+}
+/* 由 app.js 依逗號切出的片語：盡量整段換行。 */
+.phrase { display: inline-block; }
+/* 內文：避免段落最後一行只剩一兩個字。 */
+p, li, .notes, figcaption { text-wrap: pretty; hanging-punctuation: allow-end; }
+
+/* 英文小標：拉丁字型、較輕的字重，作為輔助資訊而不搶標題。 */
+.eyebrow,
+.coffee-no,
+.visual-origin,
+.image-caption,
+.coffee-emblem span,
+.coffee-emblem em {
+  font-family: var(--latin);
+}
+.eyebrow { font-weight: 500; }
+
+/* 深色區塊上的淺色字，在 macOS 上改用灰階平滑，筆畫不會發胖。 */
+.hero, .hero-v2, .contact-banner, .topbar {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 價格與數字一律等高齊線，欄位對得齊。 */
+.price, .tier-table, .tier-prices, .green-arrival, .count, #result-count { font-variant-numeric: lining-nums tabular-nums; }
+
+/* ---------- 商品卡：DURAS 標籤是整站最有辨識度的元素 ---------- */
+
+/* 所有卡片的圖區同高，列與列的品名、價格對齊（原本每列第一張較矮）。 */
+.coffee-grid > .coffee-card .coffee-visual { height: 300px; }
+.catalog-layout .coffee-grid > .coffee-card .coffee-visual { height: 280px; }
+
+/* 標籤做成印刷卡紙：細紙紋、內框壓線、貼近桌面的分層陰影。 */
+.coffee-emblem {
+  background-color: #fcf9f1;
+  background-image: var(--paper-grain);
+  outline: 1px solid #a8977a38;
+  outline-offset: -7px;
+  box-shadow:
+    0 1px 1px #3f302412,
+    0 4px 8px -3px #3f30241f,
+    12px 22px 30px -10px #3f30243d;
+}
+.coffee-visual:hover .coffee-emblem,
+.coffee-visual:focus-visible .coffee-emblem {
+  box-shadow:
+    0 1px 1px #3f302412,
+    0 8px 14px -4px #3f302424,
+    16px 30px 40px -12px #3f302447;
+}
+.coffee-emblem b { font-family: Georgia, "Times New Roman", serif; }
+/* 長品名（例如「龍津壕13號精品咖啡豆」）縮小一級，不再壓到豆形圖示或溢出標籤。 */
+.coffee-emblem strong.is-long,
+.catalog-layout .coffee-emblem strong.is-long { font-size: 14px; line-height: 1.45; letter-spacing: .01em; }
+
+/* 長品名會撐高內容，豆形圖示與內建圖示不得被壓扁。 */
+.coffee-emblem .bean-mark, .coffee-emblem .product-icon { flex-shrink: 0; }
+
+/* 同一列的卡片等高，價格列一律貼齊卡片底部；風味描述多一行時不會讓價格參差。 */
+.coffee-grid > .coffee-card { display: flex; flex-direction: column; }
+.coffee-grid > .coffee-card .card-foot { margin-top: auto; }
+
+/* 商品資訊：品名是主角，風味次之。 */
+.coffee-card h3 { text-wrap: balance; }
+.coffee-card .notes { color: var(--muted); }
+
+/* 未標價（洽詢）改為安靜的一行字；有標價的品項維持大字價格。 */
+.price .price-inquiry {
+  font: 500 14px/1.6 var(--sans);
+  letter-spacing: .06em;
+  color: var(--ink);
+}
+.price:has(.price-inquiry) small,
+.catalog-layout .price:has(.price-inquiry) small { margin-top: 2px; }
+
+/* 圓形箭頭按鈕：滑過時填色，點按區維持 44px 以上。 */
+.round-link { min-width: 44px; min-height: 44px; transition: background-color .2s, color .2s, border-color .2s; }
+.round-link:hover { background: var(--ink); border-color: var(--ink); color: #fffaf2; }
+
+/* ---------- 社群：尚未開放的平台不要看起來像壞掉的連結 ---------- */
+.platform-card:has(.status:not(.live)) { background: transparent; border-style: dashed; }
+.platform-card:has(.status:not(.live)):hover { border-color: var(--line); }
+.platform-card:has(.status:not(.live)) .platform-icon { opacity: .55; }
+.social-preview a.is-pending { background: transparent; }
+.social-preview a.is-pending small { color: var(--muted); }
+.social-preview a.is-pending .arrow { visibility: hidden; }
+
+/* ---------- 手機 ---------- */
+@media (max-width: 560px) {
+  /* 單欄卡片的圖區降低，讓一個畫面看得到圖與價格。 */
+  .coffee-grid > .coffee-card .coffee-visual,
+  .catalog-layout .coffee-grid > .coffee-card .coffee-visual { height: 236px; margin-bottom: 18px; }
+  .coffee-grid > .coffee-card .coffee-emblem { width: 128px; height: 164px; padding: 16px 11px; }
+  .coffee-grid > .coffee-card .coffee-emblem b { font-size: 18px; }
+  .coffee-grid > .coffee-card .coffee-emblem strong { font-size: 15px; }
+  .coffee-grid > .coffee-card .coffee-emblem strong.is-long { font-size: 13px; }
+
+  /* 首頁精選改為左右滑動，露出下一張提示還有更多，三張不必往下滑三個畫面。 */
+  .home-featured .coffee-grid {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    gap: 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    margin-inline: -24px;
+    padding: 0 24px 8px;
+    scroll-padding-inline: 24px;
+    scrollbar-width: none;
+  }
+  .home-featured .coffee-grid::-webkit-scrollbar { display: none; }
+  .home-featured .coffee-grid > .coffee-card { scroll-snap-align: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coffee-emblem, .round-link { transition: none; }
+  .home-featured .coffee-grid { scroll-behavior: auto; }
+}
