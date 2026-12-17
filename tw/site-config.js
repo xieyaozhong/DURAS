@@ -1,4 +1,5 @@
 // 官方平台設定：填入完整 https 網址；沒有帳號時保留 null。
+// handle 是平台上的帳號 ID（LINE 需填 @ 開頭的 ID，網站會用它開啟對話並帶入詢價內容）。
 // socialPosts 格式：{platform, title, summary, url}；只放品牌已確認的內容。
 window.DURAS_SITE = {
   "region": "tw",
@@ -26,8 +27,9 @@ window.DURAS_SITE = {
       "mark": "L",
       "category": "service",
       "description": "選豆諮詢、訂購聯繫與服務消息。",
-      "url": null,
-      "qr": null
+      "handle": "@688qnldb",
+      "url": "https://line.me/R/ti/p/%40688qnldb",
+      "qr": "assets/line-qr.svg"
     },
     {
       "id": "facebook",
