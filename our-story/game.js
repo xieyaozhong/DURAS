@@ -1,6 +1,7 @@
 /* DURAS — a self-contained, keyboard-playable three-pair memory game. */
 (() => {
   'use strict';
+  const NE="<svg class=\"ico-ne\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.35\"><path d=\"M4.5 11.5l7-7M6 4.5h5.5V10\"/></svg>";
   function mount() {
     const root = document.getElementById('coffee-game-root');
     if (!root || root.dataset.ready === 'true') return;
@@ -33,7 +34,7 @@
         <div class="dg-board" role="group" aria-label="${t('六張風味記憶牌','六张风味记忆牌')}" aria-describedby="dg-rules"></div>
         <div class="dg-progress"><span class="dg-attempts"></span><span class="dg-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
         <p class="dg-status" role="status" aria-live="polite" aria-atomic="true"></p>
-        <div class="dg-actions"><button type="button" class="dg-start"></button><button type="button" class="dg-draw" disabled>${t('抽一張咖啡祝福卡','抽一张咖啡祝福卡')} <span aria-hidden="true">↗</span></button></div>
+        <div class="dg-actions"><button type="button" class="dg-start"></button><button type="button" class="dg-draw" disabled>${t('抽一張咖啡祝福卡','抽一张咖啡祝福卡')} ${NE}</button></div>
       </div>
       <div class="dg-result" hidden></div>`;
     const $ = sel => root.querySelector(sel);
@@ -113,8 +114,8 @@
       const bean=node('p','dg-bean',data.bean);bean.append(node('small','dg-bean-notes',notes));
       const quote=node('blockquote','dg-quote');const es=node('p','',pick.es);es.lang='es';quote.append(es,node('p','dg-translation',data.translation));
       const cited=typeof pick.source==='string'?pick.source:pick.source?.url;
-      if(cited){try {const url=new URL(cited);if(url.protocol==='https:'){const a=node('a','dg-source',t('諺語出處（西文 PDF）','谚语出处（西语 PDF）')+' ↗');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';quote.append(a);}}catch{/* Source may be a bibliographic note, rather than a URL. */}}
-      const shop=node('a','dg-shop',t('查看這款咖啡：','查看这款咖啡：')+data.bean+' ↗');shop.href='../'+region+'/coffee.html?bean='+encodeURIComponent(data.id);
+      if(cited){try {const url=new URL(cited);if(url.protocol==='https:'){const a=node('a','dg-source',t('諺語出處（西文 PDF）','谚语出处（西语 PDF）')+' ');a.insertAdjacentHTML('beforeend',NE);a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';quote.append(a);}}catch{/* Source may be a bibliographic note, rather than a URL. */}}
+      const shop=node('a','dg-shop',t('查看這款咖啡：','查看这款咖啡：')+data.bean+' ');shop.insertAdjacentHTML('beforeend',NE);shop.href='../'+region+'/coffee.html?bean='+encodeURIComponent(data.id);
       body.append(node('div','dg-card-kicker',t('你的咖啡祝福卡','你的咖啡祝福卡')),head,bean,node('p','dg-meaning',data.meaning),quote,shop);card.append(rail,body);
       const share=node('div','dg-share');const copy=node('button','dg-copy',t('複製這份祝福','复制这份祝福'));copy.type='button';const note=node('p','dg-copy-note');note.setAttribute('role','status');
       copied=[data.title,data.bean+' · '+notes,data.meaning,pick.es,data.translation,shop.href].join('\n');

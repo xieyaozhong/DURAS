@@ -1,4 +1,6 @@
 // DURAS 商品後台：在瀏覽器裡編輯 tw／cn 的 catalog.js，並透過 GitHub API 一次寫回儲存庫。
+const NE = "<svg class=\"ico-ne\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.35\"><path d=\"M4.5 11.5l7-7M6 4.5h5.5V10\"/></svg>";
+const WARN_ICON = "<svg class=\"ico-warn\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.35\"><path d=\"M8 2.6 14.2 13.4H1.8L8 2.6Z\"/><path d=\"M8 6.6v3.2\"/><circle cx=\"8\" cy=\"11.6\" r=\".35\" fill=\"currentColor\"/></svg>";
 // GitHub Pages 會在寫入後自動重新部署，官網約一分鐘內更新。Token 只存在使用者自己的瀏覽器。
 (() => {
 'use strict';
@@ -345,7 +347,8 @@ function renderAccount() {
   $('#account-method').textContent = state.login ? '登入方式：GitHub 登入（到期前自動續期）' : '登入方式：GitHub Token';
   $('#account-user').textContent = '@' + state.user;
   const {owner, repo} = state.settings;
-  $('#account-repo').textContent = `儲存庫：${owner}/${repo}（${state.branch || '預設分支'}）` + (state.canPush === false ? '　⚠ 這個帳號沒有寫入權限' : '');
+  $('#account-repo').textContent = `儲存庫：${owner}/${repo}（${state.branch || '預設分支'}）`;
+  if (state.canPush === false) $('#account-repo').insertAdjacentHTML('beforeend', '　' + WARN_ICON + '這個帳號沒有寫入權限');
   $('#howto-repo').textContent = `${owner}/${repo}`;
   $('#set-owner').value = owner;
   $('#set-repo').value = repo;
@@ -826,7 +829,7 @@ async function runPublish() {
       for (const key of result.uploaded) { const p = state.pending.get(key); if (p) p.published = true; }
       renderAll();
       const site = new URL(`../${region}/coffee.html`, location.href).href;
-      resultEl.innerHTML = `<div class="result ok"><p><strong>已同步到 GitHub。</strong>${result.merged ? '發布前也一併合併了其他人剛剛的更新。' : ''}</p><p class="live" id="live-status">官網部署中，通常 1 分鐘內完成⋯</p><a class="button wide" href="${esc(site)}" target="_blank" rel="noopener">開啟官網精品咖啡頁 ↗</a></div>`;
+      resultEl.innerHTML = `<div class="result ok"><p><strong>已同步到 GitHub。</strong>${result.merged ? '發布前也一併合併了其他人剛剛的更新。' : ''}</p><p class="live" id="live-status">官網部署中，通常 1 分鐘內完成⋯</p><a class="button wide" href="${esc(site)}" target="_blank" rel="noopener">開啟官網精品咖啡頁 ${NE}</a></div>`;
       resultEl.hidden = false;
       waitForLive(region, result.catalogText, $('#live-status'));
       return;

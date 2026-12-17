@@ -15,3 +15,6 @@
 .coffee-visual.has-photo .coffee-no{display:none}.coffee-visual.has-photo .process-tag{z-index:2;background:#fcf9f1eb;border-color:transparent}.coffee-visual.has-photo .visual-origin,.coffee-visual.has-photo .visual-discover{z-index:2;color:#fffaf2}
 .dialog-photo{display:block;width:100%;max-height:46vh;aspect-ratio:4/3;object-fit:cover;margin:0 0 22px;background:#e4dcd2}
 @media(prefers-reduced-motion:reduce){.coffee-photo{transition:none}}
+
+/* 線條圖示（取代 emoji 符號） */
+svg.ico-ne{display:inline-block;width:.82em;height:.82em;vertical-align:-.04em;fill:none;stroke:currentColor;stroke-width:1.35;flex-shrink:0;overflow:visible}.taste-orbit svg.flavor-icon{width:66%;height:66%;stroke-width:1}.taste-arrow svg.ico-ne,.social-preview .arrow svg.ico-ne{width:16px;height:16px}.community-asterisk svg{display:block;width:1em;height:1em;stroke-width:.75}.platform-icon svg.mark-icon{width:1.4em;height:1.4em;stroke-width:1.2}.hub-lanes b svg.ico-ne{stroke-width:1.1}

@@ -229,3 +229,5 @@ code{background:#efe8dc;padding:1px 5px;border-radius:4px;font-size:13px;overflo
   .preview-block iframe{height:500px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+svg.ico-ne{display:inline-block;width:.82em;height:.82em;vertical-align:-.04em;fill:none;stroke:currentColor;stroke-width:1.35;flex-shrink:0;overflow:visible}
+svg.ico-warn{width:1.05em;height:1.05em;vertical-align:-.15em;stroke-width:1.35;margin-right:3px;color:#a5462f}
