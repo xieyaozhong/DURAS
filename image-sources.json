@@ -26,5 +26,60 @@
     "file": "coffee-detail.jpg",
     "photographer": "Ricardo Díaz",
     "usage": "Decorative coffee still-life photography; not represented as DURAS product photography"
+  },
+  {
+    "file": "shared/cup.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "咖啡杯情境主圖，非品牌實拍。"
+  },
+  {
+    "file": "shared/cherries.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "咖啡果情境主圖，非品牌實拍。"
+  },
+  {
+    "file": "shared/brew.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "手沖咖啡情境主圖，非品牌實拍。"
+  },
+  {
+    "file": "shared/taiwan.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "台灣站入口插畫，非品牌實拍。"
+  },
+  {
+    "file": "shared/mainland.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "中國大陸站入口插畫，非品牌實拍。"
+  },
+  {
+    "file": "shared/floral.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "風味導覽或商品標籤插畫，非品牌實拍。"
+  },
+  {
+    "file": "shared/fruity.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "風味導覽或商品標籤插畫，非品牌實拍。"
+  },
+  {
+    "file": "shared/nutty.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "風味導覽或商品標籤插畫，非品牌實拍。"
+  },
+  {
+    "file": "shared/sweet.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "風味導覽或商品標籤插畫，非品牌實拍。"
+  },
+  {
+    "file": "shared/arabica.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "風味導覽或商品標籤插畫，非品牌實拍。"
+  },
+  {
+    "file": "shared/citrus.webp",
+    "source": "OpenAI ImageGen",
+    "usage": "風味導覽或商品標籤插畫，非品牌實拍。"
   }
 ]

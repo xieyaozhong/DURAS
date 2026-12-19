@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 140 140">
+  <defs>
+    <path id="top" d="M17 70a53 53 0 0 1 106 0"/>
+    <path id="bottom" d="M9 70a61 61 0 0 0 122 0"/>
+    <g id="leaf">
+      <path d="M0 0C-9-8-11-19-3-29Q0-33 0-39C2-34 8-30 8-23C11-12 5-5 0 0Z"/>
+      <path d="M0 0Q2-13 0-31M1-8l5-10M1-15l5-10M1-22l3-7M0-7l-6-9M1-14l-7-10M0-21l-4-6"/>
+    </g>
+    <g id="berry">
+      <ellipse rx="7.4" ry="8.4"/>
+      <path d="M-4-5q-3 4-1 8M-3 3l1 2M-1-7h2"/>
+    </g>
+  </defs>
+  <g fill="#f8e6c6" font-family="Georgia, 'Times New Roman', serif" font-size="11.7" letter-spacing="2.05" text-anchor="middle">
+    <text><textPath xlink:href="#top" startOffset="50%">ENJOY COFFEE</textPath></text>
+    <text><textPath xlink:href="#bottom" startOffset="50%">ENJOY LIFE</textPath></text>
+    <path d="m12 65 1.7 4 4 1-4 1.5-1.7 4-1.5-4L6 70l4.5-1zm116 0 1.7 4 4 1-4 1.5-1.7 4-1.5-4L122 70l4.5-1z"/>
+  </g>
+  <g fill="none" stroke="#f8e6c6" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="70" cy="70" r="46" stroke-width=".65"/>
+    <g stroke-width="1.25" transform="rotate(31 70 70)">
+      <path d="M67 109q8-39 2-65m2 20-11-6m11-3 9-7m-9 32-19-2m19-11 14-1"/>
+      <use xlink:href="#leaf" transform="translate(68 54) rotate(-12) scale(.73 .64)"/>
+      <use xlink:href="#leaf" transform="translate(77 51) rotate(39) scale(.72 .67)"/>
+      <use xlink:href="#leaf" transform="translate(63 60) rotate(-53) scale(.97 .87)"/>
+      <use xlink:href="#leaf" transform="translate(55 77) rotate(-84) scale(.74 .67)"/>
+      <use xlink:href="#leaf" transform="translate(85 66) rotate(69) scale(.88 .71)"/>
+      <use xlink:href="#leaf" transform="translate(84 68) rotate(112) scale(.77 .74)"/>
+      <use xlink:href="#berry" transform="translate(60 69) rotate(-27) scale(.87)"/>
+      <use xlink:href="#berry" transform="translate(77 62) rotate(20) scale(.76)"/>
+      <use xlink:href="#berry" transform="translate(78 76) rotate(54)"/>
+      <use xlink:href="#berry" transform="translate(61 86) rotate(-142)"/>
+      <use xlink:href="#berry" transform="translate(77 92) rotate(146) scale(.91)"/>
+    </g>
+  </g>
+</svg>
