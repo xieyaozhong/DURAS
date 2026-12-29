@@ -1478,17 +1478,22 @@ $('#search').addEventListener('keydown', event => { if (event.key === 'Enter') e
 /* 清單上直接改價 */
 const productList = $('#product-list');
 const priceTarget = el => el.dataset && el.dataset.price != null ? listItems().find(p => p.id === el.dataset.id) : null;
-// 點進價格就全選，直接打新的；一開始打字就不再選，手機慢半拍時才不會把剛打的數字蓋掉
+// 點進價格就全選，直接打新的。不能在 focusin 當下就選：Safari 放開手指時會取消選取，新舊數字會接在一起。
+// 手機慢半拍、還沒選到就開始打時，第一個按鍵先補選；開始打之後就不再選，才不會把剛打的數字蓋掉
 let fresh = null;
 const selectFresh = el => { if (fresh === el && document.activeElement === el) el.select(); };
 productList.addEventListener('focusin', event => {
   const el = event.target;
   if (!priceTarget(el) || refocusing) return;
   fresh = el;
-  el.select();
   setTimeout(() => selectFresh(el), 0);
 });
-productList.addEventListener('click', event => { selectFresh(event.target); });
+productList.addEventListener('pointerdown', event => { if (event.target === document.activeElement) fresh = null; }, true);   // 再點一次是要移動游標
+productList.addEventListener('keydown', event => {
+  if (event.target !== fresh || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key.length === 1 || event.key === 'Unidentified' || event.keyCode === 229) selectFresh(event.target);
+  fresh = null;
+}, true);
 productList.addEventListener('input', event => {
   const el = event.target, p = priceTarget(el);
   if (!p) return;
@@ -1515,6 +1520,8 @@ productList.addEventListener('keydown', event => {
   const all = $$('[data-price]', productList), next = all[all.indexOf(event.target) + 1];
   if (next) next.focus(); else event.target.blur();
 });
+// Android 長按商品圖不跳「複製圖片」選單（iPhone 由 CSS 處理）
+document.addEventListener('contextmenu', event => { if (event.pointerType && event.pointerType !== 'mouse' && event.target.closest('button, .item, .tool-link, .site-link')) event.preventDefault(); });
 productList.addEventListener('pointerdown', event => {
   const grip = event.target.closest('[data-grip]');
   if (!grip || event.button) return;
