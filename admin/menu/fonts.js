@@ -1,6 +1,6 @@
 // 豆單產生器：字體清單與載入。
 // 字體都是 SIL OFL 授權，可商用、可印刷。只向 Google Fonts 要「豆單上用到的字」，每套約 70 KB；連不上時改用 jsDelivr 的整套切片。
-import {COVER, SYMBOLS} from './cover.js?v=20261229g';
+import {COVER, SYMBOLS} from './cover.js?v=20261229h';
 
 const one = [400, 400];
 // tw / cn：繁體、簡體豆單各用哪一套；沒有列出的地區代表該字體缺字太多，不提供。w = [一般, 粗體]
@@ -93,8 +93,9 @@ async function google(face, name, chars) {
 }
 async function cdn(face, name, chars) {
   if (!face.cdn) {
-    const base = `https://cdn.jsdelivr.net/npm/@fontsource/${slug(face.g)}@6/`;
-    const css = await (await fetchOk(`${base}${face.w}.css`)).text();
+    // 大陸有些網路連不到 cdn 主站，換 jsDelivr 的另一個入口
+    let base, css;
+    for (const host of ['cdn', 'fastly']) try { base = `https://${host}.jsdelivr.net/npm/@fontsource/${slug(face.g)}@6/`; css = await (await fetchOk(`${base}${face.w}.css`)).text(); break; } catch (e) { if (host === 'fastly') throw e; }
     const st = document.createElement('style');
     st.textContent = css.replace(/font-family:\s*'[^']+'/g, `font-family:'${name}'`).replace(/font-weight:\s*\d+/g, 'font-weight:400').replace(/url\(\.\//g, `url(${base}`);
     document.head.append(st); face.cdn = true;

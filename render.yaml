@@ -1,0 +1,22 @@
+# 大陸的備用入口（Render 免費靜態網站）。
+# 大陸連不到 workers.dev，業主在大陸時，後台會自動改連這裡，由它把 /box 原封不動轉給 Cloudflare 的登入中繼。
+# 內容在瀏覽器就用登入中繼的公鑰加密（見 cloudflare/box.js），Render 看不到帳號密碼，也不保存任何資料。
+# 開通方式見 README 的「大陸的備用入口」。改了名稱，admin/login-config.js 的 entrance 也要跟著改。
+services:
+  - type: web
+    runtime: static
+    name: duras-login
+    buildCommand: echo ok
+    staticPublishPath: ./cloudflare/entrance
+    buildFilter:
+      paths:
+        - cloudflare/entrance/**
+        - render.yaml
+    routes:
+      - type: rewrite
+        source: /box
+        destination: https://duras-github-login.handsomeboy784.workers.dev/box
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex
