@@ -185,7 +185,7 @@ const TABS = {
       ${site ? '<p class="fine">品項和價格取自官網，在這裡修改不會動到官網。</p>' : `<p class="label">用字</p>${seg([['region:tw', '繁體', doc.region === 'tw'], ['region:cn', '简体', doc.region === 'cn']], '用字')}`}
       ${ui.news[doc.id] ? '<div class="notice"><p>官網的品項或價格，在這份豆單之後有更新。</p><div class="btns"><button type="button" class="btn" data-act="sync">帶入最新品項</button><button type="button" class="btn quiet" data-act="sync-skip">維持現在的</button></div></div>' : ''}</section>
     <section class="sec" data-sec="title"><h2>標題</h2>${input('doc.title', '大標題', doc.title)}${input('doc.headline', '副標題', doc.headline)}${input('doc.tagline', '標語', doc.tagline)}</section>
-    <section class="sec" data-sec="items"><div class="sec-head"><h2>品項</h2><p class="fine">${n.length} 款${off ? `，隱藏 ${off} 款` : ''}</p></div>
+    <section class="sec" data-sec="items"><div class="sec-head"><h2>品項</h2><p class="fine">${n.length} 款${off ? `，隱藏 ${off} 款` : ''}${coarse.matches && doc.items.length > 1 ? '，長按可以拖曳排序' : ''}</p></div>
       <ul class="beans${doc.columns.length > 1 ? ' multi' : ''}" id="beans">${doc.items.map(i => beanRow(i, doc)).join('')}${doc.items.length ? '' : '<li class="empty">還沒有品項，按「新增品項」，或把現成的豆單貼進來。</li>'}</ul>
       <div class="btns"><button type="button" class="btn" data-act="add">${ICON.plus}新增品項</button><button type="button" class="btn quiet" data-act="add-sec">新增分類標題</button><button type="button" class="btn quiet" data-act="paste">貼上文字匯入</button></div></section>
     <section class="sec" data-sec="columns"><h2>價格與欄位</h2><p class="label">價格欄（最多三欄）</p><div class="rowset">${doc.columns.map((c, i) => `<div class="rowset-row cols"><input type="text" data-set="col.${i}" value="${esc(c)}" aria-label="第 ${i + 1} 欄名稱" placeholder="例如 半磅" autocomplete="off">${doc.columns.length > 1 ? `<button type="button" class="x" data-act="del-col" data-n="${i}" aria-label="刪除價格欄 ${esc(c)}">${ICON.x}</button>` : ''}</div>`).join('')}</div>
@@ -234,11 +234,17 @@ const TABS = {
 const SETS = [['書籍經典', 'serif', 'serif', 'garamond'], ['老派活字', 'cactus', 'cactus', 'cormorant'], ['文人楷書', 'wenkai', 'wenkai', 'garamond'], ['現代俐落', 'sans', 'sans', 'jost'], ['圓潤親切', 'round', 'round', 'josefin'], ['復古招牌', 'lubri', 'sans', 'oranienbaum'], ['毛筆大字', 'mashan', 'wenkai', 'cormorant'], ['鉛筆手寫', 'iansui', 'iansui', 'marcellus'], ['時髦對比', 'serif', 'sans', 'bodoni']];
 let samples = null;
 const formats = () => { const f = entry().st.format; return seg([['format:a4', 'A4 列印', f !== 'long'], ['format:long', '手機長圖', f === 'long']], '尺寸'); };
+const coarse = matchMedia('(pointer:coarse)'), iOS = /iP(?:hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const canShare = files => { try { return !!navigator.canShare && navigator.canShare({files}); } catch { return false; } };
 function made(m) {
-  const share = canShare(m.files), one = m.files.length === 1, kb = m.files.reduce((t, f) => t + f.size, 0) / 1024, size = kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB';
+  // iPhone：分享選單裡有「儲存影像」，直接進相簿；Android 的分享選單沒有，用下載或長按圖片
+  const share = canShare(m.files), png = m.kind === 'png', album = png && share && iOS, one = m.files.length === 1, kb = m.files.reduce((t, f) => t + f.size, 0) / 1024, size = kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB';
   return `<div class="result" id="result"><h3>${m.kind === 'pdf' ? 'PDF 做好了' : one ? '圖片做好了' : `${m.files.length} 張圖片做好了`}</h3><p class="fine">${esc(m.note)}，${size}</p>
-    <div class="btns">${share ? `<button type="button" class="btn" data-act="share">${ICON.share}${m.kind === 'pdf' ? '分享或存到檔案' : '分享或存到相簿'}</button>` : ''}${m.files.map((f, i) => `<a class="btn${share ? ' quiet' : ''}" href="${m.urls[i]}" download="${esc(f.name)}">${ICON.down}下載${one ? '' : `第 ${i + 1} 張`}</a>`).join('')}</div>${m.kind === 'png' && matchMedia('(pointer:coarse)').matches ? '<p class="fine">也可以長按下面的圖片直接儲存。</p>' : ''}${m.kind === 'png' ? `<div class="shots">${m.urls.map((u, i) => `<img src="${u}" alt="豆單第 ${i + 1} 頁">`).join('')}</div>` : ''}</div>`;
+    <div class="btns">${(() => {
+    const give = share ? `<button type="button" class="btn${iOS ? '' : ' quiet'}" data-act="share">${ICON.share}${album ? '存到相簿或分享' : png || !iOS ? '分享' : '分享或存到檔案'}</button>` : '';
+    const take = m.files.map((f, i) => `<a class="btn${give && iOS ? ' quiet' : ''}" href="${m.urls[i]}" download="${esc(f.name)}">${ICON.down}下載${one ? '' : `第 ${i + 1} 張`}</a>`).join('');
+    return iOS ? give + take : take + give;
+  })()}</div>${png && coarse.matches ? `<p class="fine">${album ? '點下面的圖片，再按「儲存影像」，就會存到相簿。' : iOS ? '長按下面的圖片，選「儲存到照片」。' : '也可以長按下面的圖片，選「下載圖片」。'}</p>` : ''}${png ? `<div class="shots">${m.urls.map((u, i) => { const img = `<img src="${u}" alt="豆單第 ${i + 1} 頁">`; return album ? `<button type="button" class="shot" data-act="share" data-n="${i}" aria-label="把第 ${i + 1} 頁存到相簿或分享">${img}</button>` : img; }).join('')}</div>` : ''}</div>`;
 }
 
 /* 點選輸入：先列官網與這份豆單用過的，再接常用清單（admin/picks.js） */
@@ -305,6 +311,10 @@ function draw() {
   if (sx) { const s = $('.sets', panel); if (s) s.scrollLeft = sx; }
   if (key) { const b = $(key, panel); if (b) b.focus({preventScroll: true}); }
   for (const b of $$('#tabs button')) b.setAttribute('aria-current', b.dataset.tab === ui.tab);
+  const ul = $('#beans', panel); if (ul) {      // 拖曳中不讓頁面跟著捲；按住把手時 iPhone 不出放大鏡
+    ul.addEventListener('touchmove', e => { if (dragging && e.cancelable) e.preventDefault(); }, {passive: false});
+    for (const g of $$('[data-grip]', ul)) g.addEventListener('touchstart', e => e.preventDefault(), {passive: false});
+  }
   document.body.classList.toggle('folded', !!store.fold); const f = $('.stage-fold'); f.setAttribute('aria-expanded', !store.fold); $('span', f).textContent = store.fold ? '展開預覽' : '收起預覽';
   mark();
 }
@@ -420,7 +430,10 @@ const ACT = {
   base: () => { change('base', e => { delete e.st.by[e.st.template]; }); toast('已恢復建議搭配', '復原', undo); },
   recut: b => recut(b.dataset.id),
   'del-logo'(b) { const id = b.dataset.id, u = uploads[id], was = entry().st.logo === id; delete uploads[id]; idb('readwrite', s => s.delete(id)).catch(() => {}); if (was) entry().st.logo = freshStyle(entry().doc.region).logo; persist(); draw(); render(); toast('已刪除 Logo', '復原', () => { uploads[id] = u; idb('readwrite', s => s.put({id, name: u.name, raw: u.raw, blob: u.blob, w: u.w, h: u.h, can: u.can, cut: u.cut})).catch(() => {}); if (was) entry().st.logo = id; persist(); draw(); render(); }); },
-  async share() { try { await navigator.share({files: ui.made.files}); } catch (e) { if (e.name !== 'AbortError') toast('無法開啟分享，請改按「下載」'); } },
+  async share(b) {
+    const now = Date.now(), all = ui.made.files; if (now - (ui.sharedAt || 0) < 800) return; ui.sharedAt = now;
+    try { await navigator.share({files: b && b.dataset.n ? [all[+b.dataset.n]] : all}); } catch (e) { if (e.name === 'NotAllowedError') toast('點一下圖片，就能存到相簿'); else if (e.name !== 'AbortError') toast('無法開啟分享，請改按「下載」'); }
+  },
   zoom: () => openZoom(), 'zoom-close': () => $('#zoom').close(), 'zoom-in': () => zoomTo(1), 'zoom-out': () => zoomTo(-1)
 };
 function take(replace) {
@@ -455,23 +468,44 @@ panel.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches('.prices input')) { const l = $$('.prices input', panel), n = l[l.indexOf(e.target) + 1]; e.preventDefault(); if (n) n.focus(); else e.target.blur(); }
   const g = e.target.closest('[data-grip]'); if (g && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const id = g.closest('li').dataset.id, d = e.key === 'ArrowUp' ? -1 : 1; change('sort', ({doc}) => { const l = doc.items, n = l.findIndex(i => i.id === id); if (l[n + d]) [l[n], l[n + d]] = [l[n + d], l[n]]; }); const n = $(`[data-id="${id}"] [data-grip]`, panel); if (n) n.focus(); }
 });
-// 點進價格就全選，直接打新的；一開始打字就不再選，手機慢半拍時才不會把剛打的數字蓋掉
+// 點進價格就全選，直接打新的。不能在 focusin 當下就選：Safari 放開手指時會取消選取，新舊數字會接在一起。
+// 手機慢半拍、還沒選到就開始打時，第一個按鍵先補選；開始打之後就不再選，才不會把剛打的數字蓋掉
 let fresh = null; const selectFresh = el => { if (fresh === el && document.activeElement === el) el.select(); };
-panel.addEventListener('focusin', e => { const el = e.target; if (!el.matches('.prices input')) return; fresh = el; el.select(); setTimeout(() => selectFresh(el), 0); });
-panel.addEventListener('click', e => selectFresh(e.target));
+panel.addEventListener('focusin', e => { const el = e.target; if (!el.matches('.prices input')) return; fresh = el; setTimeout(() => selectFresh(el), 0); });
+panel.addEventListener('pointerdown', e => { if (e.target === document.activeElement) fresh = null; }, true);      // 再點一次是要移動游標
+panel.addEventListener('keydown', e => { if (e.target !== fresh || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key.length === 1 || e.key === 'Unidentified' || e.keyCode === 229) selectFresh(e.target); fresh = null; }, true);
 panel.addEventListener('input', () => { fresh = null; }, true);
 
-/* 拖曳排序 */
+/* 拖曳排序：把手一碰就能拖；手機也可以長按整列再拖 */
+let dragging = false, held = false;
 panel.addEventListener('pointerdown', e => {
-  const grip = e.target.closest('[data-grip]'); if (!grip || e.button) return; e.preventDefault();
-  const ul = $('#beans'), li = grip.closest('li'), all = $$('.bean', ul), from = all.indexOf(li), base = spot(), rects = all.map(n => { const r = n.getBoundingClientRect(); return {top: r.top, h: r.height}; }), H = rects[from].h; let to = from, y = e.clientY, y0 = e.clientY, raf = 0, moved = false;
+  held = false; if (e.button || dragging) return;
+  const grip = e.target.closest('[data-grip]'); if (grip) { e.preventDefault(); startDrag(e, grip.closest('li'), grip); return; }
+  const li = e.pointerType !== 'mouse' && e.isPrimary && e.target.closest('.bean'); if (!li || !li.dataset.id || e.target.closest('.prices,.eye')) return;
+  const el = e.target, stop = () => { clearTimeout(timer); el.removeEventListener('pointermove', far); el.removeEventListener('pointerup', stop); el.removeEventListener('pointercancel', stop); };
+  const far = ev => { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 8) stop(); };      // 手指在動：是要捲動
+  const timer = setTimeout(() => { stop(); if (!li.isConnected) return; held = true; if (navigator.vibrate) navigator.vibrate(12); startDrag(e, li, el); }, 350);
+  el.addEventListener('pointermove', far); el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+});
+panel.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);      // 長按放開不算點
+function startDrag(e, li, grip) {
+  dragging = true;
+  const ul = $('#beans'), all = $$('.bean', ul), from = all.indexOf(li), base = spot(), rects = all.map(n => { const r = n.getBoundingClientRect(); return {top: r.top, h: r.height}; }), H = rects[from].h; let to = from, y = e.clientY, y0 = e.clientY, raf = 0, moved = false;
   try { grip.setPointerCapture(e.pointerId); } catch { /* 舊瀏覽器 */ }
   const place = () => { const dy = y - y0 + spot() - base; if (Math.abs(dy) > 3) moved = true; li.style.transform = `translateY(${dy}px)`; const mid = rects[from].top + H / 2 + dy; to = from; all.forEach((n, i) => { if (i < from && mid < rects[i].top + rects[i].h / 2) to = Math.min(to, i); if (i > from && mid > rects[i].top + rects[i].h / 2) to = Math.max(to, i); }); all.forEach((n, i) => { if (n !== li) n.style.transform = i >= to && i < from ? `translateY(${H}px)` : i <= to && i > from ? `translateY(${-H}px)` : ''; }); };
   const tick = () => { const top = narrow.matches ? stage.getBoundingClientRect().bottom : panel.getBoundingClientRect().top, bottom = narrow.matches ? innerHeight - 70 : panel.getBoundingClientRect().bottom, v = y < top + 56 ? -(top + 56 - y) / 5 : y > bottom - 56 ? (y - bottom + 56) / 5 : 0; if (v) { setSpot(spot() + Math.max(-14, Math.min(14, v))); place(); } raf = requestAnimationFrame(tick); };
   const move = ev => { y = ev.clientY; place(); };
-  const end = ev => { cancelAnimationFrame(raf); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); li.classList.remove('drag'); ul.classList.remove('sorting'); all.forEach(n => { n.style.transform = ''; }); if (ev.type === 'pointerup' && moved && to !== from) change('sort', ({doc}) => { const [x] = doc.items.splice(from, 1); doc.items.splice(to, 0, x); }); };
+  const end = ev => { dragging = false; cancelAnimationFrame(raf); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); li.classList.remove('drag'); ul.classList.remove('sorting'); all.forEach(n => { n.style.transform = ''; }); if (ev.type === 'pointerup' && moved && to !== from) change('sort', ({doc}) => { const [x] = doc.items.splice(from, 1); doc.items.splice(to, 0, x); }); };
   li.classList.add('drag'); ul.classList.add('sorting'); grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end); raf = requestAnimationFrame(tick);
-});
+}
+
+/* 手機長按 */
+// Android 的長按選單要用這裡擋（iPhone 由 CSS 處理）；輸入欄位和成品圖片照常
+document.addEventListener('contextmenu', e => { const touch = e.pointerType ? e.pointerType !== 'mouse' : coarse.matches; if (touch && !e.target.closest('input,textarea,.shots')) e.preventDefault(); });
+// 長按成品圖也當成要存圖
+let pressAt = 0;
+panel.addEventListener('pointerdown', e => { if (e.target.closest('.shot')) pressAt = performance.now(); });
+panel.addEventListener('pointerup', e => { const b = e.target.closest('.shot'); if (b && e.pointerType !== 'mouse' && performance.now() - pressAt > 450) { held = true; ACT.share(b); } });
 
 narrow.addEventListener('change', () => { document.body.classList.toggle('desk', !narrow.matches); fit(); }); document.body.classList.toggle('desk', !narrow.matches);
 $('#print').addEventListener('click', e => e.stopPropagation()); addEventListener('afterprint', () => { $('#print').textContent = ''; });

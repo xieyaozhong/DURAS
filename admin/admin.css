@@ -11,6 +11,10 @@ body{margin:0;-webkit-tap-highlight-color:transparent;background:var(--paper);co
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
 h2[autofocus]{outline:none}
+/* 長按不選字、不跳「拷貝」選單；輸入欄位和說明文字照常 */
+button,summary,label,h1,h2,.item,.top,.page-head,.notice,.list-hint,.publish-bar,#editor{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,#editor-meta{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,a{-webkit-user-drag:none}
 a{color:var(--wine)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}
