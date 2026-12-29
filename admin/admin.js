@@ -764,7 +764,7 @@ function openEditor(id, resume) {
   $('#card-preview').srcdoc = '';
   if (!editor.open) editor.showModal();
   $('.sheet-body', editor).scrollTop = 0;
-  if (edit.isNew && !resume) setTimeout(() => $('#f-name').focus(), 50);
+  if (edit.isNew && !resume) setTimeout(() => { if (edit && !editor.contains(document.activeElement.closest('input, textarea'))) $('#f-name').focus(); }, 50);
   renderCardPreview();
 }
 
@@ -1478,11 +1478,22 @@ $('#search').addEventListener('keydown', event => { if (event.key === 'Enter') e
 /* 清單上直接改價 */
 const productList = $('#product-list');
 const priceTarget = el => el.dataset && el.dataset.price != null ? listItems().find(p => p.id === el.dataset.id) : null;
-productList.addEventListener('focusin', event => { if (priceTarget(event.target) && !refocusing) setTimeout(() => { if (document.activeElement === event.target) event.target.select(); }, 0); });
+// 點進價格就全選，直接打新的；一開始打字就不再選，手機慢半拍時才不會把剛打的數字蓋掉
+let fresh = null;
+const selectFresh = el => { if (fresh === el && document.activeElement === el) el.select(); };
+productList.addEventListener('focusin', event => {
+  const el = event.target;
+  if (!priceTarget(el) || refocusing) return;
+  fresh = el;
+  el.select();
+  setTimeout(() => selectFresh(el), 0);
+});
+productList.addEventListener('click', event => { selectFresh(event.target); });
 productList.addEventListener('input', event => {
   const el = event.target, p = priceTarget(el);
   if (!p) return;
   typedAt = Date.now();
+  fresh = null;
   const n = parseNumber(el.value), bad = Number.isNaN(n) || (n == null && state.category === 'green');
   el.setAttribute('aria-invalid', String(bad));
   if (bad) return;                                   // 還沒打完或打錯：保留上一個正確的價格
