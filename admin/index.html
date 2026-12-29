@@ -9,12 +9,12 @@
 <meta name="theme-color" content="#702b30">
 <title>商品後台｜DURAS</title>
 <link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
-<link rel="stylesheet" href="admin.css?v=20261229i">
+<link rel="stylesheet" href="admin.css?v=20261229j">
 <script defer src="../shared/product-icons.js"></script>
-<script defer src="../scripts/prerender-core.js?v=20261229i"></script>
-<script defer src="login-config.js?v=20261229i"></script>
-<script defer src="picks.js?v=20261229i"></script>
-<script defer src="admin.js?v=20261229i"></script>
+<script defer src="../scripts/prerender-core.js?v=20261229j"></script>
+<script defer src="login-config.js?v=20261229j"></script>
+<script defer src="picks.js?v=20261229j"></script>
+<script defer src="admin.js?v=20261229j"></script>
 </head>
 <body>
 <header class="top">
@@ -219,6 +219,7 @@
       <button type="submit" class="button wide login-button" id="owner-submit">登入</button>
       <label class="check"><input type="checkbox" id="owner-stay" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
       <p class="fine">忘記帳號或密碼，請網站管理者傳一條新的設定連結給你。</p>
+      <p class="fine" id="home-link" hidden>網站管理者請到<a>官網上的後台</a>，用 GitHub 登入。</p>
     </form>
     <div id="login-section" hidden>
       <label class="field"><span>用哪個 GitHub 帳號登入</span><input id="login-account" maxlength="100" placeholder="帳號名稱，例如 xieyaozhong" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>

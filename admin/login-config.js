@@ -5,8 +5,9 @@ window.DURAS_ADMIN_LOGIN = {
   clientId: 'Iv23limQrPWp3ozAubsi',   // GitHub App duras-admin-xieyaozhong 的 Client ID
   tokenProxy: 'https://duras-github-login.handsomeboy784.workers.dev',  // Cloudflare 登入中繼（cloudflare/github-login-worker.js）
   account: 'xieyaozhong',             // 預設用哪個 GitHub 帳號登入（只是帳號名稱，不是密碼）。每台裝置都能在後台改成別的
-  // 大陸連不到 workers.dev，後台會自動改走這個備用入口（Render 免費靜態網站，設定在 render.yaml），由它轉送給上面的登入中繼。
-  // 內容先用 entranceKey（登入中繼的公鑰）加密，備用入口看不到帳號密碼。兩個值留空就不使用備用入口。
+  home: 'https://xieyaozhong.github.io/DURAS/admin/',                    // 後台在官網上的網址
+  // 大陸連不到 workers.dev，後台會自動改走這個備用入口（Render 免費靜態網站，設定在 render.yaml），由它轉送給上面的登入中繼；
+  // 傳的內容先用 entranceKey（登入中繼的公鑰）加密。後台網頁也能從這個網址打開，給業主在大陸用。兩個值留空就不使用備用入口。
   entrance: 'https://duras-login.onrender.com',
   entranceKey: 'BIznoaUsfWkOFgYvr4N1NrQa2TpLI8ndNn97Gji3jIElzNZxWh37qY3XjwRX--ufuVYuKWPmIOH-pB8b1qu1QDM'
 };

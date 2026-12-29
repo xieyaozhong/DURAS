@@ -19,7 +19,7 @@ a{color:var(--wine)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}
 .wrap{max-width:980px;margin:0 auto;padding:0 18px}
-.fine{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.7}
+.fine{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.7}#home-link a{color:var(--wine);text-decoration:underline;text-underline-offset:3px}
 .eyebrow{font-size:11px;letter-spacing:.16em;color:var(--wine);margin:0 0 4px}
 .text-link{font-size:14px;text-decoration:none;border-bottom:1px solid currentColor}
 :focus-visible{outline:2px solid var(--wine);outline-offset:2px}
@@ -228,7 +228,7 @@ dialog::backdrop{background:#1b1410a6;backdrop-filter:blur(3px)}
 #owner-add .button{margin-top:2px}
 .invite-card{margin:0 0 18px;padding:14px 16px 16px;border:1px solid #cfdccf;border-radius:8px;background:#f3f8f1}
 .invite-card h3{margin:0;font:normal 18px/1.45 var(--serif)}
-.invite-card .fine{margin-top:4px}
+.invite-card .fine{margin-top:4px}.owner-page{margin-bottom:20px}.owner-page .text-button{margin:0;font-size:15px}
 .qr{text-align:center}
 .qr svg path{stroke:none}
 .qr svg{display:block;width:172px;height:172px;margin:14px auto 0;border-radius:6px}

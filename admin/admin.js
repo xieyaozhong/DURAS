@@ -80,8 +80,13 @@ const LOGIN_CONFIG = (() => {
   const clientId = typeof c.clientId === 'string' ? c.clientId.trim() : '';
   const tokenProxy = typeof c.tokenProxy === 'string' ? c.tokenProxy.trim().replace(/\/+$/, '') : '';
   const entrance = typeof c.entrance === 'string' ? c.entrance.trim().replace(/\/+$/, '') : '', entranceKey = typeof c.entranceKey === 'string' ? c.entranceKey.trim() : '';
-  return clientId && /^https:\/\//.test(tokenProxy) ? {clientId, tokenProxy, account: typeof c.account === 'string' ? c.account.trim() : '', ...(/^https:\/\//.test(entrance) && /^[\w-]{87}$/.test(entranceKey) ? {entrance, entranceKey} : {})} : null;
+  const home = typeof c.home === 'string' && /^https:\/\//.test(c.home) ? c.home.trim() : '';
+  return clientId && /^https:\/\//.test(tokenProxy) ? {clientId, tokenProxy, home, account: typeof c.account === 'string' ? c.account.trim() : '', ...(/^https:\/\//.test(entrance) && /^[\w-]{87}$/.test(entranceKey) ? {entrance, entranceKey} : {})} : null;
 })();
+// 後台有兩個網址：官網上的（home），和大陸也打得開的備用入口。備用入口代送同一份網頁（render.yaml），只給業主用帳號密碼登入；
+// GitHub 只認官網上的網址，所以網站管理者還是到官網上的後台登入
+const ENTRANCE_PAGE = LOGIN_CONFIG && LOGIN_CONFIG.entrance && LOGIN_CONFIG.home ? LOGIN_CONFIG.entrance + new URL(LOGIN_CONFIG.home).pathname : '';
+const AT_ENTRANCE = !!ENTRANCE_PAGE && location.origin === LOGIN_CONFIG.entrance;
 // 要用哪個 GitHub 帳號登入。登入成功會自動記住；空字串代表使用者刻意不指定
 const cleanAccount = value => {
   const v = String(value ?? '').normalize('NFKC').trim().replace(/^@/, '').replace(/^https?:\/\/github\.com\//i, '').replace(/\/.*$/, '');
@@ -151,7 +156,7 @@ const state = {
   login: savedLogin,               // {accessToken, refreshToken, expiresAt, refreshExpiresAt, at}；用 Token 連結時為 null
   token: savedLogin ? savedLogin.accessToken : savedOwner ? '' : tokenStore.get(),
   owner: savedOwner,               // 業主登入：{token, name, account, until}；用 GitHub 時為 null
-  door: doorStore.get(),
+  door: AT_ENTRANCE ? 'owner' : doorStore.get(),
   account: accountStore.get(),
   user: savedUser.user || '',
   branch: savedUser.branch || '',
@@ -209,7 +214,7 @@ const road = {
     let saved = '', done = false; try { saved = localStorage.getItem(ROUTE_KEY) || ''; } catch { /* 沒有紀錄 */ }
     const hello = name => this.go(name, '/owner/ping', {body: {}}, {ms: 15000}).then(() => { done = true; return name; });
     const first = hello('direct'), quiet = first.then(() => {}, () => {});
-    const second = Promise.race([quiet, sleep(saved === 'entrance' ? 0 : 1500)]).then(() => done ? first : hello('entrance'));
+    const second = Promise.race([quiet, sleep(saved === 'entrance' || AT_ENTRANCE ? 0 : 1500)]).then(() => done ? first : hello('entrance'));
     return Promise.any([first, second]).then(name => { try { localStorage.setItem(ROUTE_KEY, name); } catch { /* 下次再試 */ } return name; });
   },
   pick() {
@@ -612,7 +617,8 @@ function renderAccount() {
   $('#notice-switch').hidden = !!IN_APP || !byGitHub || !LOGIN_CONFIG || !state.account;
   $('#account-title').textContent = connected ? '帳號' : LOGIN_CONFIG ? '登入' : '連結 GitHub';
   $('#account-connected').hidden = !connected;
-  $('#door').hidden = connected || !LOGIN_CONFIG;
+  $('#door').hidden = connected || !LOGIN_CONFIG || AT_ENTRANCE;
+  $('#home-link').hidden = !AT_ENTRANCE;
   $$('#door input').forEach(el => { el.checked = el.value === state.door; });
   $('#owner-login').hidden = connected || byGitHub;
   $('#login-section').hidden = connected || !LOGIN_CONFIG || !byGitHub;
@@ -1275,7 +1281,7 @@ async function runPublish() {
 
 async function waitForLive(region, text, el) {
   if (!el) return;
-  if (!/\.github\.io$/i.test(location.hostname)) { el.textContent = '（目前不是在官網開啟後台，無法偵測部署進度。）'; return; }
+  if (!AT_ENTRANCE && !/\.github\.io$/i.test(location.hostname)) { el.textContent = '（目前不是在官網開啟後台，無法偵測部署進度。）'; return; }
   const started = Date.now();
   while (Date.now() - started < 5 * 60 * 1000) {
     await sleep(6000);
@@ -1428,7 +1434,7 @@ async function startLogin({pick = false, link = null} = {}) {
 }
 async function handleLoginCallback() {
   const params = new URLSearchParams(location.search);
-  if (params.has('account')) { const account = cleanAccount(params.get('account')); if (account) { setAccount(account); doorStore.set('github'); } }
+  if (params.has('account') && !AT_ENTRANCE) { const account = cleanAccount(params.get('account')); if (account) { setAccount(account); doorStore.set('github'); } }
   if (!params.has('code') && !params.has('error')) return null;
   const ticket = oauthTicket.take();
   history.replaceState(null, '', adminUrl() + location.hash);
@@ -1616,7 +1622,14 @@ async function deskAdmin(body) {
   catch (err) { if (err.status !== 401 || !state.login) throw err; await refreshLogin(state.token); return desk('admin', body, state.token); }
 }
 const day = t => new Date(t).toLocaleDateString('zh-TW', {month: 'numeric', day: 'numeric'});
-const inviteUrl = token => `${adminUrl()}?openExternalBrowser=1#invite=${token}`;      // LINE 看到這個參數會用手機的瀏覽器打開
+// 給業主的網址用備用入口：台灣、大陸都打得開。還沒開通或暫時連不上，就用官網上的
+let ownerPage = '';
+async function findOwnerPage() {
+  if (!ENTRANCE_PAGE) return;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 6000);
+  try { ownerPage = (await fetch(ENTRANCE_PAGE, {method: 'HEAD', cache: 'no-store', signal: stop.signal})).ok ? ENTRANCE_PAGE : ''; } catch { ownerPage = ''; } finally { clearTimeout(timer); }
+}
+const inviteUrl = token => `${ownerPage || adminUrl()}?openExternalBrowser=1#invite=${token}`;      // LINE 看到這個參數會用手機的瀏覽器打開
 function renderOwners(info, {error = '', invite = null} = {}) {
   const box = $('#owners-body');
   if (!info) { box.innerHTML = error ? `<p class="form-error" role="alert">${esc(error)}</p><button type="button" class="button outline wide" data-owner="reload">再試一次</button>` : '<p class="fine">讀取中⋯</p>'; return; }
@@ -1627,9 +1640,10 @@ function renderOwners(info, {error = '', invite = null} = {}) {
     return `<li><div><b>${esc(o.name)}</b><small>${facts.filter(Boolean).join('，')}</small></div><button type="button" class="text-button" data-owner="reset" data-id="${esc(o.id)}">${o.ready ? '重設密碼' : '重傳連結'}</button><button type="button" class="text-button warn" data-owner="remove" data-id="${esc(o.id)}">移除</button></li>`;
   };
   box.innerHTML = `${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
-    ${invite ? `<section class="invite-card" id="invite-card"><h3>把這條連結傳給${esc(invite.name)}</h3><p class="fine">${esc(invite.name)}點開後，自己設定帳號和密碼就能登入。7 天內有效，只能用一次，你不會看到密碼。</p><div class="qr" id="invite-qr" aria-hidden="true"></div><div class="row-buttons">${navigator.share ? '<button type="button" class="button" data-owner="share">傳給業主</button>' : ''}<button type="button" class="button${navigator.share ? ' outline' : ''}" data-owner="copy">複製連結</button></div></section>` : ''}
+    ${invite ? `<section class="invite-card" id="invite-card"><h3>把這條連結傳給${esc(invite.name)}</h3><p class="fine">${esc(invite.name)}點開後，自己設定帳號和密碼就能登入。7 天內有效，只能用一次，你不會看到密碼。${ownerPage ? '台灣、大陸都打得開。' : ''}</p><div class="qr" id="invite-qr" aria-hidden="true"></div><div class="row-buttons">${navigator.share ? '<button type="button" class="button" data-owner="share">傳給業主</button>' : ''}<button type="button" class="button${navigator.share ? ' outline' : ''}" data-owner="copy">複製連結</button></div></section>` : ''}
     ${down ? '<div class="notice-line"><p>發布用的 GitHub 連線斷了，業主暫時不能發布。</p><button type="button" class="button small" data-owner="relink">重新連結</button></div>' : ''}
     ${owners.length ? `<ul class="owner-list">${owners.map(row).join('')}</ul>` : ''}
+    ${ownerPage && owners.some(o => o.ready) ? `<p class="fine owner-page">業主平常的登入網址，台灣、大陸都打得開：<br><button type="button" class="text-button inline" data-owner="page">${esc(LOGIN_CONFIG.entrance.replace('https://', ''))}</button></p>` : ''}
     <form id="owner-add" novalidate><label class="field"><span>${owners.length ? '再新增一位，怎麼稱呼' : '怎麼稱呼業主'}</span><input id="owner-name" maxlength="20" placeholder="例如 王小姐" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><button type="submit" class="button wide${invite ? ' outline' : ''}" id="owner-create">產生設定連結</button></form>
     <p class="fine">業主只能更新商品、價格和照片，並發布到官網；改不到網站的程式、公司資料，也看不到你的 GitHub。${link ? '' : '第一次會先到 GitHub 確認是你本人，之後就不用了。'}</p>
     ${link ? `<p class="fine">發布時用 @${esc(link.login)} 的 GitHub 連線寫入。<button type="button" class="text-button inline" data-owner="unlink">停用業主發布</button></p>` : ''}`;
@@ -1637,7 +1651,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229i'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229j'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }
@@ -1645,7 +1659,7 @@ async function drawQr(text) {
 async function openOwners() {
   if (!$('#owners-dialog').open) $('#owners-dialog').showModal();
   state.sharing = null; renderOwners(null);
-  try { renderOwners(await deskAdmin({action: 'list'})); } catch (err) { renderOwners(null, {error: err.message}); }
+  try { const [info] = await Promise.all([deskAdmin({action: 'list'}), findOwnerPage()]); renderOwners(info); } catch (err) { renderOwners(null, {error: err.message}); }
 }
 function showInvite(info) { state.sharing = info.invite; renderOwners(info, {invite: info.invite}); $('#invite-card').scrollIntoView({block: 'start'}); }
 // 從 GitHub 回來：存好連線，接著做原本要做的事
@@ -1654,7 +1668,7 @@ async function finishLink() {
   if (!state.user) return;
   $('#owners-dialog').showModal(); renderOwners(null);
   try {
-    let info = await deskAdmin({action: 'link', code, redirect_uri: adminUrl()});
+    let [info] = await Promise.all([deskAdmin({action: 'link', code, redirect_uri: adminUrl()}), findOwnerPage()]);
     if (name || id) { info = await deskAdmin(id ? {action: 'reset', id} : {action: 'invite', name}); showInvite(info); return; }
     renderOwners(info); toast('已重新連結，業主可以發布了');
   } catch (err) { const info = await deskAdmin({action: 'list'}).catch(() => null); renderOwners(info, {error: err.message}); if (name && info) $('#owner-name').value = name; }
@@ -1670,6 +1684,7 @@ async function ownerAction(action, id, button) {
   const who = ((state.owners && state.owners.owners) || []).find(o => o.id === id), invite = state.sharing;
   if (action === 'reload') { openOwners(); return; }
   if (action === 'relink') { startLogin({link: {}}); return; }
+  if (action === 'page') { try { await navigator.clipboard.writeText(LOGIN_CONFIG.entrance); toast('登入網址已複製'); } catch { prompt('業主的登入網址', LOGIN_CONFIG.entrance); } return; }
   if (action === 'share' || action === 'copy') {
     const url = inviteUrl(invite.token), text = `${invite.name}你好，這是 DURAS 官網後台的設定連結。點開後設定自己的帳號和密碼，就能更新商品、價格和照片（7 天內有效，只能用一次）：\n${url}`;
     if (action === 'share') { try { await navigator.share({text}); return; } catch (err) { if (err.name === 'AbortError') return; } }
@@ -2013,6 +2028,7 @@ function checkLogin() {
   const invite = LOGIN_CONFIG ? (location.hash.match(/^#invite=([\w-]{43})$/) || [])[1] : '';
   if (invite || /openExternalBrowser/.test(location.search)) history.replaceState(null, '', adminUrl());
   try { const view = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); if (view && REGIONS[view.region]) { state.region = view.region; if (CATS[view.category]) state.category = view.category; } } catch { /* 用預設分類 */ }
+  if (AT_ENTRANCE) $('#home-link a').href = LOGIN_CONFIG.home;
   renderAccount();
   fetch('../our-story/assets/blessings.js', {cache: 'no-cache'}).then(r => r.ok ? r.text() : '').then(text => { state.blessings = text; }).catch(() => {});
   await drafts.load();
