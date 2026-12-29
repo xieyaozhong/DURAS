@@ -8,5 +8,5 @@ window.DURAS_ADMIN_LOGIN = {
   // 大陸連不到 workers.dev，後台會自動改走這個備用入口（Render 免費靜態網站，設定在 render.yaml），由它轉送給上面的登入中繼。
   // 內容先用 entranceKey（登入中繼的公鑰）加密，備用入口看不到帳號密碼。兩個值留空就不使用備用入口。
   entrance: 'https://duras-login.onrender.com',
-  entranceKey: ''
+  entranceKey: 'BIznoaUsfWkOFgYvr4N1NrQa2TpLI8ndNn97Gji3jIElzNZxWh37qY3XjwRX--ufuVYuKWPmIOH-pB8b1qu1QDM'
 };
