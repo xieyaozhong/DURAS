@@ -56,7 +56,6 @@ const MESH = `gl_Position = vec4((uO.x * w + uF * P.x) / uR.x * 2. - w, (uO.y * 
 // 每一片玻璃的進度 0 → 1：從窗上離開、在空中繞一圈、落進新的窗。第一次出現時從空中開始
 const FLIGHT = `uniform float uM, uIntro;
 float progress(vec2 c) { float d = .5 * (atan(c.x, -c.y) / 6.2831853 + .5) + .5 * length(c), q = clamp(uM * 1.62 - .62 * d, 0., 1.); return mix(q, .5 + .5 * q, uIntro); }`;
-// 同一片玻璃的三個頂點數值都一樣，不用 flat：Windows 和 iPhone 的底層要額外轉換 flat，拼窗時會慢好幾倍
 const SHADERS = {
   // 窗現在的樣子：舊玻璃、新玻璃，或是空的（看得到外面的山）
   state: [`#version 300 es
@@ -214,7 +213,7 @@ function build() {
   let alive = false, dead = false, visible = false, seen = false, raf = 0, last = 0, time = 40, m = 1, intro = 0, dirty = true, next = null, scale = 1, slow = 0, frames = 0, dragging = null, lag = 16, drawn = false, moved = 0, count = 0;
   const sunAt = {a: .62, b: .98}, hand = {x: 0, y: 0, to: 0, up: 0}, box = {w: 0, h: 0, dpr: 1, cx: 0, cy: 0, r: 0};
   function measure() {
-    const s = section.getBoundingClientRect(), v = view.getBoundingClientRect(), w = Math.round(s.width), h = Math.round(s.height), phone = w < 700, cap = phone ? 1.6 : 1.5;
+    const s = section.getBoundingClientRect(), v = view.getBoundingClientRect(), w = Math.round(s.width), h = Math.round(s.height), phone = w < 700, cap = phone ? 2 : 1.5;
     box.dpr = Math.min(devicePixelRatio || 1, cap) * scale; Object.assign(box, {w, h, cx: v.left - s.left + v.width / 2, cy: v.top - s.top + v.height / 2, r: Math.min(v.width, v.height) / 2 / 1.17});
     const W = Math.max(1, Math.round(w * box.dpr)), T = Math.max(1, Math.round(h * box.dpr)); if (canvas.width !== W || canvas.height !== T) { canvas.width = W; canvas.height = T; }
     const a = Math.max(1, Math.ceil(W / 3.2)), b = Math.max(1, Math.ceil(T / 3.2)); if (a !== lw || b !== lh) { lw = a; lh = b; if (light) { gl.deleteTexture(light); gl.deleteFramebuffer(lightTarget); } light = texture(lw, lh, null); lightTarget = target(light); }
@@ -245,7 +244,7 @@ function build() {
   let shown = beans[current];
   function frame(at) {
     raf = 0; if (dead || !visible || !alive) return; const gap = last ? at - last : 16, move = Math.abs(hand.to - hand.x) + Math.abs(hand.up - hand.y); last = at; lag += Math.min(50, gap);
-    if (drawn && gap < 250 && ++frames > 12) { slow = slow * .92 + gap * .08; if (frames > 50 && slow > 30 && scale > .55) { scale *= .82; frames = 0; slow = 16; measure(); lag = 99; } }      // 裝置跟不上就把解析度降一點
+    if (drawn && gap < 250 && ++frames > 12) { slow = slow * .92 + gap * .08; if (frames > 50 && slow > 38 && scale > .55) { scale *= .82; frames = 0; slow = 16; measure(); lag = 99; } }      // 裝置跟不上（每秒不到 26 格）就把解析度降一點。iPhone 省電模式固定每秒 30 格，不算跟不上
     drawn = lag > (m < 1 || move > .01 || at - moved < 500 ? 12 : 30); if (!drawn) { wake(); return; }                                                                            // 沒有變化時畫慢一點，省電
     const dt = lag / 1000; lag = 0; if (!still.matches) time += dt; if (m < 1 && (seen || !intro)) { m = Math.min(1, m + dt / (intro ? 2.8 : next ? 1.4 : 2.9)); dirty = true; if (m === 1) finish(); }
     aim(dt); render(); if (!still.matches || move > .002) wake();
