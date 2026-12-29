@@ -94,6 +94,18 @@ Object.assign(window.DURAS_ICONS, {
   "parcel": {"tw":"配送","cn":"配送","svg":"<path d=\"M10 19l22-11 22 11v26L32 56 10 45ZM10 19l22 11 22-11M32 30v26M21 14l22 11v11M16 39l8 4\"/>"},
   "message": {"tw":"洽詢","cn":"咨询","svg":"<path d=\"M10 19q0-8 8-8h28q8 0 8 8v20q0 8-8 8H31L17 56v-9q-7 0-7-8ZM21 28h1M31 28h1M41 28h1\"/>"},
   "handset": {"tw":"聯絡電話","cn":"联系电话","svg":"<path d=\"M15 8c-3 1-8 6-8 10 0 14 25 39 39 39 4 0 9-5 10-8l-1-4-12-8-4 1-5 5C29 40 24 35 21 30l5-5 1-4-8-12-4-1Z\"/><path d=\"M35 8c12 0 21 9 21 21M35 16c7 0 13 6 13 13\"/>"},
+  "compass": {"tw":"風味羅盤","cn":"风味罗盘","svg":"<circle cx=\"32\" cy=\"32\" r=\"25\"/><path d=\"m44 19-6 18-18 8 6-19Z M26 26l12 11 M32 7v5 M32 52v5 M7 32h5 M52 32h5\"/>"},
+  "daybreak": {"tw":"山間晨光","cn":"山间晨光","svg":"<path d=\"M5 43l17-21 11 13 8-9 18 17H5ZM14 32l7 1 3-4 7 4M35 33l7 2 3-4M10 50h44M22 56h20M31 24a9 9 0 0 1 17-4M40 6v3M26 10l3 3M54 10l-3 3\"/>"},
+  "tasting-cup": {"tw":"品飲","cn":"品饮","svg":"<path d=\"M9 27h37v6c0 11-8 17-18 17S9 44 9 33ZM46 29h5c9 0 8 13-2 13h-5M7 55h44M19 20c-6-5 6-9 0-14M28 20c-6-5 6-9 0-14M37 20c-6-5 6-9 0-14M15 33q0 7 7 10\"/>"},
+  "fire-bean": {"tw":"烘焙度","cn":"烘焙度","svg":"<path d=\"M29 5c2 12-10 14-9 25-4-1-6-6-6-9C2 44 17 57 31 57c19 0 29-18 18-36 0 5-3 8-5 9C44 20 38 11 29 5Z\"/><path d=\"M26 48c-9-6 4-21 12-16s-4 22-12 16ZM26 48c0-10 12-5 12-16\"/>"},
+  "server": {"tw":"分享壺","cn":"分享壶","svg":"<path d=\"M12 12h31l-5 7 11 30q2 6-5 6H14q-7 0-5-6l11-30ZM19 24h21M15 36q6-4 14 0t15 0M41 26h7q13 0 6 13l-5 6M33 43h8M36 48h6\"/>"},
+  "favorite": {"tw":"收藏","cn":"收藏","svg":"<path d=\"M32 55 11 34C-5 17 18 0 32 17 46 0 69 17 53 34Z\"/><path d=\"M14 24q0-7 7-7\"/>"},
+  "hourglass": {"tw":"萃取時間","cn":"萃取时间","svg":"<path d=\"M14 7h36M14 57h36M18 7v8c0 9 11 11 11 17S18 40 18 49v8M46 7v8c0 9-11 11-11 17s11 8 11 17v8M21 18h22M22 51l10-8 10 8ZM32 36v2\"/>"},
+  "hive": {"tw":"蜂巢","cn":"蜂巢","svg":"<path d=\"m32 5 12 7v14l-12 7-12-7V12Zm-12 21L8 33v14l12 7 12-7V33m12-7 12 7v14l-12 7-12-7M26 16l6-4 6 4M44 34q-12 13 0 13t0-13\"/>"},
+  "sprout": {"tw":"幼苗","cn":"幼苗","svg":"<path d=\"M32 50V34C32 19 21 15 7 15c0 16 10 22 25 20m0-8C32 15 41 8 56 8c0 16-9 23-24 21M17 24l15 10m0-7 14-10M6 55q26-17 52 0H6Z\"/>"},
+  "prize": {"tw":"精選","cn":"精选","svg":"<circle cx=\"32\" cy=\"25\" r=\"18\"/><path d=\"m32 14 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1ZM19 38l-5 19 10-5 4 5 4-14 4 14 5-5 9 5-5-19\"/>"},
+  "taste-wheel": {"tw":"風味輪","cn":"风味轮","svg":"<circle cx=\"32\" cy=\"32\" r=\"25\"/><circle cx=\"32\" cy=\"32\" r=\"10\"/><path d=\"M32 7v15M32 42v15M7 32h15M42 32h15M14 14l11 11m14 14 11 11m0-36L39 25M25 39 14 50M40 16q5 2 8 8M16 40q2 5 8 8\"/>"},
+  "aroma": {"tw":"咖啡香氣","cn":"咖啡香气","svg":"<path d=\"M6 38h52q-4 17-26 17T6 38ZM20 59h24M32 31C21 21 45 16 32 4M21 31C10 23 27 18 20 11M43 31C34 23 52 19 44 12\"/>"},
   "art-elderflower": {"tw":"接骨木花","cn":"接骨木花","art":"elderflower"},
   "art-starfruit": {"tw":"楊桃","cn":"杨桃","art":"starfruit"},
   "art-peach": {"tw":"蜜桃可可","cn":"蜜桃可可","art":"peach"},
@@ -122,3 +134,16 @@ Object.assign(window.DURAS_ICONS, {
   "art-phone": {"tw":"電話","cn":"电话","art":"phone"},
   "art-green": {"tw":"生豆","cn":"生豆","art":"green"}
 });
+
+// 預設插畫由豆單、配對結果及收藏清單共用。
+window.DURAS_HOUSE_ART = {
+  jade:'elderflower', 'bloom-92':'starfruit', 'crimson-fruit':'peach', mozart:'grapes',
+  huakui:'mangosteen', 'golden-floral':'lemon', 'bloom-reserve':'cacao',
+  'fruit-begonna':'apricot', huehuetenango:'pear', no13:'hazelnut',
+  'drip-nov':'drip-ivory', 'drip-gesha-nov':'drip-green',
+  'green-2026-11-26':'blossom', 'green-2026-11-25':'elderflower',
+  'green-2026-11-23':'melon', 'green-2026-11-28':'red-plum',
+  'green-2026-11-20':'starfruit', 'green-2026-11-22':'vanilla',
+  'green-2026-11-21':'peach', 'green-2026-11-27':'lemon',
+  'green-2026-11-24':'cacao', 'green-2026-11-rose':'rose'
+};

@@ -19,7 +19,10 @@
   <link rel="icon" href="tw/favicon.svg">
   <link rel="preload" href="shared/collection/highland.webp" as="image">
   <link rel="stylesheet" href="shared/portal.css">
+  <link rel="stylesheet" href="shared/experience.css">
+  <script defer src="shared/product-icons.js"></script>
   <script defer src="shared/portal.js"></script>
+  <script defer src="shared/experience.js"></script>
 </head>
 <body>
   <svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none">
@@ -38,8 +41,8 @@
       <header>
         <a class="wordmark" href="./" aria-label="DURAS 首頁">DURAS<small>COFFEE &amp; ALL THINGS</small></a>
         <nav aria-label="主要導覽">
-          <a class="guide-link" href="#guide" data-cn="风味图鉴">風味圖鑑</a>
-          <a class="story" href="our-story/"><span data-cn="品牌故事">品牌故事</span><svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="guide-link" href="#guide"><span data-glyph="taste-wheel"></span><span data-cn="风味图鉴">風味圖鑑</span></a>
+          <a class="story" href="our-story/"><span data-glyph="sprout"></span><span data-cn="品牌故事">品牌故事</span><svg class="out" aria-hidden="true"><use href="#arrow"/></svg></a>
           <a class="menu" href="tw/coffee.html?category=green" title="台灣 11 月生豆展場豆單"><svg aria-hidden="true"><use href="#book"/></svg><span><span class="market" data-cn="台湾 ">台灣 </span><span data-cn="11 月生豆单">11 月生豆單</span></span></a>
           <details class="locale" hidden>
             <summary><svg aria-hidden="true"><use href="#globe"/></svg><span data-cn="简体中文">繁體中文</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></summary>
@@ -50,34 +53,46 @@
           </details>
         </nav>
       </header>
-      <div class="copy" aria-live="polite" aria-atomic="true">
-        <div class="scene-copy">
-          <p class="eyebrow">SPECIALTY COFFEE</p>
-          <h1><span>一杯咖啡，</span><span data-cn="连接不同的日常。">連結不同的日常。</span></h1>
-          <p class="tagline" lang="en">Coffee. Character. Connection.</p>
+      <div class="copy">
+        <div class="captions" aria-live="polite" aria-atomic="true">
+          <div class="scene-copy">
+            <p class="eyebrow">SPECIALTY COFFEE</p>
+            <h1><span>一杯咖啡，</span><span data-cn="连接不同的日常。">連結不同的日常。</span></h1>
+            <p class="tagline" lang="en">Coffee. Character. Connection.</p>
+          </div>
+          <div class="scene-copy" hidden>
+            <p class="eyebrow">COFFEE ORIGINS</p>
+            <h1><span data-cn="从一颗果实，">從一顆果實，</span><span data-cn="认识咖啡的故乡。">認識咖啡的故鄉。</span></h1>
+            <p class="tagline" lang="en">A taste of where it all begins.</p>
+          </div>
+          <div class="scene-copy" hidden>
+            <p class="eyebrow">THE ROASTERY</p>
+            <h1><span data-cn="一炉一炉，">一爐一爐，</span><span data-cn="烘出豆子的个性。">烘出豆子的個性。</span></h1>
+            <p class="tagline" lang="en">The craft of roasting.</p>
+          </div>
+          <div class="scene-copy" hidden>
+            <p class="eyebrow">THE BREWING RITUAL</p>
+            <h1><span data-cn="把日常，">把日常，</span><span data-cn="留给一杯好咖啡。">留給一杯好咖啡。</span></h1>
+            <p class="tagline" lang="en">A moment, well brewed.</p>
+          </div>
         </div>
-        <div class="scene-copy" hidden>
-          <p class="eyebrow">COFFEE ORIGINS</p>
-          <h1><span data-cn="从一颗果实，">從一顆果實，</span><span data-cn="认识咖啡的故乡。">認識咖啡的故鄉。</span></h1>
-          <p class="tagline" lang="en">A taste of where it all begins.</p>
-        </div>
-        <div class="scene-copy" hidden>
-          <p class="eyebrow">THE ROASTERY</p>
-          <h1><span data-cn="一炉一炉，">一爐一爐，</span><span data-cn="烘出豆子的个性。">烘出豆子的個性。</span></h1>
-          <p class="tagline" lang="en">The craft of roasting.</p>
-        </div>
-        <div class="scene-copy" hidden>
-          <p class="eyebrow">THE BREWING RITUAL</p>
-          <h1><span data-cn="把日常，">把日常，</span><span data-cn="留给一杯好咖啡。">留給一杯好咖啡。</span></h1>
-          <p class="tagline" lang="en">A moment, well brewed.</p>
-        </div>
+        <button hidden class="match-start" data-match aria-haspopup="dialog"><span data-glyph="compass"></span><span data-cn="两步找咖啡">兩步找咖啡</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       </div>
       <div class="controls" hidden>
+        <button class="playback" aria-label="暫停輪播">
+          <svg class="timer" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" pathLength="100"/></svg>
+          <svg class="state" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/><path d="M8 5v14l11-7Z"/></svg>
+        </button>
         <button class="prev" aria-label="上一張"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
         <button class="next" aria-label="下一張"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
         <div class="counter" aria-hidden="true"><span>01</span><div class="track"></div>04</div>
+        <div class="chapters" role="group" aria-label="咖啡主題">
+          <button data-scene="0" aria-pressed="true"><span data-glyph="tasting-cup"></span><span data-cn="品饮">品飲</span></button>
+          <button data-scene="1" aria-pressed="false"><span data-glyph="daybreak"></span><span data-cn="产地">產地</span></button>
+          <button data-scene="2" aria-pressed="false"><span data-glyph="fire-bean"></span><span data-cn="烘焙">烘焙</span></button>
+          <button data-scene="3" aria-pressed="false"><span data-glyph="server"></span><span data-cn="手冲">手沖</span></button>
+        </div>
       </div>
-      <a class="explore" href="#guide"><span data-cn="探索风味">探索風味</span> <svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </section>
     <section class="regions" id="regions" aria-labelledby="region-title">
       <h2 id="region-title"><span data-cn="选择地区">選擇地區</span><i></i>SELECT YOUR REGION</h2>
@@ -103,34 +118,36 @@
       </div>
     </section>
     <section id="guide" class="guide" aria-labelledby="guide-heading">
-      <div class="guide-head">
+      <div class="guide-head"><div>
         <p class="eyebrow">THE FLAVOR GUIDE</p>
         <h2 id="guide-heading" data-cn="今天，想喝什么风味？">今天，想喝什麼風味？</h2>
+        </div>
+        <button hidden class="match-start" data-match aria-haspopup="dialog"><span data-glyph="compass"></span><span data-cn="两步找咖啡">兩步找咖啡</span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       </div>
       <div class="plates">
         <a href="tw/coffee.html?flavor=floral" data-alternate="cn/coffee.html?flavor=floral">
-          <small>01 &nbsp; / &nbsp; FLORAL</small>
+          <div class="plate-line"><small>01 &nbsp; / &nbsp; FLORAL</small><span data-glyph="flower"></span></div>
           <img src="shared/collection/apricot.webp" alt="" loading="lazy" width="360" height="360">
           <h3 data-cn="花香与茶感">花香與茶感</h3>
           <p data-cn="像茉莉花茶，清香在余韵慢慢展开。">像茉莉花茶，清香在尾韻慢慢展開。</p>
           <span><span data-cn="查看豆单">查看豆單</span><svg aria-hidden="true"><use href="#arrow"/></svg></span>
         </a>
         <a href="tw/coffee.html?flavor=fruity" data-alternate="cn/coffee.html?flavor=fruity">
-          <small>02 &nbsp; / &nbsp; FRUITY</small>
+          <div class="plate-line"><small>02 &nbsp; / &nbsp; FRUITY</small><span data-glyph="berries"></span></div>
           <img src="shared/collection/grapes.webp" alt="" loading="lazy" width="360" height="360">
           <h3 data-cn="明亮果韵">明亮果韻</h3>
           <p data-cn="葡萄与莓果的酸甜，放凉后更鲜明。">葡萄與莓果的酸甜，放涼後更鮮明。</p>
           <span><span data-cn="查看豆单">查看豆單</span><svg aria-hidden="true"><use href="#arrow"/></svg></span>
         </a>
         <a href="tw/coffee.html?flavor=nutty" data-alternate="cn/coffee.html?flavor=nutty">
-          <small>03 &nbsp; / &nbsp; NUTTY</small>
+          <div class="plate-line"><small>03 &nbsp; / &nbsp; NUTTY</small><span data-glyph="almond"></span></div>
           <img src="shared/collection/cacao.webp" alt="" loading="lazy" width="360" height="360">
           <h3 data-cn="坚果与可可">堅果與可可</h3>
           <p data-cn="榛果的烘烤香气，配上黑巧克力的微苦。">榛果的烘烤香氣，配上黑巧克力的微苦。</p>
           <span><span data-cn="查看豆单">查看豆單</span><svg aria-hidden="true"><use href="#arrow"/></svg></span>
         </a>
         <a href="tw/coffee.html?flavor=sweet" data-alternate="cn/coffee.html?flavor=sweet">
-          <small>04 &nbsp; / &nbsp; SWEET</small>
+          <div class="plate-line"><small>04 &nbsp; / &nbsp; SWEET</small><span data-glyph="hive"></span></div>
           <img src="shared/collection/starfruit.webp" alt="" loading="lazy" width="360" height="360">
           <h3 data-cn="蜂蜜与糖香">蜂蜜與糖香</h3>
           <p data-cn="从花蜜般的轻甜，到红糖的浓郁甜香。">從花蜜般的輕甜，到紅糖的濃郁甜香。</p>

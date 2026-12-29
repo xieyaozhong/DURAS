@@ -228,14 +228,6 @@ html { scroll-behavior: smooth }
 }
 nav, .copy { text-shadow: 0 2px 10px #24140e66 }
 .locale { text-shadow: none }
-.explore {
-  position: absolute; right: var(--gutter); bottom: 6%; color: var(--paper);
-  display: flex; align-items: center; gap: 18px; padding: 10px 18px;
-  font-size: 14px; border: 1px solid #fff7e790; background: #2b190fc7; letter-spacing: .09em;
-  transition: background .25s;
-}
-.explore:hover { background: #25150c }
-.explore svg { transform: rotate(90deg) }
 .regions { background: linear-gradient(100deg,#f3ecdf77,transparent 40%,#f4ecdf77) }
 .guide { padding: clamp(58px,6.5vw,108px) var(--gutter); background: #ede6d8; border-block: 1px solid var(--rule) }
 .guide-head, .plates { max-width: 1440px; margin-inline: auto }
@@ -271,7 +263,7 @@ footer svg { transform: rotate(-90deg) }
 }
 @media(max-width:700px) {
   .wordmark { padding: 0 }
-  .wordmark::before, .explore { display: none }
+  .wordmark::before { display: none }
   .scenes img:first-child { height: 68%; object-position: 84% center }
   .scenes::after { background: linear-gradient(#160c07 33%,#160c07e6 36%,#160c0769 53%,transparent 68%,#170b0414 82%,#130802d9),linear-gradient(90deg,#170a0655,transparent 90%) }
   .guide h2, .invitation h2 { font-size: 7vw }
@@ -286,4 +278,4 @@ footer svg { transform: rotate(-90deg) }
   footer { font-size: 9px; letter-spacing: .03em }
   footer a { font-size: 13px; gap: 6px }
 }
-@media(prefers-reduced-motion:reduce) { html { scroll-behavior: auto } .plates img, .explore { transition: none } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior: auto } .plates img { transition: none } }

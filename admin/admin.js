@@ -727,8 +727,8 @@ function refreshRemoveButtons() {
 
 function iconGroup(key) {
   if (ICONS[key]?.art) return 'art';
-  if (['flower','citrus','cocoa','honey','leaf','berries','stonefruit','almond','cherry','branch'].includes(key)) return 'taste';
-  if (['coffee-list','globe','events','message','handset','parcel','gift','ribbon','chocolate','book'].includes(key)) return 'service';
+  if (['flower','citrus','cocoa','honey','leaf','berries','stonefruit','almond','cherry','branch','sprout','aroma','taste-wheel','hive'].includes(key)) return 'taste';
+  if (['coffee-list','globe','events','message','handset','parcel','favorite','prize','compass','gift','ribbon','chocolate','book'].includes(key)) return 'service';
   return 'brew';
 }
 function renderLibrary() {
