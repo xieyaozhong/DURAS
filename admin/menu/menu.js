@@ -1,0 +1,439 @@
+// 豆單產生器：操作介面。
+// 內容取自官網商品資料，修改只存在這個瀏覽器（localStorage；自己上傳的 Logo 在 IndexedDB），不會改到官網。
+import {Type, toSVG, toCanvas, loadImage} from './engine.js';
+import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteStamp, newItem, newSection, uid, parseMenu} from './data.js';
+import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build} from './templates.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const icon = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  grip: icon('<path d="M8 9h8M8 12h8M8 15h8"/>'),
+  eye: icon('<path d="M3.5 12S6.6 6.5 12 6.5 20.5 12 20.5 12 17.4 17.5 12 17.5 3.5 12 3.5 12z"/><circle cx="12" cy="12" r="2.6"/><path class="slash" d="m5 19 14-14"/>'),
+  plus: icon('<path d="M12 6v12M6 12h12"/>'), x: icon('<path d="m7 7 10 10M17 7 7 17"/>'), back: icon('<path d="M14.5 5.5 8 12l6.5 6.5"/>'), prev: icon('<path d="m7 14 5-5 5 5"/>'), next: icon('<path d="m7 10 5 5 5-5"/>'),
+  check: icon('<path d="m6 12.5 4 4 8-9"/>'), up: icon('<path d="M12 18.5V6M7 10.5 12 5.5l5 5"/>'), none: icon('<circle cx="12" cy="12" r="7.5"/><path d="m6.8 17.2 10.4-10.4"/>'), down: icon('<path d="M12 4.5v10.5M7.75 11 12 15.25 16.25 11M5 19.5h14"/>'), share: icon('<path d="M12 14.5V4M8 7.5 12 3.5l4 4M7 11H5.5v9h13v-9H17"/>')
+};
+const panel = $('#panel'), stage = $('#stage'), box = $('#pages'), narrow = matchMedia('(max-width:899px)');
+
+/* ---------- 狀態與儲存 ---------- */
+const KEY = 'duras_menu_v1', store = {cur: 'cn-roasted', docs: {}, fold: false}, ui = {tab: 'content', view: null, part: 'title', made: null, busy: '', news: {}, zoom: 1, keep: 0};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.docs) Object.assign(store, s); } catch { /* 沒有舊資料或讀不到，從官網資料開始 */ }
+if (!DOCS.some(d => d.id === store.cur)) store.cur = 'cn-roasted';
+const SHOW = {variety: true, process: true, altitude: true, origin: true, notes: true, price: true, no: true};
+const freshStyle = region => ({template: 'table', format: 'a4', logo: region === 'cn' ? 'plaque-ljh' : 'plaque-duras', logoSize: 1, logoTint: 'brand', show: {...SHOW}, by: {}});
+// 存檔與草稿檔可能是舊版、壞掉或別人給的：只留下認得的欄位，其餘用預設值
+const str = (v, n = 600) => String(v ?? '').slice(0, n), key = v => /^[\w-]{1,40}$/.test(v) ? v : uid(), arr = v => Array.isArray(v) ? v : [];
+function cleanDoc(d) {
+  const m = DOCS.find(x => x.id === d.id); if (!m || !Array.isArray(d.items)) throw new Error('不是豆單');
+  const region = m.cat ? m.region : d.region === 'cn' ? 'cn' : 'tw', cols = arr(d.columns).slice(0, 3).map(c => str(c, 40));
+  return {
+    v: 1, id: m.id, region, stamp: str(d.stamp, 20), title: str(d.title), headline: str(d.headline), tagline: str(d.tagline), columns: cols.length ? cols : ['半磅'], currency: str(d.currency, 8),
+    items: d.items.slice(0, 500).map(i => i.type === 'section' ? {id: key(i.id), type: 'section', on: i.on !== false, name: str(i.name)} : {id: key(i.id), type: 'bean', on: i.on !== false, ...Object.fromEntries(['no', 'name', 'variety', 'process', 'altitude', 'origin', 'notes', 'tag', 'extra'].map(k => [k, str(i[k])])), prices: [0, 1, 2].map(n => str(arr(i.prices)[n], 40)), ...(ARTS[i.art] ? {art: i.art} : {})}),
+    extras: arr(d.extras).slice(0, 60).map(x => ({id: key(x.id), name: str(x.name), spec: str(x.spec), price: str(x.price, 40)})), note: str(d.note), contact: str(d.contact), qr: Object.hasOwn(QR, d.qr) ? d.qr : 'none', qrUrl: str(d.qrUrl), qrLabel: str(d.qrLabel)
+  };
+}
+function cleanStyle(s, region) {
+  const f = freshStyle(region), by = {}, num = (v, a, b) => +v >= a && +v <= b ? +v : 1; if (!s) return f;
+  for (const t of TEMPLATES) {
+    const o = (s.by || {})[t.id], q = {}; if (!o) continue;
+    if (PALETTES.some(p => p.id === o.palette)) q.palette = o.palette; if (PAPERS.some(p => p.id === o.paper)) q.paper = o.paper;
+    for (const k of ['title', 'body']) if (o[k] && cjkFont(o[k]).id === o[k]) q[k] = o[k]; if (o.latin && latinFont(o.latin).id === o.latin) q.latin = o.latin;
+    for (const k of ['scale', 'titleScale']) if (o[k]) q[k] = num(o[k], .5, 1.6); if (Object.keys(q).length) by[t.id] = q;
+  }
+  return {template: templateOf(s.template).id, format: s.format === 'long' ? 'long' : 'a4', logo: s.logo === 'none' || uploads[s.logo] || LOGOS.some(l => l.id === s.logo) ? s.logo : f.logo, logoSize: num(s.logoSize, .4, 2), logoTint: s.logoTint === 'theme' ? 'theme' : 'brand', show: Object.fromEntries(Object.keys(SHOW).map(k => [k, (s.show || {})[k] !== false])), by};
+}
+const entry = () => store.docs[store.cur];
+const mixOf = st => (st.by[st.template] ||= {});
+let saveTimer;
+function write() { clearTimeout(saveTimer); saveTimer = 0; try { localStorage.setItem(KEY, JSON.stringify(store)); $('#saved').textContent = '已自動儲存'; } catch { $('#saved').textContent = '無法自動儲存'; } }
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(write, 300); };
+addEventListener('pagehide', () => saveTimer && write());
+
+/* 復原、重做：每次變更前先存一份，連續打字算同一次 */
+const past = {}, future = {}; let lastKey = '', lastAt = 0;
+function change(key, fn, {quiet = false} = {}) {
+  const h = past[store.cur] ||= [], now = Date.now();
+  if (key !== lastKey || now - lastAt > 1500 || !h.length) { h.push(JSON.stringify(entry())); if (h.length > 80) h.shift(); }
+  lastKey = key; lastAt = now; future[store.cur] = []; ui.made = null;
+  fn(entry()); persist(); tools(); if (!quiet) draw(); render();
+}
+function travel(from, to) {
+  const h = from[store.cur] || []; if (!h.length) return;
+  (to[store.cur] ||= []).push(JSON.stringify(entry())); store.docs[store.cur] = JSON.parse(h.pop()); lastKey = ''; ui.made = null;
+  if (ui.view && ui.view.id && !entry().doc.items.some(i => i.id === ui.view.id)) ui.view = null;
+  persist(); tools(); draw(); render();
+}
+const undo = () => travel(past, future), redo = () => travel(future, past);
+function tools() { $('[data-act=undo]').disabled = !(past[store.cur] || []).length; $('[data-act=redo]').disabled = !(future[store.cur] || []).length; }
+
+let toastTimer;
+function toast(text, action, fn, ms = 5200) {
+  const t = $('#toast'); t.textContent = text; if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, action ? ms : 2600);
+}
+
+/* ---------- 自己上傳的 Logo ---------- */
+const uploads = {};
+const idb = (mode, fn) => new Promise((ok, no) => {
+  const r = indexedDB.open('duras-menu', 1); r.onupgradeneeded = () => r.result.createObjectStore('logos', {keyPath: 'id'}); r.onerror = () => no(r.error);
+  r.onsuccess = () => { const t = r.result.transaction('logos', mode), q = fn(t.objectStore('logos')); t.oncomplete = () => { ok(q.result); r.result.close(); }; t.onerror = t.onabort = () => no(t.error); };
+});
+function holdLogo(rec) { const old = uploads[rec.id]; if (old) URL.revokeObjectURL(old.src); uploads[rec.id] = {...rec, kind: 'img', src: URL.createObjectURL(rec.blob)}; return uploads[rec.id]; }
+async function loadLogos() { try { for (const r of await idb('readonly', s => s.getAll())) holdLogo(r); } catch { /* 無痕模式可能不能存，仍可在這次使用 */ } }
+const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', {willReadFrequently: true})]; };
+const pngOf = c => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('圖片轉換失敗')), 'image/png'));
+// 去白底：從四邊往內找相連的白色，邊緣依深淺留半透明，最後裁掉留白
+async function trimLogo(blob, cut) {
+  const url = URL.createObjectURL(blob), im = new Image(); im.src = url; await im.decode(); URL.revokeObjectURL(url);
+  const z = Math.min(1, 1400 / Math.max(im.naturalWidth || 1000, im.naturalHeight || 1000)), W = Math.max(1, Math.round((im.naturalWidth || 1000) * z)), H = Math.max(1, Math.round((im.naturalHeight || 1000) * z)), [c, x] = canvasOf(W, H);
+  x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H); const img = x.getImageData(0, 0, W, H), d = img.data, low = i => Math.min(d[i], d[i + 1], d[i + 2]);
+  const can = [0, W - 1, (H - 1) * W, H * W - 1].every(p => d[p * 4 + 3] > 250 && low(p * 4) > 236);
+  if (can && cut) {
+    const bg = new Uint8Array(W * H), q = []; const add = p => { if (!bg[p] && low(p * 4) > 232) { bg[p] = 1; q.push(p); } };
+    for (let i = 0; i < W; i++) { add(i); add((H - 1) * W + i); } for (let j = 0; j < H; j++) { add(j * W); add(j * W + W - 1); }
+    while (q.length) { const p = q.pop(), i = p % W; if (i) add(p - 1); if (i < W - 1) add(p + 1); if (p >= W) add(p - W); if (p < W * (H - 1)) add(p + W); }
+    for (let p = 0; p < W * H; p++) {
+      if (bg[p]) { d[p * 4 + 3] = 0; continue; }
+      const i = p % W; if (!((i && bg[p - 1]) || (i < W - 1 && bg[p + 1]) || (p >= W && bg[p - W]) || (p < W * (H - 1) && bg[p + W]))) continue;
+      const a = Math.min(1, (255 - low(p * 4)) / 90); for (let k = 0; k < 3; k++) d[p * 4 + k] = Math.max(0, Math.min(255, (d[p * 4 + k] - 255 * (1 - a)) / Math.max(a, .02))); d[p * 4 + 3] = Math.round(a * 255);
+    }
+    x.putImageData(img, 0, 0);
+  }
+  let l = W, t = H, r = -1, b = -1; for (let p = 0; p < W * H; p++) if (d[p * 4 + 3] > 8) { const i = p % W, j = (p / W) | 0; if (i < l) l = i; if (i > r) r = i; if (j < t) t = j; if (j > b) b = j; }
+  if (r < 0) throw new Error('圖片是空白的');
+  const [o, y] = canvasOf(r - l + 1, b - t + 1); y.drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
+  return {blob: await pngOf(o), w: o.width, h: o.height, can, cut: can && cut};
+}
+async function addLogo(file) {
+  try {
+    toast('處理圖片中'); const raw = file.size > 6e6 ? (await trimLogo(file, false)).blob : file, rec = {id: 'up-' + uid(), name: (file.name || '我的 Logo').replace(/\.[^.]+$/, '').slice(0, 24), raw, ...await trimLogo(raw, true)};
+    holdLogo(rec); let kept = true; try { await idb('readwrite', s => s.put(rec)); } catch { kept = false; }
+    change('logo', e => { e.st.logo = rec.id; }); toast(kept ? '已換成你上傳的 Logo' : '已套用。這個瀏覽器不能保存圖片，關閉後需要重新上傳');
+  } catch { toast('這個檔案打不開，請改用 PNG、JPG 或 SVG 圖片'); }
+}
+async function recut(id) {
+  const u = uploads[id]; try { const rec = {id, name: u.name, raw: u.raw, ...await trimLogo(u.raw, !u.cut)}; holdLogo(rec); try { await idb('readwrite', s => s.put(rec)); } catch { /* 只影響下次開啟 */ } draw(); render(); } catch { toast('圖片處理失敗，請重新上傳'); }
+}
+
+/* ---------- 排版與預覽 ---------- */
+let type = null, typeKey = '', last = null, seq = 0;
+const typeFor = (doc, rs) => { const k = [doc.region, rs.title, rs.body, rs.latin].join(); if (k !== typeKey) { type = new Type(facesFor(doc.region, rs)); typeKey = k; } return type; };
+async function render() {
+  const e = entry(); if (!e) return null; const my = ++seq, {doc, st} = e, t = typeFor(doc, resolveStyle(st)); let out;
+  const make = () => { out = {pages: build(t, doc, st, uploads), type: t, long: st.format === 'long', dark: resolveStyle(st).paper === 'dark'}; };
+  try { make(); } catch (err) { console.error(err); info('排版失敗'); return null; }
+  // 字體還沒下載完：先保留上一版畫面，等太久才用系統字體墊著
+  const wait = setTimeout(() => { if (my === seq) { box.classList.add('is-old'); info('載入字體中'); if (!last) paint(out); } }, last ? 220 : 60);
+  for (let i = 0; i < 4; i++) { const more = await ensure(t, doc.region); if (my !== seq) { clearTimeout(wait); return null; } if (!more) break; t.reset(); make(); }
+  clearTimeout(wait); last = out; paint(out); info();
+  if (fontTrouble() && !ui.told) { ui.told = true; toast('字體沒有載入，先用裝置內建字體顯示', '重試', () => { ui.told = false; retryFonts(); render(); }, 12000); } else if (!fontTrouble()) ui.told = false;
+  return out;
+}
+let later; const renderSoon = () => { clearTimeout(later); later = setTimeout(render, 90); };
+function info(text) { const n = last ? last.pages.length : 0; $('#stage-info').textContent = text || (last ? last.long ? '長圖' : n > 1 ? `A4 共 ${n} 頁` : 'A4 1 頁' : ''); }
+function fill(host, cls, pages) {
+  if (host.firstElementChild && !host.firstElementChild.classList.contains(cls)) host.textContent = '';
+  while (host.children.length > pages.length) host.lastElementChild.remove();
+  pages.forEach((p, i) => { let n = host.children[i]; if (!n) { n = document.createElement('div'); n.className = cls; host.append(n); } n.style.aspectRatio = `${p.w}/${p.h}`; let s = toSVG(p, {label: `豆單預覽第 ${i + 1} 頁`}); if (cls === 'page' && narrow.matches) s = s.replace(/href="logos\//g, 'href="logos/thumb/');   // 小預覽用小圖，比較清楚也省記憶體
+     if (n.svg !== s) { n.innerHTML = s; n.svg = s; } });
+}
+function paint(out) {
+  box.className = `pages${out.long ? ' is-long' : ''}${out.dark ? ' is-dark' : ''}`; fill(box, 'page', out.pages); fit(); mark();
+  if ($('#zoom').open) { $('#zoom-body').classList.toggle('is-dark', out.dark); fill($('#zoom-body'), 'zoom-page', out.pages); }
+}
+function fit() {
+  if (!last && !box.querySelector('.page')) return; const cs = getComputedStyle(box), w = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  for (const n of $$('.page', box)) n.style.height = box.classList.contains('is-long') ? '' : `${Math.max(120, Math.min(h, w * 297 / 210))}px`;
+}
+new ResizeObserver(fit).observe(box);
+function mark() {
+  const id = ui.view && ui.view.name === 'item' ? 'item:' + ui.view.id : ''; let first = null;
+  for (const g of $$('[data-hit]', box)) { const on = g.dataset.hit === id; g.classList.toggle('on', on); if (on && !first) first = g; }
+  if (first && !narrow.matches) { const a = first.getBoundingClientRect(), b = box.getBoundingClientRect(); if (a.top < b.top + 20) box.scrollTop -= b.top + 60 - a.top; else if (a.bottom > b.bottom - 20) box.scrollTop += a.bottom - b.bottom + 60; }
+}
+// 點預覽上的文字 → 打開對應的編輯位置
+function openHit(hit) {
+  const [k, id] = hit.split(':');
+  if (k === 'logo') return go('logo');
+  if (k === 'item') return openItem(id);
+  go('content'); const s = $(`[data-sec="${k}"]`, panel); if (!s) return;
+  const top = narrow.matches ? s.getBoundingClientRect().top + scrollY - stage.offsetHeight - 52 : s.offsetTop - panel.offsetTop; narrow.matches ? scrollTo({top}) : panel.scrollTo({top});
+  s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
+}
+
+/* ---------- 編輯區 ---------- */
+const pressed = v => ` aria-pressed="${!!v}"`;
+const chip = (pick, text, on) => `<button type="button" class="chip" data-pick="${esc(pick)}"${pressed(on)}>${esc(text)}</button>`;
+const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([pick, text, on]) => `<button type="button" data-pick="${pick}"${pressed(on)}>${text}</button>`).join('')}</div>`;
+const input = (set, label, value, more = '') => `<label class="field"><span>${label}</span><input type="text" data-set="${set}" value="${esc(value)}" autocomplete="off" ${more}></label>`;
+const area = (set, label, value, rows = 2, more = '') => `<label class="field"><span>${label}</span><textarea data-set="${set}" rows="${rows}" ${more}>${esc(value)}</textarea></label>`;
+const range = (set, label, v, min, max) => `<label class="range"><span>${label}</span><input type="range" data-set="${set}" min="${min}" max="${max}" step="0.02" value="${v}"><output>${Math.round(v * 100)}%</output></label>`;
+const summary = i => [i.variety, i.process, i.origin, i.tag].filter(Boolean).join('、') || i.notes || '還沒有資料';
+
+function beanRow(i, doc) {
+  const name = i.name || (i.type === 'section' ? '未命名的分類' : '未命名的品項');
+  return `<li class="bean${i.on ? '' : ' off'}${i.type === 'section' ? ' is-sec' : ''}" data-id="${i.id}"><button type="button" class="grip" data-grip aria-label="拖曳調整 ${esc(name)} 的順序，也可以按上下鍵">${ICON.grip}</button>
+    <button type="button" class="bean-open" data-act="item" data-id="${i.id}"><strong>${esc(name)}</strong>${i.type === 'section' ? '' : `<small>${esc(summary(i))}</small>`}</button>
+    ${i.type === 'section' ? '' : `<div class="prices">${doc.columns.map((c, n) => `<label><span class="sr">${esc(`${name} ${c} 價格`)}</span><input type="text" inputmode="decimal" autocomplete="off" data-set="item.${i.id}.price.${n}" value="${esc(i.prices[n])}" placeholder="${doc.columns.length > 1 ? esc(c) : '價格'}"></label>`).join('')}</div>`}
+    <button type="button" class="eye" data-act="show" data-id="${i.id}"${pressed(i.on)} aria-label="在豆單上顯示 ${esc(name)}">${ICON.eye}</button></li>`;
+}
+const TABS = {
+  content() {
+    const {doc, st} = entry(), n = doc.items.filter(i => i.type !== 'section'), off = n.filter(i => !i.on).length, site = doc.id !== 'blank', L = LABELS.tw;
+    return `<section class="sec" data-sec="doc"><h2>要做哪一份豆單</h2><div class="chips docs" role="group" aria-label="豆單">${DOCS.map(d => chip('doc:' + d.id, d.name, d.id === doc.id)).join('')}</div>
+      ${site ? '<p class="fine">品項和價格取自官網，在這裡修改不會動到官網。</p>' : `<p class="label">用字</p>${seg([['region:tw', '繁體', doc.region === 'tw'], ['region:cn', '简体', doc.region === 'cn']], '用字')}`}
+      ${ui.news[doc.id] ? '<div class="notice"><p>官網的品項或價格，在這份豆單之後有更新。</p><div class="btns"><button type="button" class="btn" data-act="sync">帶入最新品項</button><button type="button" class="btn quiet" data-act="sync-skip">維持現在的</button></div></div>' : ''}</section>
+    <section class="sec" data-sec="title"><h2>標題</h2>${input('doc.title', '大標題', doc.title)}${input('doc.headline', '副標題', doc.headline)}${input('doc.tagline', '標語', doc.tagline)}</section>
+    <section class="sec" data-sec="items"><div class="sec-head"><h2>品項</h2><p class="fine">${n.length} 款${off ? `，隱藏 ${off} 款` : ''}</p></div>
+      <ul class="beans${doc.columns.length > 1 ? ' multi' : ''}" id="beans">${doc.items.map(i => beanRow(i, doc)).join('')}${doc.items.length ? '' : '<li class="empty">還沒有品項，按「新增品項」，或把現成的豆單貼進來。</li>'}</ul>
+      <div class="btns"><button type="button" class="btn" data-act="add">${ICON.plus}新增品項</button><button type="button" class="btn quiet" data-act="add-sec">新增分類標題</button><button type="button" class="btn quiet" data-act="paste">貼上文字匯入</button></div></section>
+    <section class="sec" data-sec="columns"><h2>價格與欄位</h2><p class="label">價格欄（最多三欄）</p><div class="rowset">${doc.columns.map((c, i) => `<div class="rowset-row cols"><input type="text" data-set="col.${i}" value="${esc(c)}" aria-label="第 ${i + 1} 欄名稱" placeholder="例如 半磅" autocomplete="off">${doc.columns.length > 1 ? `<button type="button" class="x" data-act="del-col" data-n="${i}" aria-label="刪除價格欄 ${esc(c)}">${ICON.x}</button>` : ''}</div>`).join('')}</div>
+      ${doc.columns.length < 3 ? '<button type="button" class="link" data-act="add-col">新增一欄價格</button>' : ''}
+      <p class="label">幣別</p><div class="chips" role="group" aria-label="幣別">${[['¥', '¥ 人民幣'], ['NT$', 'NT$ 台幣'], ['US$', 'US$ 美元'], ['', '不顯示']].map(([v, t]) => chip('currency:' + v, t, doc.currency === v)).join('')}</div>
+      <p class="label">豆單上要顯示的資料</p><div class="toggles">${['variety', 'process', 'altitude', 'origin', 'notes', 'price', 'no'].map(f => `<button type="button" class="toggle" data-pick="show:${f}"${pressed(st.show[f] !== false)}>${ICON.check}${L[f]}</button>`).join('')}</div></section>
+    <section class="sec" data-sec="extras"><h2>耳掛與其他</h2>${doc.extras.length ? `<div class="rowset">${doc.extras.map(x => `<div class="rowset-row"><input type="text" data-set="extra.${x.id}.name" value="${esc(x.name)}" aria-label="名稱" placeholder="名稱" autocomplete="off"><input type="text" data-set="extra.${x.id}.spec" value="${esc(x.spec)}" aria-label="規格" placeholder="規格" autocomplete="off"><input type="text" inputmode="decimal" data-set="extra.${x.id}.price" value="${esc(x.price)}" aria-label="價格" placeholder="價格" autocomplete="off"><button type="button" class="x" data-act="del-extra" data-id="${x.id}" aria-label="刪除 ${esc(x.name)}">${ICON.x}</button></div>`).join('')}</div>` : '<p class="fine">列在豆單下方，例如耳掛包、禮盒。</p>'}<button type="button" class="link" data-act="add-extra">新增一項</button></section>
+    <section class="sec" data-sec="note"><h2>頁尾</h2>${area('doc.note', '提醒（運費、未稅等）', doc.note)}</section>
+    <section class="sec" data-sec="contact"><h2>聯絡資訊</h2>${area('doc.contact', '每行一項', doc.contact, 3)}</section>
+    <section class="sec" data-sec="qr"><h2>QR Code</h2><div class="chips" role="group" aria-label="QR Code">${Object.entries(QR).map(([k, q]) => chip('qr:' + k, q.name, doc.qr === k)).join('')}</div>
+      ${doc.qr === 'custom' ? `<label class="field"><span>網址</span><input type="url" data-set="doc.qrUrl" value="${esc(doc.qrUrl)}" placeholder="https://" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ''}${doc.qr === 'none' ? '' : input('doc.qrLabel', 'QR Code 下方的字', doc.qrLabel)}</section>
+    ${site ? '<section class="sec"><h2>重新開始</h2><p class="fine">放棄這份豆單的內容修改，換回官網目前的資料。版型、Logo 和字體會保留。</p><div class="btns"><button type="button" class="btn quiet" data-act="reset">換回官網資料</button></div></section>' : ''}`;
+  },
+  style() {
+    const {doc, st} = entry(), rs = resolveStyle(st), set = doc.id === 'blank' ? (doc.region === 'cn' ? 'cn-roasted' : 'tw-roasted') : doc.id, touched = Object.keys(st.by[st.template] || {}).length;
+    return `<section class="sec"><h2>尺寸</h2>${formats()}</section>
+    <section class="sec"><h2>版型</h2><div class="temps">${TEMPLATES.map(t => `<button type="button" class="opt temp" data-pick="template:${t.id}"${pressed(t.id === st.template)}><img src="thumbs/${set}-${t.id}.webp" width="360" height="509" alt="" decoding="sync">${t.name}</button>`).join('')}</div><p class="fine">${templateOf(st.template).hint}。每個版型會記住各自的顏色與字體。</p></section>
+    <section class="sec"><h2>顏色</h2><div class="swatches">${PALETTES.map(p => `<button type="button" class="opt sw" data-pick="palette:${p.id}"${pressed(p.id === rs.palette)}><i style="background:linear-gradient(135deg,${p.accent} 0 50%,${p.gold} 50% 72%,${p.deep} 72%)"></i>${p.name}</button>`).join('')}</div>
+      <p class="label">紙色</p><div class="swatches four">${PAPERS.map(p => `<button type="button" class="opt sw" data-pick="paper:${p.id}"${pressed(p.id === rs.paper)}><i style="background:${p.color || PALETTES.find(x => x.id === rs.palette).deep}"></i>${p.name}</button>`).join('')}</div></section>
+    <section class="sec"><h2>字的大小</h2>${range('mix.titleScale', '大標題', rs.titleScale || 1, .6, 1.4)}${range('mix.scale', '內文', rs.scale || 1, .8, 1.2)}<p class="fine">品項太多、一頁放不下時會自動縮小或分頁。</p>${touched ? '<div class="btns"><button type="button" class="btn quiet" data-act="base">恢復這個版型的建議搭配</button></div>' : ''}</section>`;
+  },
+  logo() {
+    const {doc, st} = entry(), list = [...LOGOS].sort((a, b) => (b.for === doc.region) - (a.for === doc.region)), cur = uploads[st.logo] || LOGOS.find(l => l.id === st.logo);
+    const pic = l => l.kind === 'mark' ? `<svg viewBox="0 0 ${l.w} ${l.h}" width="${l.w / 8}" height="${l.h / 8}" aria-hidden="true"><path fill="${l.color}" fill-rule="evenodd" d="${l.d}"/></svg>` : `<img src="${l.thumb || l.src}" alt="" decoding="sync">`;
+    const card = (id, name, inner) => `<button type="button" class="opt logo" data-pick="logo:${id}"${pressed(st.logo === id)}><span class="logo-pic">${inner}</span>${esc(name)}</button>`;
+    return `<section class="sec"><h2>選擇 Logo</h2><div class="logos">${list.map(l => card(l.id, l.name, pic(l))).join('')}${Object.values(uploads).map(l => `<div class="logo-wrap">${card(l.id, l.name, pic(l))}<button type="button" class="del" data-act="del-logo" data-id="${l.id}" aria-label="刪除 ${esc(l.name)}">${ICON.x}</button></div>`).join('')}
+      <label class="opt logo file"><input type="file" accept="image/*" id="logo-file"><span class="logo-pic">${ICON.up}</span>上傳其他 Logo</label>${card('none', '不放 Logo', ICON.none)}</div></section>
+    ${cur ? `<section class="sec"><h2>大小與顏色</h2>${range('st.logoSize', '大小', st.logoSize || 1, .5, 1.6)}${cur.kind === 'mark' ? `<p class="label">顏色</p>${seg([['tint:brand', '品牌紅', st.logoTint !== 'theme'], ['tint:theme', '跟著版型顏色', st.logoTint === 'theme']], 'Logo 顏色')}` : ''}${cur.can ? `<div class="btns"><button type="button" class="toggle" data-act="recut" data-id="${cur.id}"${pressed(cur.cut)}>${ICON.check}去除白色背景</button></div>` : ''}<p class="fine">橢圓標誌是向量圖，印多大都清楚；牌匾是圖片，建議用在 A4 以內。</p></section>` : ''}`;
+  },
+  font() {
+    const {doc, st} = entry(), rs = resolveStyle(st), r = doc.region, S = samples, sets = SETS.filter(s => cjkFont(s[1])[r] && cjkFont(s[2])[r]);
+    const glyphs = s => s ? `<svg class="glyphs" viewBox="0 -222 ${s[0]} 286" aria-hidden="true"><path d="${s[1]}"/></svg>` : '<span class="glyphs"></span>';
+    const words = ui.part === 'title' ? [doc.title, doc.headline, doc.tagline, doc.note, ...doc.items.map(i => i.name), ...doc.extras.map(x => x.name)] : [doc.contact, doc.qrLabel, ...doc.columns, ...doc.items.flatMap(i => [i.variety, i.process, i.altitude, i.origin, i.notes, i.tag, i.extra]), ...doc.extras.map(x => x.spec), ...Object.values(LABELS[r])];
+    const row = f => { const miss = ui.part === 'latin' ? [] : missingIn(r, f.id, words.join('')), s = S && (ui.part === 'latin' ? S.latin[f.id] : S[ui.part][r][f.id]); return `<button type="button" class="opt font${f.id === 'none' ? ' plain' : ''}" data-pick="${ui.part}:${f.id}"${pressed(rs[ui.part] === f.id)}>${glyphs(s)}<b>${esc(f.name)}</b><small>${esc(f.hint)}</small>${miss.length ? `<small class="miss">缺「${esc(miss.slice(0, 6).join(''))}」${miss.length > 6 ? `等 ${miss.length} 個字` : ''}，會用思源字體補上</small>` : ''}</button>`; };
+    return `<section class="sec"><h2>推薦搭配</h2><div class="sets">${sets.map(([n, t, b, l]) => `<button type="button" class="opt set" data-pick="fonts:${t}.${b}.${l}"${pressed(rs.title === t && rs.body === b && rs.latin === l)}>${glyphs(S && S.title[r][t])}${glyphs(S && S.body[r][b])}${n}</button>`).join('')}</div></section>
+    <section class="sec"><h2>自己選</h2>${seg([['part:title', '標題與品名', ui.part === 'title'], ['part:body', '內文', ui.part === 'body'], ['part:latin', '英文數字', ui.part === 'latin']], '要換哪一部分的字體')}<div class="fonts">${(ui.part === 'latin' ? LATIN_FONTS : fontsFor(r)).map(row).join('')}</div><p class="fine">全部都是可以商用、可以印刷的開放授權字體。</p></section>`;
+  },
+  output() {
+    const {st} = entry(), long = st.format === 'long', m = ui.made, busy = k => ui.busy === k ? '<span class="spin" aria-hidden="true"></span>製作中' : '';
+    return `<section class="sec"><h2>要做成什麼</h2>${formats()}
+      <div class="outs"><button type="button" class="btn big" data-act="png"${ui.busy ? ' disabled' : ''}>${busy('png') || '存成圖片'}</button><button type="button" class="btn big quiet" data-act="pdf"${ui.busy ? ' disabled' : ''}>${busy('pdf') || '存成 PDF'}</button>${long ? '' : `<button type="button" class="btn big quiet" data-act="print"${ui.busy ? ' disabled' : ''}>列印</button>`}</div>
+      <p class="fine">${long ? '長圖適合傳 LINE、微信或發限時動態。' : 'PDF 的文字已轉外框、標誌線條是向量，可以直接交給印刷店。'}</p>${m ? made(m) : ''}</section>
+    <section class="sec"><details class="more"><summary>換一台裝置繼續編輯</summary><p class="fine">修改只存在這個瀏覽器。把草稿檔傳到另一台手機或電腦，再從這裡打開，就能接著做。</p><div class="btns"><button type="button" class="btn quiet" data-act="draft">存成草稿檔</button><label class="btn quiet file"><input type="file" accept=".json,application/json" id="draft-file">打開草稿檔</label></div></details></section>`;
+  }
+};
+const SETS = [['書籍經典', 'serif', 'serif', 'garamond'], ['老派活字', 'cactus', 'cactus', 'cormorant'], ['文人楷書', 'wenkai', 'wenkai', 'garamond'], ['現代俐落', 'sans', 'sans', 'jost'], ['圓潤親切', 'round', 'round', 'josefin'], ['復古招牌', 'lubri', 'sans', 'oranienbaum'], ['毛筆大字', 'mashan', 'wenkai', 'cormorant'], ['鉛筆手寫', 'iansui', 'iansui', 'marcellus'], ['時髦對比', 'serif', 'sans', 'bodoni']];
+let samples = null;
+const formats = () => { const f = entry().st.format; return seg([['format:a4', 'A4 列印', f !== 'long'], ['format:long', '手機長圖', f === 'long']], '尺寸'); };
+const canShare = files => { try { return !!navigator.canShare && navigator.canShare({files}); } catch { return false; } };
+function made(m) {
+  const share = canShare(m.files), one = m.files.length === 1, kb = m.files.reduce((t, f) => t + f.size, 0) / 1024, size = kb > 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB';
+  return `<div class="result" id="result"><h3>${m.kind === 'pdf' ? 'PDF 做好了' : one ? '圖片做好了' : `${m.files.length} 張圖片做好了`}</h3><p class="fine">${esc(m.note)}，${size}</p>
+    <div class="btns">${share ? `<button type="button" class="btn" data-act="share">${ICON.share}${m.kind === 'pdf' ? '分享或存到檔案' : '分享或存到相簿'}</button>` : ''}${m.files.map((f, i) => `<a class="btn${share ? ' quiet' : ''}" href="${m.urls[i]}" download="${esc(f.name)}">${ICON.down}下載${one ? '' : `第 ${i + 1} 張`}</a>`).join('')}</div>${m.kind === 'png' && matchMedia('(pointer:coarse)').matches ? '<p class="fine">也可以長按下面的圖片直接儲存。</p>' : ''}${m.kind === 'png' ? `<div class="shots">${m.urls.map((u, i) => `<img src="${u}" alt="豆單第 ${i + 1} 頁">`).join('')}</div>` : ''}</div>`;
+}
+
+/* 下一層：單一品項、貼上文字 */
+const VIEWS = {
+  item(v) {
+    const {doc, st} = entry(), n = doc.items.findIndex(i => i.id === v.id), i = doc.items[n], sec = i.type === 'section', k = `item.${i.id}.`;
+    const head = `<div class="view-head"><button type="button" class="link" data-act="back">${ICON.back}品項</button><h2 id="view-title">${esc(i.name || '未命名')}</h2><button type="button" class="step" data-act="step" data-n="-1" aria-label="上一款"${n ? '' : ' disabled'}>${ICON.prev}</button><button type="button" class="step" data-act="step" data-n="1" aria-label="下一款"${n < doc.items.length - 1 ? '' : ' disabled'}>${ICON.next}</button></div>`;
+    const tail = `<section class="sec"><div class="btns" style="margin-top:0"><button type="button" class="btn quiet" data-act="move" data-n="-1"${n ? '' : ' disabled'}>往上移</button><button type="button" class="btn quiet" data-act="move" data-n="1"${n < doc.items.length - 1 ? '' : ' disabled'}>往下移</button><button type="button" class="btn quiet" data-act="copy">複製一份</button><button type="button" class="btn quiet" data-act="show" data-id="${i.id}">${i.on ? '從豆單隱藏' : '顯示在豆單上'}</button><button type="button" class="btn warn" data-act="del">刪除</button></div></section>`;
+    if (sec) return `${head}<section class="sec">${input(k + 'name', '分類標題', i.name)}<p class="fine">底下的品項會歸在這個標題，直到下一個標題。</p></section>${tail}`;
+    const cols = doc.columns.map((c, j) => `<label class="field"><span>${esc(c || '價格')}</span><input type="text" inputmode="decimal" data-set="${k}price.${j}" value="${esc(i.prices[j])}" placeholder="洽詢" autocomplete="off"></label>`).join('');
+    return `${head}<section class="sec">${input(k + 'name', '品名', i.name)}<div class="${doc.columns.length === 3 ? 'trio' : 'pair'}">${cols}${doc.columns.length === 1 ? input(k + 'no', '編號', i.no) : ''}</div>${doc.columns.length > 1 ? input(k + 'no', '編號', i.no) : ''}${area(k + 'notes', '風味，用頓號分開', i.notes)}</section>
+      <section class="sec"><div class="pair">${input(k + 'variety', '品種', i.variety)}${input(k + 'process', '處理法', i.process)}${input(k + 'altitude', '海拔', i.altitude)}${input(k + 'origin', '產地', i.origin)}</div></section>
+      <section class="sec"><h2>包裝</h2>${input(k + 'tag', '這款的包裝和其他款不同時', i.tag, 'placeholder="例如 100g"')}${input(k + 'extra', '另一種包裝與價格', i.extra, 'placeholder="例如 一磅 150"')}</section>
+      ${st.template === 'atlas' ? `<section class="sec"><h2>插畫</h2><div class="arts"><button type="button" class="opt" data-pick="art:"${pressed(!ARTS[i.art])}><span class="auto">自動</span>依風味</button>${Object.entries(ARTS).map(([a, t]) => `<button type="button" class="opt" data-pick="art:${a}"${pressed(i.art === a)}><img src="art/${a}.webp" alt="" decoding="sync">${t}</button>`).join('')}</div></section>` : ''}${tail}`;
+  },
+  paste(v) {
+    const r = v.text ? parseMenu(v.text) : null, n = r ? r.items.length : 0, also = r ? [r.headline && '標題', r.extras.length && `${r.extras.length} 項耳掛`, r.ship && '免運條件'].filter(Boolean) : [];
+    return `<div class="view-head"><button type="button" class="link" data-act="back">${ICON.back}品項</button><h2>貼上文字匯入</h2><span class="step"></span></div>
+      <section class="sec"><p class="fine">把 Pages、Excel 或 LINE 裡的豆單複製起來，整份貼在這裡，會自動分出品名、品種、處理法、海拔、產地、風味和價格。</p><label class="field"><span class="sr">豆單文字</span><textarea id="paste" rows="9" placeholder="耶加雪菲｜原生種｜水洗｜1900–2100m｜衣索比亞&#10;茉莉花、檸檬、紅茶&#10;380">${esc(v.text)}</textarea></label>
+      <div id="found">${found(r, n, also)}</div></section>`;
+  }
+};
+function found(r, n, also) {
+  if (!r) return ''; if (!n) return '<div class="notice"><p>讀不出品項。每一款請寫成「品名｜品種｜處理法｜海拔｜產地」，下一行寫風味，再下一行寫價格；也可以直接貼試算表。</p></div>';
+  return `<div class="btns"><button type="button" class="btn" data-act="import">換成這 ${n} 款</button><button type="button" class="btn quiet" data-act="import-add">加到現有品項後面</button></div>${also.length ? `<p class="fine" style="margin-top:10px">「換成」會連同${also.join('、')}一起帶入。</p>` : ''}
+    <ul class="found">${r.items.slice(0, 60).map(i => `<li>${esc(i.name)}　${esc(i.prices.filter(Boolean).join(' / ') || '沒有價格')}<br><small>${esc([i.variety, i.process, i.altitude, i.origin, i.tag, i.extra].filter(Boolean).join('、'))}${i.notes ? '<br>' + esc(i.notes) : ''}</small></li>`).join('')}</ul>`;
+}
+
+function draw() {
+  if (!entry()) return; const sx = ($('.sets', panel) || {}).scrollLeft, a = document.activeElement, key = a && panel.contains(a) ? (a.dataset.pick ? `[data-pick="${CSS.escape(a.dataset.pick)}"]` : a.dataset.act ? `[data-act="${a.dataset.act}"]${a.dataset.id ? `[data-id="${a.dataset.id}"]` : ''}` : '') : '';
+  if (ui.view && ui.view.id && !entry().doc.items.some(i => i.id === ui.view.id)) ui.view = null;
+  panel.innerHTML = ui.view ? VIEWS[ui.view.name](ui.view) : TABS[ui.tab]();
+  if (sx) { const s = $('.sets', panel); if (s) s.scrollLeft = sx; }
+  if (key) { const b = $(key, panel); if (b) b.focus({preventScroll: true}); }
+  for (const b of $$('#tabs button')) b.setAttribute('aria-current', b.dataset.tab === ui.tab);
+  document.body.classList.toggle('folded', !!store.fold); const f = $('.stage-fold'); f.setAttribute('aria-expanded', !store.fold); $('span', f).textContent = store.fold ? '展開預覽' : '收起預覽';
+  mark();
+}
+const spot = () => narrow.matches ? scrollY : panel.scrollTop, setSpot = y => narrow.matches ? scrollTo(0, y) : panel.scrollTo(0, y);
+function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'font' && !samples) import('./samples.js').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
+function openItem(id) { if (!ui.view) ui.keep = ui.tab === 'content' ? spot() : 0; ui.tab = 'content'; ui.view = {name: 'item', id}; draw(); setSpot(0); }
+function back() { ui.view = null; draw(); setSpot(ui.keep); mark(); }
+
+/* ---------- 切換豆單、官網資料 ---------- */
+async function openDoc(id) {
+  store.cur = id; ui.view = null; ui.made = null; lastKey = ''; tools();
+  if (store.docs[id]) try { const {doc, st} = store.docs[id]; store.docs[id] = {doc: cleanDoc(doc), st: cleanStyle(st, doc.region)}; } catch { delete store.docs[id]; }
+  if (!store.docs[id]) {
+    last = null; box.className = 'pages'; box.innerHTML = '<p class="stage-note">載入豆單中</p>'; panel.innerHTML = '';
+    try { const doc = await docFromSite(id); if (store.cur !== id) return; store.docs[id] = {doc, st: freshStyle(doc.region)}; }
+    catch { if (store.cur !== id) return; box.innerHTML = '<p class="stage-note">讀不到官網資料，請檢查網路</p>'; panel.innerHTML = `<section class="sec"><h2>要做哪一份豆單</h2><div class="chips">${DOCS.map(d => chip('doc:' + d.id, d.name, d.id === id)).join('')}</div><div class="notice bad"><p>讀不到官網的商品資料。連上網路後再試一次，或先用「空白」豆單。</p><div class="btns"><button type="button" class="btn" data-pick="doc:${id}">再試一次</button></div></div></section>`; return; }
+  }
+  const e = entry(); persist(); draw(); setSpot(0); render();
+  if (id !== 'blank') siteStamp(id).then(s => { ui.news[id] = !!s && !!e.doc.stamp && s !== e.doc.stamp; if (ui.news[id] && store.cur === id && ui.tab === 'content' && !ui.view) draw(); }).catch(() => {});
+}
+async function fromSite(all) {
+  const id = store.cur; try {
+    const doc = await docFromSite(id, true); if (store.cur !== id) return;
+    change('site', e => { const old = new Map(e.doc.items.map(i => [i.name, i])); for (const i of doc.items) { const o = old.get(i.name); if (o && !all) { i.on = o.on; if (o.art) i.art = o.art; } } if (all) e.doc = doc; else Object.assign(e.doc, {items: doc.items, columns: doc.columns, extras: doc.extras, stamp: doc.stamp}); });
+    ui.news[id] = false; draw(); setSpot(0); toast(all ? '已換回官網資料' : '已帶入官網最新品項', '復原', undo);
+  } catch { toast('讀不到官網資料，請檢查網路後再試'); }
+}
+
+/* ---------- 輸出 ---------- */
+const fileName = () => { const {doc} = entry(); return ([doc.title, doc.headline].filter(Boolean).join(' ') || '豆單').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); };
+async function ready() {
+  let out = null; for (let i = 0; i < 5 && !out; i++) out = await render(); if (!out) throw new Error('排版還沒完成，請再按一次');
+  const pics = [...new Set(out.pages.flatMap(p => p.ops.filter(o => o.t === 'I').map(o => o.src)))]; for (const s of pics) try { await loadImage(s); } catch { throw new Error('Logo 或插畫沒有載入，請檢查網路後再試'); }
+  return out;
+}
+async function output(kind) {
+  if (ui.busy) return; ui.busy = kind; if (ui.made) ui.made.urls.forEach(u => URL.revokeObjectURL(u)); ui.made = null; draw();
+  try {
+    const out = await ready(), name = fileName(); await new Promise(r => setTimeout(r, 30)); let files, note;
+    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
+    else {
+      files = []; let w, h;
+      for (let i = 0; i < out.pages.length; i++) { const p = out.pages[i], z = out.long ? Math.min(2, Math.sqrt(15.5e6 / (p.w * p.h)), 16000 / p.h) : 2480 / 2100, c = await toCanvas(p, z); w = c.width; h = c.height; files.push(new File([await pngOf(c)], `${name}${out.pages.length > 1 ? ` ${i + 1}` : ''}.png`, {type: 'image/png'})); c.width = c.height = 0; }
+      note = `${w} × ${h} 像素`;
+    }
+    ui.made = {kind, files, note, urls: files.map(f => URL.createObjectURL(f))};
+  } catch (e) { console.error(e); toast(e.message || '製作失敗，請再試一次'); }
+  ui.busy = ''; if (ui.tab === 'output') { draw(); const r = $('#result'); if (r) r.scrollIntoView({block: 'start', behavior: 'smooth'}); }
+}
+async function print() {
+  try { const out = await ready(); $('#print').innerHTML = out.pages.map(p => `<div class="sheet">${toSVG(p, {hits: false})}</div>`).join(''); const t = document.title; document.title = fileName(); await new Promise(r => setTimeout(r, 120)); window.print(); document.title = t; }
+  catch (e) { toast(e.message); }
+}
+const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); };
+const dataURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+async function draft() {
+  const e = entry(), u = uploads[e.st.logo], o = {app: 'duras-menu', v: 1, entry: e}; if (u) o.logo = {name: u.name, cut: u.cut, raw: await dataURL(u.raw)};
+  const name = fileName() + ' 草稿.json', f = new File([JSON.stringify(o)], name, {type: 'application/json'}); if (narrow.matches && canShare([f])) { try { await navigator.share({files: [f]}); return; } catch (x) { if (x.name === 'AbortError') return; } } save(f, name);
+}
+async function openDraft(file) {
+  try {
+    const o = JSON.parse(await file.text()); if (o.app !== 'duras-menu') throw 0; const d = cleanDoc(o.entry.doc);
+    const pic = async u => { if (!/^data:image\/[\w.+-]+;base64,/.test(u)) throw 0; return (await fetch(u)).blob(); }, s = {...o.entry.st};
+    if (o.logo) { const raw = await pic(o.logo.raw), cut = await trimLogo(raw, !!o.logo.cut), rec = {id: 'up-' + uid(), name: str(o.logo.name, 24), raw, ...cut}; holdLogo(rec); s.logo = rec.id; try { await idb('readwrite', x => x.put(rec)); } catch { /* 只影響下次開啟 */ } }
+    const old = store.docs[d.id]; store.docs[d.id] = {doc: d, st: cleanStyle(s, d.region)}; if (old) (past[d.id] ||= []).push(JSON.stringify(old)); ui.tab = 'content'; await openDoc(d.id); toast('已打開草稿', old ? '復原' : '', undo);
+  } catch { toast('這不是豆單草稿檔'); }
+}
+
+/* ---------- 操作 ---------- */
+const itemOf = id => entry().doc.items.find(i => i.id === id);
+const tidyPrice = v => v.normalize('NFKC').replace(/^\s*(?:NT\$|US\$|[¥$])\s*/i, '').trim();
+function apply({doc, st}, path, v) {
+  const [a, b, c, d] = path.split('.');
+  if (a === 'doc') doc[b] = v; else if (a === 'col') doc.columns[+b] = v; else if (a === 'mix') mixOf(st)[b] = +v; else if (a === 'st') st[b] = +v;
+  else if (a === 'extra') { const x = doc.extras.find(e => e.id === b); if (x) x[c] = c === 'price' ? tidyPrice(v) : v; }
+  else if (a === 'item') { const i = doc.items.find(e => e.id === b); if (i) { if (c === 'price') i.prices[+d] = tidyPrice(v); else i[c] = v; } }
+}
+panel.addEventListener('input', e => {
+  const t = e.target; if (t.id === 'paste') { ui.view.text = t.value; clearTimeout(later); later = setTimeout(() => { const r = parseMenu(t.value), n = r.items.length; $('#found').innerHTML = t.value.trim() ? found(r, n, [r.headline && '標題', r.extras.length && `${r.extras.length} 項耳掛`, r.ship && '免運條件'].filter(Boolean)) : ''; }, 160); return; }
+  const k = t.dataset.set; if (!k) return;
+  const h = past[store.cur] ||= [], now = Date.now(); if (k !== lastKey || now - lastAt > 1500 || !h.length) { h.push(JSON.stringify(entry())); if (h.length > 80) h.shift(); } lastKey = k; lastAt = now; future[store.cur] = []; ui.made = null;
+  apply(entry(), k, t.value); persist(); tools(); if (t.type === 'range') t.nextElementSibling.value = Math.round(t.value * 100) + '%'; if (k.endsWith('.name') && $('#view-title')) $('#view-title').textContent = t.value || '未命名'; renderSoon();
+});
+panel.addEventListener('change', e => {
+  const t = e.target; if (t.id === 'logo-file' && t.files[0]) addLogo(t.files[0]); else if (t.id === 'draft-file' && t.files[0]) openDraft(t.files[0]); else if (t.type === 'range' && ui.tab === 'style') draw(); t.type === 'file' && (t.value = '');
+});
+const PICK = {
+  doc: v => openDoc(v), tab: v => go(v), part: v => { ui.part = v; draw(); },
+  region: v => change('region', ({doc, st}) => { const cn = v === 'cn'; if (doc.region === v) return; if (doc.title === (cn ? '獨樂思' : '龙津壕')) doc.title = cn ? '龙津壕' : '獨樂思'; if (doc.headline === (cn ? '精品咖啡豆單' : '精品咖啡豆单')) doc.headline = cn ? '精品咖啡豆单' : '精品咖啡豆單'; if (st.logo === (cn ? 'plaque-duras' : 'plaque-ljh')) st.logo = cn ? 'plaque-ljh' : 'plaque-duras'; Object.assign(doc, {region: v, currency: cn ? '¥' : 'NT$', qr: cn ? 'wechat' : 'line', qrLabel: QR[cn ? 'wechat' : 'line'].label[v]}); }),
+  template: v => change('template', e => { e.st.template = v; }), format: v => change('format', e => { e.st.format = v; }), palette: v => change('palette', e => { mixOf(e.st).palette = v; }), paper: v => change('paper', e => { mixOf(e.st).paper = v; }),
+  logo: v => change('logo', e => { e.st.logo = v; }), tint: v => change('tint', e => { e.st.logoTint = v; }), title: v => change('title', e => { mixOf(e.st).title = v; }), body: v => change('body', e => { mixOf(e.st).body = v; }), latin: v => change('latin', e => { mixOf(e.st).latin = v; }),
+  fonts: v => change('fonts', e => { const [title, body, latin] = v.split('.'); Object.assign(mixOf(e.st), {title, body, latin}); }), currency: v => change('currency', e => { e.doc.currency = v; }), show: v => change('show', e => { e.st.show[v] = e.st.show[v] === false; }),
+  qr: v => change('qr', ({doc}) => { doc.qr = v; doc.qrLabel = QR[v].label[doc.region]; }), art: v => change('art', () => { itemOf(ui.view.id).art = v; })
+};
+const ACT = {
+  undo, redo, back, png: () => output('png'), pdf: () => output('pdf'), print, draft, reset: () => fromSite(true), sync: () => fromSite(false),
+  fold() { store.fold = !store.fold; persist(); draw(); fit(); }, item: b => openItem(b.dataset.id), step(b) { const l = entry().doc.items, n = l.findIndex(i => i.id === ui.view.id) + +b.dataset.n; if (l[n]) { ui.view.id = l[n].id; draw(); setSpot(0); } },
+  'sync-skip'() { siteStamp(store.cur).then(s => { entry().doc.stamp = s; ui.news[store.cur] = false; persist(); draw(); }); },
+  show: b => change('show-item', () => { const i = itemOf(b.dataset.id); i.on = !i.on; }),
+  add() { const i = newItem(); change('add', e => e.doc.items.push(i)); openItem(i.id); const f = $('[data-set$=".name"]', panel); if (f) f.focus(); },
+  'add-sec'() { const i = newSection('新的分類'); change('add', e => e.doc.items.push(i)); openItem(i.id); const f = $('[data-set$=".name"]', panel); if (f) { f.focus(); f.select(); } },
+  move: b => change('move', ({doc}) => { const l = doc.items, n = l.findIndex(i => i.id === ui.view.id), m = n + +b.dataset.n; if (l[m]) [l[n], l[m]] = [l[m], l[n]]; }),
+  copy() { const src = itemOf(ui.view.id), i = {...JSON.parse(JSON.stringify(src)), id: uid()}; change('copy', ({doc}) => doc.items.splice(doc.items.indexOf(src) + 1, 0, i)); openItem(i.id); toast('已複製，正在編輯新的這一份'); },
+  del() { const i = itemOf(ui.view.id); change('del', ({doc}) => { doc.items = doc.items.filter(x => x !== i); ui.view = null; }); setSpot(ui.keep); toast(`已刪除 ${i.name || '品項'}`, '復原', undo); },
+  'add-col': () => change('col', ({doc}) => { doc.columns.push(['半磅', '一磅', '耳掛'].find(x => !doc.columns.includes(x)) || ''); }),
+  'del-col': b => { const n = +b.dataset.n; change('col', ({doc}) => { doc.columns.splice(n, 1); for (const i of doc.items) if (i.prices) { i.prices.splice(n, 1); i.prices.push(''); } }); toast('已刪除價格欄', '復原', undo); },
+  'add-extra'() { change('extra', ({doc}) => doc.extras.push({id: uid(), name: '', spec: '', price: ''})); const f = $$('[data-set^="extra."][data-set$=".name"]', panel).pop(); if (f) f.focus(); },
+  'del-extra': b => { change('extra', ({doc}) => { doc.extras = doc.extras.filter(x => x.id !== b.dataset.id); }); toast('已刪除', '復原', undo); },
+  paste() { ui.keep = spot(); ui.view = {name: 'paste', text: ''}; draw(); setSpot(0); },
+  import: () => take(true), 'import-add': () => take(false),
+  base: () => { change('base', e => { delete e.st.by[e.st.template]; }); toast('已恢復建議搭配', '復原', undo); },
+  recut: b => recut(b.dataset.id),
+  'del-logo'(b) { const id = b.dataset.id, u = uploads[id], was = entry().st.logo === id; delete uploads[id]; idb('readwrite', s => s.delete(id)).catch(() => {}); if (was) entry().st.logo = freshStyle(entry().doc.region).logo; persist(); draw(); render(); toast('已刪除 Logo', '復原', () => { uploads[id] = u; idb('readwrite', s => s.put({id, name: u.name, raw: u.raw, blob: u.blob, w: u.w, h: u.h, can: u.can, cut: u.cut})).catch(() => {}); if (was) entry().st.logo = id; persist(); draw(); render(); }); },
+  async share() { try { await navigator.share({files: ui.made.files}); } catch (e) { if (e.name !== 'AbortError') toast('無法開啟分享，請改按「下載」'); } },
+  zoom: () => openZoom(), 'zoom-close': () => $('#zoom').close(), 'zoom-in': () => zoomTo(1), 'zoom-out': () => zoomTo(-1)
+};
+function take(replace) {
+  const r = parseMenu(ui.view.text); if (!r.items.length) return;
+  change('import', ({doc}) => {
+    if (!replace) { doc.items.push(...r.items); return; }
+    doc.items = r.items; const names = Array.from({length: r.cols}, (_, i) => r.names[i] || (i === 0 && r.cols === 1 ? doc.columns[0] : '') || doc.columns[i] || ''); doc.columns = names; if (r.extras.length) doc.extras = r.extras;
+    if (r.headline) { doc.headline = r.headline; if (r.title) doc.title = r.title; if (r.tagline) doc.tagline = r.tagline; } if (r.ship) doc.note = `${doc.region === 'cn' ? '满' : '滿'} ${doc.currency}${Number(r.ship.amount).toLocaleString('en-US')} ${doc.region === 'cn' ? '免运' : '免運'}`; ui.view = null;
+  });
+  ui.view = null; draw(); setSpot(0); toast(`已匯入 ${r.items.length} 款`, '復原', undo);
+}
+const LEVELS = [1, 1.5, 2.2, 3.2];
+function zoomTo(d) { const b = $('#zoom-body'), n = Math.max(0, Math.min(LEVELS.length - 1, LEVELS.indexOf(ui.zoom) + d)), cx = (b.scrollLeft + b.clientWidth / 2) / b.scrollWidth, cy = (b.scrollTop + b.clientHeight / 2) / b.scrollHeight; ui.zoom = LEVELS[n]; b.style.setProperty('--z', ui.zoom); $('[data-act=zoom-out]').disabled = !n; $('[data-act=zoom-in]').disabled = n === LEVELS.length - 1; b.scrollLeft = cx * b.scrollWidth - b.clientWidth / 2; b.scrollTop = cy * b.scrollHeight - b.clientHeight / 2; }
+function openZoom() { if (!last) return; const b = $('#zoom-body'); ui.zoom = 1; b.classList.toggle('is-dark', last.dark); fill(b, 'zoom-page', last.pages); $('#zoom').showModal(); zoomTo(0); b.scrollTop = b.scrollLeft = 0; }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-pick],[data-tab]');
+  if (b && !b.disabled) { if (b.dataset.tab) return go(b.dataset.tab); if (b.dataset.pick) { const p = b.dataset.pick, n = p.indexOf(':'); return PICK[p.slice(0, n)](p.slice(n + 1)); } return ACT[b.dataset.act] && ACT[b.dataset.act](b); }
+  const g = e.target.closest('[data-hit]'), zoomed = e.target.closest('#zoom-body');
+  if (zoomed && g) { $('#zoom').close(); openHit(g.dataset.hit); } else if (e.target.closest('.page')) { if (narrow.matches) openZoom(); else if (g) openHit(g.dataset.hit); }
+});
+addEventListener('keydown', e => { if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || e.target.matches('input:not([type=range]),textarea')) return; e.preventDefault(); e.shiftKey ? redo() : undo(); });
+$('#zoom').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+// 手機打字時讓預覽回到原位，鍵盤上方才有空間；內容高度不變，畫面不會跳
+const isText = t => t && t.matches && t.matches('input[type=text],input[type=url],textarea');
+panel.addEventListener('focusin', e => { if (narrow.matches && isText(e.target)) document.body.classList.add('typing'); });
+panel.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) document.body.classList.remove('typing'); }, 150));
+panel.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('.prices input')) { const l = $$('.prices input', panel), n = l[l.indexOf(e.target) + 1]; e.preventDefault(); if (n) { n.focus(); n.select(); } else e.target.blur(); }
+  const g = e.target.closest('[data-grip]'); if (g && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const id = g.closest('li').dataset.id, d = e.key === 'ArrowUp' ? -1 : 1; change('sort', ({doc}) => { const l = doc.items, n = l.findIndex(i => i.id === id); if (l[n + d]) [l[n], l[n + d]] = [l[n + d], l[n]]; }); const n = $(`[data-id="${id}"] [data-grip]`, panel); if (n) n.focus(); }
+});
+panel.addEventListener('focusin', e => { if (e.target.matches('.prices input')) setTimeout(() => document.activeElement === e.target && e.target.select(), 0); });
+
+/* 拖曳排序 */
+panel.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('[data-grip]'); if (!grip || e.button) return; e.preventDefault();
+  const ul = $('#beans'), li = grip.closest('li'), all = $$('.bean', ul), from = all.indexOf(li), base = spot(), rects = all.map(n => { const r = n.getBoundingClientRect(); return {top: r.top, h: r.height}; }), H = rects[from].h; let to = from, y = e.clientY, y0 = e.clientY, raf = 0, moved = false;
+  try { grip.setPointerCapture(e.pointerId); } catch { /* 舊瀏覽器 */ }
+  const place = () => { const dy = y - y0 + spot() - base; if (Math.abs(dy) > 3) moved = true; li.style.transform = `translateY(${dy}px)`; const mid = rects[from].top + H / 2 + dy; to = from; all.forEach((n, i) => { if (i < from && mid < rects[i].top + rects[i].h / 2) to = Math.min(to, i); if (i > from && mid > rects[i].top + rects[i].h / 2) to = Math.max(to, i); }); all.forEach((n, i) => { if (n !== li) n.style.transform = i >= to && i < from ? `translateY(${H}px)` : i <= to && i > from ? `translateY(${-H}px)` : ''; }); };
+  const tick = () => { const top = narrow.matches ? stage.getBoundingClientRect().bottom : panel.getBoundingClientRect().top, bottom = narrow.matches ? innerHeight - 70 : panel.getBoundingClientRect().bottom, v = y < top + 56 ? -(top + 56 - y) / 5 : y > bottom - 56 ? (y - bottom + 56) / 5 : 0; if (v) { setSpot(spot() + Math.max(-14, Math.min(14, v))); place(); } raf = requestAnimationFrame(tick); };
+  const move = ev => { y = ev.clientY; place(); };
+  const end = ev => { cancelAnimationFrame(raf); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); li.classList.remove('drag'); ul.classList.remove('sorting'); all.forEach(n => { n.style.transform = ''; }); if (ev.type === 'pointerup' && moved && to !== from) change('sort', ({doc}) => { const [x] = doc.items.splice(from, 1); doc.items.splice(to, 0, x); }); };
+  li.classList.add('drag'); ul.classList.add('sorting'); grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end); raf = requestAnimationFrame(tick);
+});
+
+narrow.addEventListener('change', () => { document.body.classList.toggle('desk', !narrow.matches); fit(); }); document.body.classList.toggle('desk', !narrow.matches);
+$('#print').addEventListener('click', e => e.stopPropagation()); addEventListener('afterprint', () => { $('#print').textContent = ''; });
+loadLogos().finally(() => openDoc(store.cur));

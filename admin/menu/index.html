@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#702b30">
+<title>豆單產生器｜DURAS</title>
+<link rel="icon" type="image/svg+xml" href="../../tw/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="menu.css">
+<script type="module" src="menu.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="top-back" href="../"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><span>商品後台</span></a>
+  <h1>豆單產生器</h1>
+  <p class="top-state" id="saved" role="status"></p>
+</header>
+
+<div class="work">
+  <section class="stage" id="stage" aria-label="豆單預覽">
+    <div class="pages" id="pages"><p class="stage-note" id="stage-note">載入豆單中</p></div>
+    <div class="stage-tools">
+      <button type="button" class="tool" data-act="zoom" aria-label="放大預覽"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.75"/><path d="m15 15 4.5 4.5M10.5 8v5M8 10.5h5"/></svg></button>
+      <button type="button" class="tool" data-act="undo" aria-label="復原" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4.5 9l4 4M5 9h8.75a5.25 5.25 0 0 1 0 10.5H9"/></svg></button>
+      <button type="button" class="tool" data-act="redo" aria-label="重做" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.5 5 4 4-4 4M19 9h-8.75a5.25 5.25 0 0 0 0 10.5H15"/></svg></button>
+    </div>
+    <p class="stage-info" id="stage-info" aria-live="polite"></p>
+    <button type="button" class="stage-fold" data-act="fold" aria-expanded="true" aria-controls="pages"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg><span>收起預覽</span></button>
+  </section>
+
+  <nav class="tabs" id="tabs" aria-label="編輯項目">
+    <button type="button" data-tab="content"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14M5 12h14M5 17.5h9"/></svg><span>內容</span></button>
+    <button type="button" data-tab="style"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5zM5 9.25h14M11 9.25V19.5"/></svg><span>版型</span></button>
+    <button type="button" data-tab="logo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8.25" ry="5.5"/><path d="M6.5 13.5c3-3 5 .5 7.5-1.25 1.25-.9 2.25-1.5 3.75-1.25"/></svg><span>Logo</span></button>
+    <button type="button" data-tab="font"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7V5h12v2M12 5v14M9.5 19h5"/></svg><span>字體</span></button>
+    <button type="button" data-tab="output"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10.5M7.75 11 12 15.25 16.25 11M5 19.5h14"/></svg><span>輸出</span></button>
+  </nav>
+
+  <main class="panel" id="panel" tabindex="-1"></main>
+</div>
+
+<dialog class="zoom" id="zoom" aria-label="放大預覽">
+  <header class="zoom-bar">
+    <button type="button" class="link" data-act="zoom-close">關閉</button>
+    <p>點豆單上的文字可以直接修改</p>
+    <div class="zoom-steps"><button type="button" class="tool" data-act="zoom-out" aria-label="縮小"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button type="button" class="tool" data-act="zoom-in" aria-label="放大"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
+  </header>
+  <div class="zoom-body" id="zoom-body"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="print" id="print" aria-hidden="true"></div>
+<noscript><p style="padding:24px">豆單產生器需要啟用 JavaScript。</p></noscript>
+</body>
+</html>
