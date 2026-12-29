@@ -78,5 +78,6 @@
   .glass-picker button { flex-basis: 74px; gap: 3px; padding-block: 5px }
 }
 @media (max-width: 380px) { .glass-bean .glass-origin { font-size: 12px; letter-spacing: 0 } .glass-bean h3.long { font-size: 17px; letter-spacing: 0 } }
-@media (hover: none) { .glass-section.lit .glass-touch { display: inline } }
+/* 觸控提示先佔好位置，窗亮起來才顯示，下面的內容才不會往下跳 */
+@media (hover: none) { .glass-touch { display: inline; visibility: hidden } .glass-section.lit .glass-touch { visibility: visible } }
 @media (prefers-reduced-motion: reduce) { .glass-stage canvas, .glass-picker * { transition: none } }
