@@ -42,11 +42,21 @@
 - **內建圖示**：13 款原創線條圖示，定義在 `shared/product-icons.js`。
 - **品牌標籤**：搭配風味插畫的 DURAS 標籤樣式（舊商品的預設）。
 
-編輯時會即時顯示與官網相同的卡片預覽，也能預覽整頁。按「發布到官網」後，後台以一個 commit 寫入 `main`：該地區的 `catalog.js`、新照片、預先渲染的 7 個頁面，並移除不再使用的後台照片。GitHub Pages 約 1 分鐘內完成部署，後台會偵測並提示。若發布期間有人更新同一地區，後台會把自己的變更逐項合併到最新版本再寫入。
+手機上輸入：
+
+- 價格直接在清單上改，留空就是「洽詢」；點商品名稱才進編輯頁，編輯頁可以直接跳上一款、下一款。
+- 產地、處理法、品種、包裝、風味都能點選，不用打字。選項先列商品裡用過的，再接 `admin/picks.js` 的常用清單（豆單產生器共用），要增減選項改這個檔案。
+- 還沒發布的修改會自動存在這台裝置，包含照片和編到一半的商品；關掉分頁、重新登入都會還原。發布畫面可以逐項復原，或全部放棄。
+
+「看官網上的樣子」會即時顯示與官網相同的卡片，也能預覽整頁。按「發布到官網」後，後台以一個 commit 寫入 `main`：該地區的 `catalog.js`、新照片、預先渲染的 7 個頁面，並移除不再使用的後台照片。GitHub Pages 約 1 分鐘內完成部署，後台會偵測並提示。若發布期間有人更新同一地區，後台會把自己的變更逐項合併到最新版本再寫入。
 
 ### 用 GitHub 登入（建議）
 
-設定一次後，工作人員在後台按「用 GitHub 登入」，用平常的 GitHub 帳號授權即可發布，不必貼 Token。只有對本儲存庫有寫入權限的帳號能發布。登入約 8 小時到期，後台會自動續期；登入前尚未發布的草稿與照片會暫存，回來後還原。
+設定一次後，工作人員在後台按「用 GitHub 登入」，用平常的 GitHub 帳號授權即可發布，不必貼 Token。只有對本儲存庫有寫入權限的帳號能發布。
+
+- **保持登入**：GitHub 給的登入每 8 小時到期，後台會自動續期，半年內開過就不用重新登入。網路不穩或 GitHub 暫時連不上時不會登出，同時開好幾個分頁也沒關係。Safari 會清掉連續 7 天沒打開的網站資料，那時要再登入一次。共用的電腦，登入前取消勾選「在這台裝置保持登入」，關掉分頁就會清除。
+- **指定帳號**：登入按鈕預設用 `admin/login-config.js` 的 `account`（只是 GitHub 帳號名稱，不是密碼）。每台裝置可以在「換別的帳號」輸入其他帳號，之後都會記住；也可以把 `https://xieyaozhong.github.io/DURAS/admin/?account=帳號名稱` 傳給工作人員，打開就會設定好。
+- **從 LINE 打開**：LINE 內建的瀏覽器不會保留登入，後台會提醒並提供「用瀏覽器打開」。
 
 GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換，所以需要一個免費的小型登入中繼（`cloudflare/github-login-worker.js`）。Client secret 只放在中繼，不會進到網站。
 
@@ -75,7 +85,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 
 不想連結儲存庫也可以改用「從 Hello World 開始」建立 Worker，把 `cloudflare/github-login-worker.js` 整段貼上，並手動新增 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ALLOWED_ORIGIN` 三個變數。
 
-**3. 填入 Client ID 與 Worker 網址**：`admin/login-config.js` 的 `clientId` 填 Client ID、`tokenProxy` 填 Worker 網址；`wrangler.toml` 的 `[vars]` 加上 `GITHUB_CLIENT_ID = "Client ID"`。兩個值都不是機密，commit 到 `main` 後，官網與 Cloudflare 會各自自動部署，後台就會出現「用 GitHub 登入」。
+**3. 填入 Client ID 與 Worker 網址**：`admin/login-config.js` 的 `clientId` 填 Client ID、`tokenProxy` 填 Worker 網址、`account` 填平常發布用的 GitHub 帳號名稱；`wrangler.toml` 的 `[vars]` 加上 `GITHUB_CLIENT_ID = "Client ID"`。這些值都不是機密，commit 到 `main` 後，官網與 Cloudflare 會各自自動部署，後台就會出現「用 GitHub 登入」。
 
 ### 用 Token 連結（備用）
 
@@ -96,7 +106,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 
 [開啟豆單產生器](https://xieyaozhong.github.io/DURAS/admin/menu/)（商品後台也有入口，手機、電腦皆可）。把官網商品排成 A4 或手機長圖的豆單，輸出圖片、PDF 或直接列印。
 
-- **內容**：大陸熟豆、台灣熟豆、台灣生豆各一份，品項與價格取自兩站的 `catalog.js`，也可以從空白開始，或把 Pages、Excel、LINE 的豆單文字整份貼上。可改價、排序、隱藏、加分類標題、最多三欄價格。
+- **內容**：大陸熟豆、台灣熟豆、台灣生豆各一份，品項與價格取自兩站的 `catalog.js`，也可以從空白開始，或把 Pages、Excel、LINE 的豆單文字整份貼上。可改價、排序、隱藏、加分類標題、最多三欄價格；產地、處理法、品種、風味、包裝都能點選。
 - **版型**：展場表格、酒標典藏、夜焙燙金、直書雅集、風味圖鑑、規格總表，各有六種配色與四種紙色。
 - **Logo**：內建獨樂思、龙津壕共七款，也可以上傳其他圖片（自動去白底）。
 - **字體**：標題、內文、英文數字分開選，繁簡中文共 11 款、西文 8 款。
@@ -136,7 +146,8 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與商品後台共用，兩邊輸出一致 |
 | `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
 | `admin/menu/` | 豆單產生器 |
-| `admin/login-config.js` | 「用 GitHub 登入」的 Client ID 與登入中繼網址 |
+| `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、登入中繼網址與預設帳號 |
+| `admin/picks.js` | 商品後台與豆單產生器點選輸入的常用選項 |
 | `cloudflare/github-login-worker.js` | GitHub 登入中繼（部署在 Cloudflare Workers） |
 | `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
 | `shared/product-icons.js` | 兩站與後台共用的內建商品圖示 |
@@ -144,6 +155,8 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 在 `platforms` 的對應項目填入官方 HTTPS `url`，或放入 `assets/` 圖片並填寫 `qr`。未填入的項目保持停用。跨平台內容可手動加入 `socialPosts`；自動同步需另行整合官方 API，公開檔案不可存放密碼或 Token。
 
 預先渲染依賴 `app.js` 中的三個標記：`document.querySelector('#app').innerHTML=`、其後換行的 `const dialog=`，以及 `function renderCatalog(){`（單行）。調整 `app.js` 時請保留。
+
+修改 `admin/` 的 CSS 或 JS 後，把 `admin/index.html`、`admin/menu/index.html` 裡對應檔案的 `?v=日期` 一起換掉，使用者才不會拿到舊檔。
 
 手動修改資料或頁面範本後，在儲存庫根目錄執行：
 

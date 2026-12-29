@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#702b30">
 <title>商品後台｜DURAS</title>
 <link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
-<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin.css?v=20261229">
 <script defer src="../shared/product-icons.js"></script>
 <script defer src="../scripts/prerender-core.js"></script>
-<script defer src="login-config.js"></script>
-<script defer src="admin.js"></script>
+<script defer src="login-config.js?v=20261229"></script>
+<script defer src="picks.js?v=20261229"></script>
+<script defer src="admin.js?v=20261229"></script>
 </head>
 <body>
 <header class="top">
@@ -31,32 +33,34 @@
 <main class="wrap" id="main">
   <section class="notice" id="connect-notice" hidden>
     <div>
-      <h2 id="notice-title">要同步到官網，請先連結 GitHub</h2>
-      <p>不登入也可以先瀏覽、編輯草稿；按「發布到官網」時才需要。</p>
+      <h2 id="notice-title">登入後才能發布</h2>
+      <p id="notice-text">不登入也可以先改，修改會留在這台裝置。</p>
+      <button type="button" class="text-button" id="notice-switch" data-open-account hidden>換別的帳號</button>
     </div>
-    <button type="button" class="button" id="notice-connect">連結 GitHub</button>
+    <button type="button" class="button" id="notice-connect">用 GitHub 登入</button>
   </section>
 
-  <div class="page-title">
-    <div>
+  <div class="page-head">
+    <div class="page-name">
       <p class="eyebrow" id="region-eyebrow">TAIWAN · 台灣站</p>
       <h1>商品管理</h1>
     </div>
-    <a class="text-link" id="site-link" href="../tw/coffee.html" target="_blank" rel="noopener">開啟官網精品咖啡頁 <svg class="ico-ne" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"><path d="M4.5 11.5l7-7M6 4.5h5.5V10"/></svg></a>
+    <a class="site-link" id="site-link" href="../tw/coffee.html" target="_blank" rel="noopener"><span class="wide">開啟官網精品咖啡頁</span><span class="slim">看官網</span> <svg class="ico-ne" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"><path d="M4.5 11.5l7-7M6 4.5h5.5V10"/></svg></a>
+    <a class="tool-link" href="menu/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12v16.5H6z"/><path d="M8.75 7.5h6.5M8.75 11h3.5M8.75 14h3.5M8.75 17h3.5M15.25 11h.01M15.25 14h.01M15.25 17h.01"/></svg>
+      <span><b>豆單產生器</b><small>把商品排成可以列印、傳給客人的豆單，版型、Logo 和字體都能選</small></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
+    </a>
   </div>
-
-  <a class="tool-link" href="menu/">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12v16.5H6z"/><path d="M8.75 7.5h6.5M8.75 11h3.5M8.75 14h3.5M8.75 17h3.5M15.25 11h.01M15.25 14h.01M15.25 17h.01"/></svg>
-    <span><b>豆單產生器</b><small>把商品排成可以列印、傳給客人的豆單，版型、Logo 和字體都能選</small></span>
-    <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
-  </a>
 
   <nav class="cat-tabs" id="cat-tabs" aria-label="商品分類"></nav>
 
   <div class="toolbar">
-    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="搜尋商品名稱、產地或風味" aria-label="搜尋商品"></label>
-    <button type="button" class="button" id="add-product"><span aria-hidden="true">＋</span> 新增商品</button>
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="搜尋商品" aria-label="搜尋商品" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <button type="button" class="button ghost sort-button" id="sort-mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M8 5 5 8M8 5l3 3M16 19V5M16 19l-3-3M16 19l3-3"/></svg><span>調整順序</span></button>
+    <button type="button" class="button" id="add-product"><span aria-hidden="true">＋</span> 新增</button>
   </div>
+  <p class="list-hint" id="list-hint"></p>
 
   <p class="status-line" id="load-status" role="status">載入商品中⋯</p>
   <ul class="product-list" id="product-list" aria-live="polite"></ul>
@@ -74,17 +78,59 @@
 </footer>
 
 <dialog id="editor" class="sheet" aria-labelledby="editor-title">
-  <form method="dialog" id="editor-form" novalidate>
+  <form method="dialog" id="editor-form" novalidate autocomplete="off">
     <header class="sheet-head">
       <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-      <h2 id="editor-title">新增商品</h2>
-      <button type="submit" class="button small" id="editor-save">完成</button>
+      <h2 id="editor-title" tabindex="-1" autofocus>新增商品</h2>
+      <span class="head-space"></span>
     </header>
     <div class="sheet-body">
-      <p class="fine" id="editor-meta"></p>
+      <p class="fine lang-hint" id="editor-lang" hidden>大陸站的內容請用簡體字。</p>
 
       <fieldset class="block">
-        <legend>商品圖片</legend>
+        <legend>名稱與價格</legend>
+        <label class="field"><span>商品名稱</span><input id="f-name" maxlength="60" required autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+        <div id="spec-block">
+          <div id="spec-rows"></div>
+          <button type="button" class="text-button" id="add-spec">＋ 再加一種包裝</button>
+          <p class="fine" id="spec-hint"></p>
+        </div>
+        <div id="tier-block">
+          <div id="tier-rows"></div>
+          <button type="button" class="text-button" id="add-tier">＋ 新增級距</button>
+          <p class="fine">每公斤的未稅單價。網站依最低公斤數排序，例如 1 至未滿 5 公斤、5 至未滿 30 公斤。</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="block">
+        <legend>風味</legend>
+        <div class="chips" id="chips"><input id="chip-input" maxlength="60" placeholder="打字新增，或點下面的" aria-label="新增風味" enterkeyhint="done" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="chip-add" id="chip-add" hidden>加入</button></div>
+        <div class="picks two" id="note-picks" role="group" aria-label="常用風味"></div>
+        <p class="fine">前三個會顯示在商品卡片上。可以一次貼上用「、」分開的多個風味。</p>
+      </fieldset>
+
+      <fieldset class="block">
+        <legend>產地與處理</legend>
+        <label class="field"><span>產地</span><input id="f-origin" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+        <div class="picks" data-picks="f-origin" role="group" aria-label="常用產地"></div>
+        <label class="field"><span>處理法</span><input id="f-process" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+        <div class="picks" data-picks="f-process" role="group" aria-label="常用處理法"></div>
+        <label class="field"><span>品種</span><input id="f-variety" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+        <div class="picks" data-picks="f-variety" role="group" aria-label="常用品種"></div>
+        <div class="field" id="alt-field">
+          <span id="alt-label">海拔（公尺）</span>
+          <div class="alt-range" id="alt-range"><input id="alt-low" inputmode="numeric" maxlength="4" placeholder="1450" aria-label="海拔最低" enterkeyhint="next"><i aria-hidden="true">到</i><input id="alt-high" inputmode="numeric" maxlength="4" placeholder="1750" aria-label="海拔最高" enterkeyhint="next"></div>
+          <input id="f-altitude" maxlength="30" aria-labelledby="alt-label" autocapitalize="none" autocorrect="off" spellcheck="false" hidden>
+        </div>
+        <details class="more-fields" id="more-fields">
+          <summary>更多欄位</summary>
+          <label class="field"><span>卡片上的英文產地</span><input id="f-origin-en" maxlength="30" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="依產地自動帶入" enterkeyhint="next"></label>
+          <label class="field" id="series-field"><span>系列</span><input id="f-series" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+        </details>
+      </fieldset>
+
+      <details class="block fold" id="image-fold">
+        <summary><span id="image-now"></span><span class="fold-text"><b>商品圖片</b><small id="image-mode-text"></small></span><span class="fold-go">更換</span></summary>
         <div class="segmented" role="radiogroup" aria-label="圖片類型">
           <label><input type="radio" name="imageMode" value="photo"><span>實拍照片</span></label>
           <label><input type="radio" name="imageMode" value="icon"><span>內建圖示</span></label>
@@ -94,15 +140,15 @@
           <div class="photo-drop" id="photo-preview"><span>尚未選擇照片</span></div>
           <label class="button outline file-button">
             <input type="file" id="photo-input" accept="image/*">
-            上傳或拍攝照片
+            拍照或從相簿選
           </label>
-          <p class="fine">照片會在手機上自動縮小為最長 1400px 的 JPG，並移除拍攝地點等隱藏資訊後才上傳。</p>
+          <p class="fine">照片會先縮小並移除拍攝地點，才上傳到官網。</p>
         </div>
         <div class="image-panel" data-panel="icon">
           <div class="icon-grid" id="icon-grid" role="radiogroup" aria-label="內建圖示"></div>
         </div>
         <div class="image-panel" data-panel="label">
-          <p class="fine">使用品牌標籤，標籤上會顯示商品名稱、風味插圖與英文產地。</p>
+          <p class="fine">標籤上會顯示商品名稱、風味插圖與英文產地。</p>
         </div>
         <div class="brand-choice" id="brand-choice">
           <p class="brand-choice-title">標籤品牌</p>
@@ -111,68 +157,35 @@
             <label class="brand-option"><input type="radio" name="labelBrand" value="ljh"><span class="brand-mark ljh"><img src="../shared/brand-ljh.webp" alt="" width="600" height="333"></span><span class="brand-name">L.J.H DURAS 龙津壕<small>大陸品牌</small></span></label>
           </div>
         </div>
-      </fieldset>
+      </details>
 
-      <details class="block preview-block" open>
-        <summary>官網卡片預覽</summary>
+      <details class="block preview-block" id="preview-fold">
+        <summary>看官網上的樣子</summary>
         <iframe id="card-preview" title="官網商品卡片預覽"></iframe>
       </details>
 
-      <fieldset class="block">
-        <legend>基本資料</legend>
-        <label class="field"><span>商品名稱 <b>*</b></span><input id="f-name" maxlength="60" required autocomplete="off"></label>
-        <div class="grid-2">
-          <label class="field"><span>產地</span><input id="f-origin" list="origin-list" maxlength="30" autocomplete="off"></label>
-          <label class="field"><span>卡片英文產地</span><input id="f-origin-en" maxlength="30" autocomplete="off" placeholder="依產地自動帶入"></label>
-          <label class="field"><span>品種</span><input id="f-variety" maxlength="40" autocomplete="off"></label>
-          <label class="field"><span>處理法</span><input id="f-process" list="process-list" maxlength="30" autocomplete="off"></label>
-          <label class="field"><span>海拔</span><input id="f-altitude" maxlength="30" autocomplete="off" placeholder="例如 1450–1750m"></label>
-          <label class="field" id="series-field"><span>系列</span><input id="f-series" maxlength="40" autocomplete="off"></label>
-        </div>
-        <datalist id="origin-list"></datalist>
-        <datalist id="process-list"></datalist>
-      </fieldset>
-
-      <fieldset class="block">
-        <legend>風味描述</legend>
-        <div class="chips" id="chips"><input id="chip-input" maxlength="30" autocomplete="off" placeholder="輸入一個風味後按 Enter" aria-label="新增風味描述"></div>
-        <p class="fine">前三個會顯示在商品卡片上；風味詞也決定卡片色調與「風味方向」篩選。可一次貼上用「、」分隔的多個風味。</p>
-      </fieldset>
-
-      <fieldset class="block" id="spec-block">
-        <legend>規格與價格</legend>
-        <div id="spec-rows"></div>
-        <button type="button" class="text-button" id="add-spec">＋ 新增規格</button>
-        <p class="fine" id="spec-hint"></p>
-      </fieldset>
-
-      <fieldset class="block" id="tier-block">
-        <legend>公斤級距（每公斤未稅單價）</legend>
-        <div id="tier-rows"></div>
-        <button type="button" class="text-button" id="add-tier">＋ 新增級距</button>
-        <p class="fine">網站會依「最低公斤數」排序，顯示為 1 至未滿 5 公斤、5 至未滿 30 公斤⋯。</p>
-      </fieldset>
-
-      <fieldset class="block">
-        <legend>上架狀態</legend>
-        <label class="switch"><input type="checkbox" id="f-visible" checked><span class="track" aria-hidden="true"></span><span>在官網顯示這個商品</span></label>
-        <p class="fine">關閉後商品資料會保留，但官網不會顯示（下架）。</p>
-      </fieldset>
-
-      <p class="form-error" id="editor-error" role="alert" hidden></p>
+      <div class="block visible-block">
+        <label class="switch"><input type="checkbox" id="f-visible" checked><span class="track" aria-hidden="true"></span><span>在官網顯示這個商品<small>關閉後資料會保留，只是官網看不到</small></span></label>
+      </div>
 
       <div class="sheet-foot">
         <button type="button" class="button danger-outline" id="delete-product">刪除商品</button>
-        <span class="fine">按「完成」先存成草稿，最後再一次發布。</span>
+        <span class="fine" id="editor-meta"></span>
       </div>
     </div>
+    <p class="form-error" id="editor-error" role="alert" hidden></p>
+    <footer class="sheet-actions">
+      <button type="button" class="step" data-step="-1" aria-label="儲存並編輯上一款"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+      <button type="button" class="step" data-step="1" aria-label="儲存並編輯下一款"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
+      <button type="submit" class="button" id="editor-save">完成</button>
+    </footer>
   </form>
 </dialog>
 
 <dialog id="account-dialog" class="sheet narrow" aria-labelledby="account-title">
   <div class="sheet-head">
     <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-    <h2 id="account-title">連結 GitHub</h2>
+    <h2 id="account-title" tabindex="-1" autofocus>連結 GitHub</h2>
     <span></span>
   </div>
   <div class="sheet-body">
@@ -181,13 +194,14 @@
       <p class="connected-as">已連線：<strong id="account-user"></strong></p>
       <p class="fine" id="account-method"></p>
       <p class="fine" id="account-repo"></p>
-      <button type="button" class="button outline" id="sign-out">登出</button>
+      <div class="row-buttons"><button type="button" class="button outline" id="login-switch">換別的帳號</button><button type="button" class="button ghost" id="sign-out">登出</button></div>
     </div>
     <div id="login-section" hidden>
-      <p>用你平常的 GitHub 帳號登入。會先打開 GitHub 授權頁，同意後自動回到後台，尚未發布的草稿會保留。</p>
+      <label class="field"><span>用哪個 GitHub 帳號登入</span><input id="login-account" maxlength="100" placeholder="帳號名稱，例如 xieyaozhong" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
       <button type="button" class="button wide login-button" data-login>用 GitHub 登入</button>
       <label class="check"><input type="checkbox" id="login-remember" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
-      <p class="fine">只有對這個網站儲存庫有寫入權限的 GitHub 帳號能發布。</p>
+      <p class="fine">密碼只會在 GitHub 的網頁輸入，後台看不到。登入後會自動回到這裡，沒發布的修改都會保留。有這個網站寫入權限的帳號才能發布。</p>
+      <button type="button" class="text-button" id="login-pick">不確定帳號，讓我在 GitHub 選</button>
       <button type="button" class="text-button" id="show-token">改用 Token 連結</button>
     </div>
     <div id="token-area">
@@ -226,7 +240,7 @@
 <dialog id="publish-dialog" class="sheet narrow" aria-labelledby="publish-title">
   <div class="sheet-head">
     <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-    <h2 id="publish-title">發布到官網</h2>
+    <h2 id="publish-title" tabindex="-1" autofocus>發布到官網</h2>
     <span></span>
   </div>
   <div class="sheet-body">
@@ -234,6 +248,7 @@
       <p>以下變更會同步到 <strong id="publish-region"></strong>：</p>
       <ul class="change-list" id="publish-changes"></ul>
       <button type="button" class="button wide" id="publish-confirm">確認發布</button>
+      <button type="button" class="text-button" id="discard-all">放棄全部修改</button>
     </div>
     <ol class="steps" id="publish-steps" hidden></ol>
     <div id="publish-result" hidden></div>

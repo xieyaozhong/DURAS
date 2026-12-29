@@ -3,5 +3,6 @@
 // 留空時只提供貼 Token 的連結方式。
 window.DURAS_ADMIN_LOGIN = {
   clientId: 'Iv23limQrPWp3ozAubsi',   // GitHub App duras-admin-xieyaozhong 的 Client ID
-  tokenProxy: 'https://duras-github-login.handsomeboy784.workers.dev'  // Cloudflare 登入中繼（cloudflare/github-login-worker.js）
+  tokenProxy: 'https://duras-github-login.handsomeboy784.workers.dev',  // Cloudflare 登入中繼（cloudflare/github-login-worker.js）
+  account: 'xieyaozhong'              // 預設用哪個 GitHub 帳號登入（只是帳號名稱，不是密碼）。每台裝置都能在後台改成別的
 };

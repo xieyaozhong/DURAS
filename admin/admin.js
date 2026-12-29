@@ -1,7 +1,7 @@
 // DURAS 商品後台：在瀏覽器裡編輯 tw／cn 的 catalog.js，並透過 GitHub API 一次寫回儲存庫。
 const NE = "<svg class=\"ico-ne\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.35\"><path d=\"M4.5 11.5l7-7M6 4.5h5.5V10\"/></svg>";
 const WARN_ICON = "<svg class=\"ico-warn\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.35\"><path d=\"M8 2.6 14.2 13.4H1.8L8 2.6Z\"/><path d=\"M8 6.6v3.2\"/><circle cx=\"8\" cy=\"11.6\" r=\".35\" fill=\"currentColor\"/></svg>";
-// GitHub Pages 會在寫入後自動重新部署，官網約一分鐘內更新。Token 只存在使用者自己的瀏覽器。
+// GitHub Pages 會在寫入後自動重新部署，官網約一分鐘內更新。登入資訊與未發布的草稿只存在使用者自己的瀏覽器。
 (() => {
 'use strict';
 
@@ -30,20 +30,17 @@ const CATS = {
 // 與 app.js 的 originEN 相同：這些產地網站會自動顯示英文，不必另存 originEn。
 const APP_ORIGIN_EN = {'巴拿馬': 'PANAMA', '宏都拉斯': 'HONDURAS', '洪都拉斯': 'HONDURAS', '哥斯大黎加': 'COSTA RICA', '哥斯达黎加': 'COSTA RICA', '印尼': 'INDONESIA', '衣索比亞': 'ETHIOPIA', '衣索比亚': 'ETHIOPIA', '埃塞俄比亚': 'ETHIOPIA', '瓜地馬拉': 'GUATEMALA', '危地马拉': 'GUATEMALA'};
 const SUGGEST_EN = {...APP_ORIGIN_EN, '巴拿马': 'PANAMA', '哥倫比亞': 'COLOMBIA', '哥伦比亚': 'COLOMBIA', '肯亞': 'KENYA', '肯尼亚': 'KENYA', '巴西': 'BRAZIL', '秘魯': 'PERU', '秘鲁': 'PERU', '盧安達': 'RWANDA', '卢旺达': 'RWANDA', '薩爾瓦多': 'EL SALVADOR', '萨尔瓦多': 'EL SALVADOR', '尼加拉瓜': 'NICARAGUA', '墨西哥': 'MEXICO', '葉門': 'YEMEN', '也门': 'YEMEN', '台灣': 'TAIWAN', '雲南': 'YUNNAN', '云南': 'YUNNAN', '牙買加': 'JAMAICA', '牙买加': 'JAMAICA', '夏威夷': 'HAWAII'};
-const ORIGINS = {
-  tw: ['宏都拉斯', '哥斯大黎加', '衣索比亞', '瓜地馬拉', '巴拿馬', '哥倫比亞', '肯亞', '巴西', '印尼', '台灣'],
-  cn: ['洪都拉斯', '哥斯达黎加', '埃塞俄比亚', '危地马拉', '巴拿马', '哥伦比亚', '肯尼亚', '巴西', '印尼', '云南']
-};
-const PROCESSES = {
-  tw: ['日曬', '水洗', '蜜處理', '厭氧', '葡萄乾蜜處理', '半水洗'],
-  cn: ['日晒', '水洗', '蜜处理', '厌氧', '葡萄干蜜处理', '半水洗']
-};
+// 點選用的常用選項（admin/picks.js，豆單產生器共用）：畫面上先列這個地區用過的，再接這份清單
+const NO_PICKS = {origin: [], process: [], variety: [], notes: [], weight: {}}, PICKS = window.DURAS_PICKS || {tw: NO_PICKS, cn: NO_PICKS};
 const PHOTO_MAX = 1400, PHOTO_QUALITY = 0.85, MAX_FILE_BYTES = 30 * 1024 * 1024;
-const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1';
-const OAUTH_STATE_KEY = 'duras-admin-oauth-state', OAUTH_REMEMBER_KEY = 'duras-admin-oauth-remember', STASH_KEY = 'duras-admin-stash-v1';
+const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1', USER_KEY = 'duras-admin-user-v1';
+const OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1', VIEW_KEY = 'duras-admin-view-v1', DRAFT_KEY = 'duras-admin-drafts-v1';
 const safeImage = s => typeof s === 'string' && /^assets\/products\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(s) && !s.includes('..') ? s : '';
 const iconSvg = key => ICONS[key] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ICONS[key].svg}</svg>` : '';
 const fmt = n => Number(n).toLocaleString('zh-TW');
+const phone = matchMedia('(max-width:640px),(max-height:500px) and (pointer:coarse)');
+// 在 LINE、微信等 App 裡打開網頁時，登入與草稿不會跟手機的瀏覽器共用，也可能不保留
+const IN_APP = /\bLine\//i.test(navigator.userAgent) ? 'line' : /FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent) ? 'other' : '';
 
 /* ---------- 設定與 Token ---------- */
 function detectRepo() {
@@ -74,8 +71,33 @@ const LOGIN_CONFIG = (() => {
   const c = window.DURAS_ADMIN_LOGIN || {};
   const clientId = typeof c.clientId === 'string' ? c.clientId.trim() : '';
   const tokenProxy = typeof c.tokenProxy === 'string' ? c.tokenProxy.trim().replace(/\/+$/, '') : '';
-  return clientId && /^https:\/\//.test(tokenProxy) ? {clientId, tokenProxy} : null;
+  return clientId && /^https:\/\//.test(tokenProxy) ? {clientId, tokenProxy, account: typeof c.account === 'string' ? c.account.trim() : ''} : null;
 })();
+// 要用哪個 GitHub 帳號登入。登入成功會自動記住；空字串代表使用者刻意不指定
+const cleanAccount = value => {
+  const v = String(value ?? '').normalize('NFKC').trim().replace(/^@/, '').replace(/^https?:\/\/github\.com\//i, '').replace(/\/.*$/, '');
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/.test(v) || /^[^\s@]{1,60}@[^\s@]+\.[^\s@]{2,}$/.test(v) ? v : '';
+};
+const accountStore = {
+  get() {
+    try { const saved = localStorage.getItem(ACCOUNT_KEY); if (saved !== null) return cleanAccount(saved); } catch { /* 用預設值 */ }
+    return cleanAccount(LOGIN_CONFIG && LOGIN_CONFIG.account);
+  },
+  set(value) { try { localStorage.setItem(ACCOUNT_KEY, value); } catch { /* 只在這次有效 */ } }
+};
+// 登入途中的一次性驗證碼。同時放 localStorage，GitHub App 或系統把回程開在新分頁時也對得起來
+const oauthTicket = {
+  save(ticket) {
+    const text = JSON.stringify(ticket); let kept = false;
+    for (const box of [() => sessionStorage, () => localStorage]) try { box().setItem(OAUTH_KEY, text); kept = true; } catch { /* 試下一個 */ }
+    return kept;
+  },
+  take() {
+    let found = null;
+    for (const box of [() => sessionStorage, () => localStorage]) try { found = found || JSON.parse(box().getItem(OAUTH_KEY) || 'null'); box().removeItem(OAUTH_KEY); } catch { /* 試下一個 */ }
+    return found && found.state && Date.now() - found.at < 15 * 60 * 1000 ? found : null;
+  }
+};
 const loginStore = {
   get() {
     try {
@@ -85,26 +107,33 @@ const loginStore = {
   },
   set(login, remember) {
     try {
-      const text = JSON.stringify(login);
+      const now = this.get(), text = JSON.stringify(login);
+      if (now && (now.at || 0) > (login.at || 0)) return;          // 別的分頁已經存了更新的
       sessionStorage.setItem(LOGIN_KEY, text);
       if (remember) localStorage.setItem(LOGIN_KEY, text); else localStorage.removeItem(LOGIN_KEY);
     } catch { /* 只保留在記憶體中 */ }
   },
-  clear() { try { sessionStorage.removeItem(LOGIN_KEY); localStorage.removeItem(LOGIN_KEY); } catch { /* ignore */ } },
-  remembered() { try { return !!localStorage.getItem(LOGIN_KEY); } catch { return false; } }
+  clear() { for (const key of [LOGIN_KEY, USER_KEY]) try { sessionStorage.removeItem(key); localStorage.removeItem(key); } catch { /* ignore */ } },
+  remembered() { try { return !!localStorage.getItem(LOGIN_KEY); } catch { return false; } },
+  // 使用者名稱分開存，才不會在寫名稱時把別的分頁剛換好的權杖蓋掉
+  getUser() { try { return JSON.parse(localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY) || 'null') || {}; } catch { return {}; } },
+  setUser(info) { try { (this.remembered() ? localStorage : sessionStorage).setItem(USER_KEY, JSON.stringify(info)); } catch { /* ignore */ } }
 };
-const savedLogin = LOGIN_CONFIG ? loginStore.get() : null;
+const savedLogin = LOGIN_CONFIG ? loginStore.get() : null, savedUser = savedLogin ? loginStore.getUser() : {};
 
 const state = {
   settings: loadSettings(),
-  login: savedLogin,               // {accessToken, refreshToken, expiresAt, refreshExpiresAt}；用 Token 連結時為 null
+  login: savedLogin,               // {accessToken, refreshToken, expiresAt, refreshExpiresAt, at}；用 Token 連結時為 null
   token: savedLogin ? savedLogin.accessToken : tokenStore.get(),
-  user: '',
-  branch: '',
-  canPush: null,
+  account: accountStore.get(),
+  user: savedUser.user || '',
+  branch: savedUser.branch || '',
+  canPush: savedUser.canPush ?? null,
+  expired: false,                  // 登入真的到期（不是網路問題），要請使用者再登入一次
   region: 'tw',
   category: 'roasted',
   query: '',
+  sorting: false,
   data: {tw: null, cn: null},      // {sourceText, catalog, draft}
   pending: new Map(),              // 'tw/assets/products/x.jpg' → {blob, url, published}
   previewSources: {},
@@ -113,12 +142,12 @@ const state = {
 
 /* ---------- GitHub API ---------- */
 class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, code = '') { super(message); this.status = status; this.code = code; }
 }
 const encPath = path => path.split('/').map(encodeURIComponent).join('/');
 function explain(res, data) {
   const msg = (data && data.message) || '';
-  if (res.status === 401) return state.login ? 'GitHub 登入已過期，請重新登入。' : 'Token 無效或已過期，請重新連結 GitHub。';
+  if (res.status === 401) return state.login ? '暫時無法跟 GitHub 確認登入，登入狀態已保留。請確認網路後再試一次。' : state.expired ? '登入已到期，請重新登入。' : 'Token 無效或已過期，請重新連結 GitHub。';
   if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub 暫時限制查詢次數，請稍候幾分鐘，或先登入 GitHub。';
   if (res.status === 403) return state.login ? '你的 GitHub 帳號沒有這個網站的寫入權限，或 GitHub App 的 Contents 權限不是「Read and write」。' : 'Token 沒有寫入權限。請確認 Token 有選這個儲存庫，且 Contents 權限是「Read and write」。';
   if (res.status === 404) return state.login ? '找不到儲存庫。請確認 GitHub App 已安裝到這個儲存庫（Install App → Only select repositories），且你的帳號有權限。' : '找不到儲存庫或檔案。請確認 Token 有這個儲存庫的權限，或檢查「進階設定」。';
@@ -129,13 +158,14 @@ function explain(res, data) {
 async function gh(path, options = {}, retried = false) {
   const {method = 'GET', body, raw = false} = options;
   // GitHub App 的登入權杖約 8 小時到期，到期前自動換新。
-  if (!retried && state.login && state.login.expiresAt && Date.now() > state.login.expiresAt - 120000) {
-    try { await refreshLogin(); } catch { /* 交給下方請求回報 */ }
+  if (!retried && state.login && dueSoon(state.login)) {
+    try { await refreshLogin(state.login.accessToken); } catch { /* 交給下方請求回報 */ }
   }
   const {owner, repo} = state.settings;
   const url = path.startsWith('https://') ? path : `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${path}`;
   const headers = {Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
-  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  const sent = state.token;
+  if (sent) headers.Authorization = `Bearer ${sent}`;
   if (body) headers['Content-Type'] = 'application/json';
   let res;
   try {
@@ -146,7 +176,7 @@ async function gh(path, options = {}, retried = false) {
   if (!res.ok) {
     if (res.status === 401 && state.login && !retried) {
       let refreshed = true;
-      try { await refreshLogin(); } catch { refreshed = false; }
+      try { await refreshLogin(sent); } catch { refreshed = false; }
       if (refreshed) return gh(path, options, true);
     }
     let data = {};
@@ -183,15 +213,128 @@ async function loadRegion(region, {force = false} = {}) {
   try {
     text = await readFile(path, state.token ? state.branch : '');
   } catch (err) {
-    if (state.token) throw err;
-    // 未連結時 GitHub 公開 API 有次數限制，改讀已發布的網站檔案。
-    const res = await fetch(`../${path}?v=${Date.now()}`, {cache: 'no-store'});
-    if (!res.ok) throw err;
+    // 沒登入時 GitHub 公開 API 有次數限制；登入中但連不上時也一樣，改讀已發布的網站檔案。發布前會再對一次最新版本
+    let res = null;
+    try { res = await fetch(`../${path}?v=${Date.now()}`, {cache: 'no-store'}); } catch { /* 沒有網路 */ }
+    if (!res || !res.ok) throw err;
     text = await res.text();
   }
-  const catalog = parseCatalog(text);
-  state.data[region] = {sourceText: text, catalog, draft: clone(catalog)};
+  const catalog = parseCatalog(text), open = state.data[region], saved = drafts.saved[region];
+  let draft = clone(catalog), base;
+  delete drafts.saved[region];
+  if (open) {                                                             // 重新讀取：還沒發布的修改留著
+    draft = restoreDraft(open, text, catalog);
+    base = restoreDraft({sourceText: open.sourceText, draft: drafts.base[region]}, text, catalog);
+  } else if (saved) try { draft = restoreDraft(saved, text, catalog); drafts.restored = true; } catch { /* 舊草稿讀不出來就用官網資料 */ }
+  state.data[region] = {sourceText: text, catalog, draft};
+  drafts.base[region] = base || clone(draft);
   return state.data[region];
+}
+// 還原沒發布的修改；官網在這期間更新過的話，把修改逐項套到最新版本上
+const restoreDraft = (saved, text, catalog) => !saved ? clone(catalog) : saved.sourceText === text ? clone(saved.draft) : rebaseDraft(parseCatalog(saved.sourceText), saved.draft, catalog);
+
+/* ---------- 草稿自動存在這台裝置 ---------- */
+// 手機切到別的 App 時，瀏覽器可能把這一頁關掉；每次修改都存進 IndexedDB，回來時還原
+// 同時開好幾個分頁時共用同一份：存檔前先看別的分頁有沒有存過（stamp），有就先合併，才不會互相蓋掉
+const drafts = {
+  ok: true, saved: {}, base: {}, has: {}, editing: null, ownEditing: false, restored: false, photos: new Set(), timer: 0, stamp: '',
+  run(mode, fn) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('duras-admin', 1);
+      open.onupgradeneeded = () => { open.result.createObjectStore('drafts'); open.result.createObjectStore('photos'); };
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result, tx = db.transaction(['drafts', 'photos'], mode), out = fn(tx.objectStore('drafts'), tx.objectStore('photos'));
+        tx.oncomplete = () => { db.close(); resolve(out); };
+        tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  },
+  latest() { try { return localStorage.getItem(DRAFT_KEY) || ''; } catch { return this.stamp; } },
+  async read() {
+    const got = await this.run('readonly', (d, p) => ({tw: d.get('tw'), cn: d.get('cn'), editing: d.get('editing'), keys: p.getAllKeys(), blobs: p.getAll()}));
+    return {tw: got.tw.result, cn: got.cn.result, editing: got.editing.result, photos: got.keys.result.map((key, i) => [key, got.blobs.result[i]])};
+  },
+  addPhotos(list) { for (const [key, blob] of list) { this.photos.add(key); if (!state.pending.has(key)) state.pending.set(key, {blob, url: URL.createObjectURL(blob), published: false}); } },
+  async load() {
+    try {
+      const stamp = this.latest(), got = await this.read(), used = new Set();
+      for (const region of Object.keys(REGIONS)) if (got[region]) { this.saved[region] = got[region]; this.has[region] = true; for (const path of imagesOf(got[region].draft)) used.add(`${region}/${path}`); }
+      if (got.editing && Date.now() - got.editing.at < 3 * 864e5) { this.editing = got.editing; used.add(`${got.editing.region}/${got.editing.form.photoPath}`); }
+      this.stamp = stamp;
+      this.addPhotos(got.photos.filter(([key]) => used.has(key)));
+      const old = got.photos.filter(([key]) => !used.has(key));           // 已經發布或放棄的照片
+      if (old.length) this.run('readwrite', (d, p) => { for (const [key] of old) p.delete(key); }).catch(() => {});
+    } catch { this.ok = false; }
+  },
+  // 別的分頁存過新的修改：把這一頁還沒存的部分套上去，兩邊都留著
+  async sync() {
+    const stamp = this.latest();
+    if (stamp === this.stamp) return false;
+    let got, changed = false;
+    try { got = await this.read(); } catch { return false; }
+    this.stamp = stamp;
+    this.addPhotos(got.photos);
+    for (const region of Object.keys(REGIONS)) {
+      const saved = got[region], d = state.data[region];
+      this.has[region] = !!saved;
+      if (!d) { if (saved) this.saved[region] = saved; else delete this.saved[region]; continue; }
+      try {
+        const base = this.base[region], theirs = restoreDraft(saved, d.sourceText, d.catalog), next = same(base, d.draft) ? theirs : rebaseDraft(base, d.draft, theirs);
+        const gone = !saved && !same(base, d.catalog);                     // 別的分頁發布或放棄了
+        if (!same(next, d.draft)) { d.draft = next; changed = true; }
+        this.base[region] = clone(theirs);
+        if (gone) loadRegion(region, {force: true}).then(showSynced).catch(() => {});
+      } catch { /* 讀不出來就保留這一頁的 */ }
+    }
+    return changed;
+  },
+  soon() { clearTimeout(this.timer); this.timer = setTimeout(() => this.save(), 350); },
+  async save() {
+    clearTimeout(this.timer); this.timer = 0;
+    if (await this.sync()) showSynced();
+    const work = {}, used = new Set(edit && edit.photoPath ? [`${edit.region}/${edit.photoPath}`] : []);
+    for (const region of Object.keys(REGIONS)) {
+      const d = state.data[region];
+      if (!d) continue;
+      if (diff(region).length) { if (!this.has[region] || !same(d.draft, this.base[region])) work[region] = {sourceText: d.sourceText, draft: clone(d.draft)}; }
+      else if (this.has[region]) work[region] = null;                     // 發布或放棄了，裝置上的草稿也清掉
+      for (const path of imagesOf(d.draft)) used.add(`${region}/${path}`);
+    }
+    const photos = [...state.pending].filter(([key, p]) => !p.published && used.has(key) && !this.photos.has(key));
+    const editing = edit && editor.open && editorChanged() ? {at: Date.now(), region: edit.region, cat: edit.cat, id: edit.id, isNew: edit.isNew, product: readForm(true).product, form: {imageMode: edit.imageMode, photoPath: edit.photoPath, icon: edit.icon, labelBrand: edit.labelBrand}} : null;
+    if (!Object.keys(work).length && !photos.length && !editing && !this.ownEditing) return this.ok;
+    try {
+      await this.run('readwrite', (d, p) => {
+        for (const [region, value] of Object.entries(work)) if (value) d.put(value, region); else d.delete(region);
+        if (editing) d.put(editing, 'editing'); else if (this.ownEditing) d.delete('editing');
+        for (const [key, {blob}] of photos) p.put(blob, key);
+      });
+      for (const [region, value] of Object.entries(work)) { this.has[region] = !!value; this.base[region] = value ? value.draft : clone(state.data[region].catalog); }
+      for (const [key] of photos) this.photos.add(key);
+      this.ownEditing = !!editing;
+      if (Object.keys(work).length || photos.length) {
+        this.stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        try { localStorage.setItem(DRAFT_KEY, this.stamp); } catch { /* 別的分頁不會跟著更新 */ }
+      }
+      this.ok = true;
+    } catch { this.ok = false; }
+    return this.ok;
+  }
+};
+// 正在打價格時先等一下再重畫清單，重畫後游標留在同一格，鍵盤才不會被收掉
+let typedAt = 0, refocusing = false;
+function renderWhenIdle() {
+  const el = document.activeElement, typing = !!el && el.matches('[data-price]') && document.hasFocus(), wait = 1500 - (Date.now() - typedAt);
+  if (typing && (wait > 0 || el.getAttribute('aria-invalid') === 'true')) { renderBar(); setTimeout(renderWhenIdle, Math.max(wait, 800)); return; }
+  renderAll();
+  const again = typing && $(`[data-price="${el.dataset.price}"][data-id="${CSS.escape(el.dataset.id)}"]`);
+  if (again) { refocusing = true; again.focus({preventScroll: true}); refocusing = false; again.setSelectionRange(again.value.length, again.value.length); }
+}
+function showSynced() {
+  renderWhenIdle();
+  if (!$('#publish-dialog').open || $('#publish-review').hidden) return;
+  if (diff(state.region).length) openPublish(); else $('#publish-dialog').close();
 }
 
 // 發布時若網站資料已被別人更新，把「我的變更」逐項套用到最新版本上。
@@ -283,14 +426,19 @@ function draftList(region, cat) {
   const draft = state.data[region].draft, key = CATS[cat].key;
   return draft[key] || (draft[key] = []);
 }
-function priceText(region, p, cat) {
-  const cur = REGIONS[region].currency;
+// 清單上可以直接改的價格：一般商品每種包裝一格，生豆每個公斤級距一格
+function priceFields(p, cat) {
+  if (cat === 'green' && Array.isArray(p.tiers) && p.tiers.length) return p.tiers.map(t => ({label: `${fmt(t.minimumKg)} 公斤`, value: t.unitPrice}));
+  return (p.variants && p.variants.length ? p.variants : [{weight: p.weight, price: p.price}]).map(s => ({label: s.weight || '價格', value: s.price}));
+}
+function setPrice(p, cat, i, value) {
   if (cat === 'green' && Array.isArray(p.tiers) && p.tiers.length) {
-    const first = [...p.tiers].sort((a, b) => a.minimumKg - b.minimumKg)[0];
-    return `${cur}${fmt(first.unitPrice)}／公斤起（未稅）`;
+    p.tiers[i].unitPrice = value;
+    p.price = (p.tiers.find(t => t.minimumKg === 1) || p.tiers[0]).unitPrice;
+  } else {
+    if (p.variants && p.variants.length) p.variants[i].price = value;
+    if (i === 0) p.price = value;
   }
-  const specs = p.variants && p.variants.length ? p.variants : [{weight: p.weight, price: p.price}];
-  return specs.map(s => `${s.weight || '—'} ${Number.isFinite(s.price) ? cur + fmt(s.price) : '洽詢'}`).join('｜');
 }
 function thumb(region, p) {
   const photo = safeImage(p.image);
@@ -308,48 +456,73 @@ function renderTabs() {
   }).join('');
 }
 
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ARROW_UP = svg('M12 18.5V6M6.5 11.5 12 6l5.5 5.5'), ARROW_DOWN = svg('M12 5.5V18M6.5 12.5 12 18l5.5-5.5'), GRIP = svg('M6 9h12M6 15h12');
+const badges = (p, originals) => {
+  const original = originals.find(x => x.id === p.id);
+  return [!original ? '<span class="badge new">新增</span>' : !same(original, p) ? '<span class="badge edit">已修改</span>' : '', p.hidden ? '<span class="badge off">已下架</span>' : ''].join('');
+};
 function renderList() {
   const list = $('#product-list'), d = state.data[state.region];
   if (!d) { list.innerHTML = ''; $('#deleted-list').innerHTML = ''; return; }
   const all = listItems(), originals = listItems('catalog');
   const q = state.query.trim().toLowerCase();
   const rows = all.map((p, i) => ({p, i})).filter(({p}) => !q || [p.name, p.origin, p.process, p.variety, p.series, ...(p.notes || [])].join(' ').toLowerCase().includes(q));
+  const name = p => esc(p.name || '未命名');
+  list.classList.toggle('sorting', state.sorting);
   list.innerHTML = rows.length ? rows.map(({p, i}) => {
-    const original = originals.find(x => x.id === p.id);
-    const badges = [!original ? '<span class="badge new">新增・未發布</span>' : !same(original, p) ? '<span class="badge edit">已修改・未發布</span>' : '', p.hidden ? '<span class="badge off">已下架</span>' : ''].join('');
-    const meta = [p.origin, p.process, priceText(state.region, p, state.category)].filter(Boolean).map(esc).join(' · ');
-    return `<li class="item${p.hidden ? ' is-hidden' : ''}">
-      <button type="button" class="item-open" data-edit="${esc(p.id)}" aria-label="編輯 ${esc(p.name)}">${thumb(state.region, p)}<span class="item-main"><strong>${esc(p.name)}</strong><small>${meta}</small>${badges ? `<span class="badges">${badges}</span>` : ''}</span></button>
-      <span class="order"><button type="button" data-move="-1" data-id="${esc(p.id)}" aria-label="${esc(p.name)} 往前移" ${q || i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-move="1" data-id="${esc(p.id)}" aria-label="${esc(p.name)} 往後移" ${q || i === all.length - 1 ? 'disabled' : ''}>↓</button></span>
+    const fields = priceFields(p, state.category), meta = [p.origin, p.process, p.variety].filter(Boolean).map(esc).join('、');
+    return `<li class="item${p.hidden ? ' is-hidden' : ''}${fields.length > 1 ? ' multi' : ''}" data-row="${esc(p.id)}">
+      <button type="button" class="item-open" data-edit="${esc(p.id)}" aria-label="編輯 ${name(p)}">${thumb(state.region, p)}<span class="item-main"><strong>${name(p)}</strong><small>${meta || '還沒有資料'}</small><span class="badges">${badges(p, originals)}</span></span></button>
+      ${state.sorting ? `<span class="order"><button type="button" data-move="-1" data-id="${esc(p.id)}" aria-label="${name(p)} 往前移" ${i === 0 ? 'disabled' : ''}>${ARROW_UP}</button><button type="button" data-move="1" data-id="${esc(p.id)}" aria-label="${name(p)} 往後移" ${i === all.length - 1 ? 'disabled' : ''}>${ARROW_DOWN}</button><span class="grip" data-grip aria-hidden="true">${GRIP}</span></span>`
+        : `<div class="item-prices">${fields.map((f, n) => `<label><span>${esc(f.label)}</span><input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-price="${n}" data-id="${esc(p.id)}" value="${esc(f.value ?? '')}" placeholder="${state.category === 'green' ? '' : '洽詢'}" aria-label="${name(p)} ${esc(f.label)} 的價格"></label>`).join('')}</div>`}
     </li>`;
-  }).join('') : `<li class="empty">${q ? '找不到符合的商品。' : `這個分類還沒有商品，按「新增商品」開始上架。`}</li>`;
+  }).join('') : `<li class="empty">${q ? '找不到符合的商品。' : '這個分類還沒有商品，按「新增」開始上架。'}</li>`;
+  const cur = REGIONS[state.region].currency;
+  $('#list-hint').textContent = !rows.length || q ? '' : state.sorting ? '按住右邊的橫線拖曳，或按箭頭移動。' : state.category === 'green' ? `每公斤未稅價（${cur}）直接改，點名稱改其他資料` : `價格（${cur}）直接改，留空就是洽詢；點名稱改其他資料`;
+  $('#sort-mode').setAttribute('aria-pressed', String(state.sorting));
+  $('#sort-mode span').textContent = state.sorting ? '排好了' : '調整順序';
+  $('#sort-mode').hidden = all.length < 2 || !!q;
 
   const removed = originals.filter(p => !all.some(x => x.id === p.id));
   $('#deleted-list').innerHTML = removed.length ? `<section class="deleted"><h3>已刪除，發布後會從官網移除</h3><ul>${removed.map(p => `<li><span>${esc(p.name)}</span><button type="button" class="text-button" data-restore="${esc(p.id)}">復原</button></li>`).join('')}</ul></section>` : '';
 }
 
 function renderBar() {
-  const changes = diff(state.region);
-  const other = state.region === 'tw' ? 'cn' : 'tw', otherCount = diff(other).length;
-  $('#publish-bar').classList.toggle('dirty', changes.length > 0);
-  $('#change-summary').innerHTML = (changes.length ? `<b>${changes.length}</b> 項變更尚未發布到${REGIONS[state.region].label}` : `${REGIONS[state.region].label}沒有未發布的變更`) + (otherCount ? `<br><small>${REGIONS[other].label}另有 ${otherCount} 項未發布</small>` : '');
-  $('#publish').disabled = !changes.length;
+  const changes = diff(state.region), here = REGIONS[state.region].label;
+  const other = state.region === 'tw' ? 'cn' : 'tw', otherCount = diff(other).length, there = REGIONS[other].label;
+  const bar = $('#publish-bar');
+  bar.classList.toggle('dirty', changes.length > 0);
+  bar.classList.toggle('idle', !changes.length && !otherCount);
+  document.body.classList.toggle('no-bar', !changes.length && !otherCount);
+  $('#change-summary').innerHTML = changes.length ? `<b>${changes.length}</b> 項修改還沒發布${otherCount ? `<small>${there}另有 ${otherCount} 項</small>` : ''}` : otherCount ? `${there}有 <b>${otherCount}</b> 項還沒發布` : `${here}沒有要發布的修改`;
+  $('#publish').disabled = !changes.length && !otherCount;
+  $('#publish').textContent = !changes.length && otherCount ? `切到${there}` : '發布到官網';
   $('#preview-page').disabled = !state.data[state.region];
+  drafts.soon();
 }
 
+const accountLabel = account => account.includes('@') ? account : '@' + account;
 function renderAccount() {
-  const connected = !!(state.token && state.user);
+  const connected = !!(state.token && state.user), login = LOGIN_CONFIG ? state.account ? `用 ${accountLabel(state.account)} 登入` : '用 GitHub 登入' : '連結 GitHub';
   $('#account-button').classList.toggle('connected', connected);
-  $('#account-label').textContent = connected ? '@' + state.user : LOGIN_CONFIG ? '用 GitHub 登入' : '連結 GitHub';
+  $('#account-label').textContent = connected ? '@' + state.user : '登入';
   $('#connect-notice').hidden = connected;
-  $('#notice-title').textContent = LOGIN_CONFIG ? '要同步到官網，請先用 GitHub 登入' : '要同步到官網，請先連結 GitHub';
-  $('#notice-connect').textContent = LOGIN_CONFIG ? '用 GitHub 登入' : '連結 GitHub';
+  $('#connect-notice').classList.toggle('long', !!IN_APP || state.expired);
+  $('#notice-title').textContent = IN_APP ? '請用手機的瀏覽器打開' : state.expired ? '登入已到期' : '登入後才能發布';
+  $('#notice-text').textContent = IN_APP ? `你正在 ${IN_APP === 'line' ? 'LINE' : 'App'} 裡面開後台，登入和修改不會被記住。` : state.expired ? '再登入一次就能接著用，修改都還在。' : '不登入也可以先改，修改會留在這台裝置。';
+  $('#notice-connect').textContent = IN_APP ? IN_APP === 'line' ? '用瀏覽器打開' : '複製網址' : login;
+  $('#notice-switch').hidden = !!IN_APP || !LOGIN_CONFIG || !state.account;
+  $('#account-title').textContent = connected ? '帳號' : LOGIN_CONFIG ? '登入' : '連結 GitHub';
   $('#account-connected').hidden = !connected;
   $('#login-section').hidden = connected || !LOGIN_CONFIG;
+  $('#login-account').value = state.account;
+  renderLoginButton();
   $('#token-area').hidden = connected || (!!LOGIN_CONFIG && !state.showTokenForm);
   $('#show-token').hidden = !!state.showTokenForm;
   $('#login-setup-hint').hidden = connected || !!LOGIN_CONFIG;
-  $('#account-method').textContent = state.login ? '登入方式：GitHub 登入（到期前自動續期）' : '登入方式：GitHub Token';
+  $('#login-switch').hidden = !LOGIN_CONFIG;
+  $('#account-method').textContent = !state.login ? '用 GitHub Token 連結。' : loginStore.remembered() ? '這台裝置會保持登入，半年內開過後台就會自動續期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。';
   $('#account-user').textContent = '@' + state.user;
   const {owner, repo} = state.settings;
   $('#account-repo').textContent = `儲存庫：${owner}/${repo}（${state.branch || '預設分支'}）`;
@@ -360,8 +533,14 @@ function renderAccount() {
   $('#set-branch').value = state.settings.branch;
 }
 
+function renderLoginButton() {
+  const typed = $('#login-account').value.trim(), account = cleanAccount(typed);
+  $('.login-button').textContent = account ? `用 ${accountLabel(account)} 登入` : '用 GitHub 登入';
+}
+
 function renderAll() {
   const region = state.region;
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify({region, category: state.category})); } catch { /* ignore */ }
   $$('.region-switch button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === region)));
   $('#region-eyebrow').textContent = REGIONS[region].eyebrow;
   $('#site-link').href = `../${region}/coffee.html`;
@@ -422,15 +601,16 @@ function newProduct(region, cat) {
 }
 
 function specRow(region, spec = {}) {
-  return `<div class="spec-row"><label><span>規格</span><input data-k="weight" value="${esc(spec.weight ?? '')}" maxlength="20" placeholder="半磅、100g、10 入" autocomplete="off"></label><label><span>價格（${REGIONS[region].currency}）</span><input data-k="price" inputmode="decimal" value="${esc(spec.price ?? '')}" placeholder="空白＝洽詢" autocomplete="off"></label><button type="button" class="remove" data-remove-row aria-label="移除這個規格">×</button></div>`;
+  return `<div class="spec-row"><label><span>包裝</span><input data-k="weight" value="${esc(spec.weight ?? '')}" maxlength="20" placeholder="半磅、100g" autocomplete="off" autocapitalize="none" enterkeyhint="next"></label><label><span>價格（${REGIONS[region].currency}）</span><input data-k="price" inputmode="decimal" value="${esc(spec.price ?? '')}" placeholder="留空＝洽詢" autocomplete="off" enterkeyhint="next"></label><button type="button" class="remove" data-remove-row aria-label="移除這種包裝">×</button><div class="picks" data-weights role="group" aria-label="常用包裝"></div></div>`;
 }
 function tierRow(region, tier = {}) {
-  return `<div class="spec-row"><label><span>最低公斤數</span><input data-k="minimumKg" inputmode="decimal" value="${esc(tier.minimumKg ?? '')}" placeholder="例如 1" autocomplete="off"></label><label><span>每公斤單價（${REGIONS[region].currency}）</span><input data-k="unitPrice" inputmode="decimal" value="${esc(tier.unitPrice ?? '')}" placeholder="未稅單價" autocomplete="off"></label><button type="button" class="remove" data-remove-row aria-label="移除這個級距">×</button></div>`;
+  return `<div class="spec-row"><label><span>最低公斤數</span><input data-k="minimumKg" inputmode="decimal" value="${esc(tier.minimumKg ?? '')}" placeholder="例如 1" autocomplete="off" enterkeyhint="next"></label><label><span>每公斤單價（${REGIONS[region].currency}）</span><input data-k="unitPrice" inputmode="decimal" value="${esc(tier.unitPrice ?? '')}" placeholder="未稅單價" autocomplete="off" enterkeyhint="next"></label><button type="button" class="remove" data-remove-row aria-label="移除這個級距">×</button></div>`;
 }
+// 只有一列時不顯示移除鈕，把寬度留給輸入框
 function refreshRemoveButtons() {
   for (const box of [$('#spec-rows'), $('#tier-rows')]) {
     const buttons = $$('[data-remove-row]', box);
-    buttons.forEach(b => { b.disabled = buttons.length === 1; });
+    buttons.forEach(b => { b.hidden = buttons.length === 1; b.parentElement.classList.toggle('only', buttons.length === 1); });
   }
 }
 
@@ -441,6 +621,8 @@ function renderImagePanels() {
   $('#brand-choice').hidden = mode === 'photo';
   $$('input[name=labelBrand]').forEach(r => { r.checked = r.value === edit.labelBrand; });
   const photo = edit.photoPath;
+  $('#image-now').innerHTML = thumb(edit.region, {image: mode === 'photo' ? photo : '', icon: mode === 'icon' ? edit.icon : '', labelBrand: edit.labelBrand});
+  $('#image-mode-text').textContent = mode === 'photo' ? photo ? '實拍照片' : '還沒選照片' : mode === 'icon' ? `內建圖示：${ICONS[edit.icon] ? ICONS[edit.icon].tw : ''}` : `品牌標籤：${edit.labelBrand === 'ljh' ? 'L.J.H DURAS 龙津壕' : 'DURAS 獨樂思'}`;
   $('#photo-preview').innerHTML = photo ? `<img src="${esc(imageUrl(edit.region, photo))}" alt="商品照片預覽">` : '<span>尚未選擇照片</span>';
   $('#icon-grid').innerHTML = Object.entries(ICONS).map(([key, icon]) => `<button type="button" role="radio" data-icon="${esc(key)}" aria-checked="${key === edit.icon}">${iconSvg(key)}<span>${esc(icon.tw)}</span></button>`).join('');
 }
@@ -449,6 +631,7 @@ function renderChips() {
   const input = $('#chip-input');
   $$('#chips .chip').forEach(chip => chip.remove());
   edit.notes.forEach((note, i) => input.insertAdjacentHTML('beforebegin', `<span class="chip${i < 3 ? ' top3' : ''}">${esc(note)}<button type="button" data-chip="${i}" aria-label="移除 ${esc(note)}">×</button></span>`));
+  renderNotePicks();
 }
 function addChips(text) {
   const parts = String(text).split(/[、,，;；\n]+/).map(s => s.trim()).filter(Boolean);
@@ -457,64 +640,136 @@ function addChips(text) {
   schedulePreview();
 }
 
+/* 點選輸入：能點就不用打字 */
+function ranked(region, get, more) {
+  const count = new Map(), draft = state.data[region].draft;
+  for (const {key} of Object.values(CATS)) for (const p of draft[key] || []) for (const v of [].concat(get(p) || [])) if (v) count.set(v, (count.get(v) || 0) + 1);
+  return [...new Set([...[...count].sort((a, b) => b[1] - a[1]).map(([v]) => v), ...more])];
+}
+function buildPicks() {
+  const {region, cat} = edit, base = PICKS[region], specsOf = p => p.variants && p.variants.length ? p.variants.map(v => v.weight) : p.weight;
+  const weights = (state.data[region].draft[CATS[cat].key] || []).flatMap(specsOf).filter(Boolean);
+  edit.picks = {
+    'f-origin': ranked(region, p => p.origin, PICKS[region].origin), 'f-process': ranked(region, p => p.process, PICKS[region].process), 'f-variety': ranked(region, p => p.variety, base.variety),
+    notes: ranked(region, p => p.notes, base.notes).filter(v => v.length > 1 && v.length < 9), weight: [...new Set([...(base.weight[cat] || []), ...weights])]
+  };
+}
+const pickButton = (value, on) => `<button type="button" data-pick="${esc(value)}" aria-pressed="${on}">${esc(value)}</button>`;
+function renderPicks() {
+  for (const box of $$('[data-picks]', editor)) { const now = $('#' + box.dataset.picks).value.trim(); fillPicks(box, edit.picks[box.dataset.picks], now); }
+  for (const box of $$('[data-weights]', editor)) fillPicks(box, edit.picks.weight, $('[data-k=weight]', box.parentElement).value.trim());
+}
+// 目前的值排在最前面，打開就看得到；只改選取狀態時不重畫，捲動位置不會跑掉
+function fillPicks(box, list, now) {
+  if (!box.childElementCount) box.innerHTML = [...new Set([...(list.includes(now) ? [now] : []), ...list])].map(v => pickButton(v, v === now)).join('');
+  else for (const b of box.children) b.setAttribute('aria-pressed', String(b.dataset.pick === now));
+}
+function renderNotePicks() {
+  const typed = $('#chip-input').value.trim(), box = $('#note-picks');
+  const list = edit.picks.notes.filter(v => !edit.notes.includes(v) && (!typed || v.includes(typed)));
+  box.innerHTML = list.slice(0, 60).map(v => pickButton(v, false)).join('');
+  box.hidden = !list.length || edit.notes.length >= 12;
+  $('#chip-add').hidden = !typed;
+}
+function choosePick(button) {
+  const value = button.dataset.pick, box = button.parentElement;
+  if (box.id === 'note-picks') { const x = box.scrollLeft; $('#chip-input').value = ''; addChips(value); box.scrollLeft = x; return; }
+  const input = box.dataset.picks ? $('#' + box.dataset.picks) : $('[data-k=weight]', box.parentElement);
+  input.value = input.value.trim() === value ? '' : value;
+  if (input.id === 'f-origin') updateOriginPlaceholder();
+  renderPicks();
+  schedulePreview();
+}
+
+/* 海拔拆成兩個數字，手機用數字鍵盤就能打；原本不是這種寫法的就維持文字欄 */
+const ALTITUDE = /^\s*(\d{3,4})\s*(?:[–—\-~～至到]\s*(\d{3,4}))?\s*(?:m|公尺|米)?\s*$/i;
+function showAltitude(value) {
+  const text = value || '', m = text ? text.match(ALTITUDE) : [];
+  $('#f-altitude').value = text;
+  $('#f-altitude').hidden = !!m;
+  $('#alt-range').hidden = !m;
+  $('#alt-low').value = m && m[1] || '';
+  $('#alt-high').value = m && m[2] || '';
+}
+function readAltitude() {
+  const [low, high] = ['#alt-low', '#alt-high'].map(id => $(id).value.normalize('NFKC').replace(/\D/g, ''));
+  $('#f-altitude').value = low && high ? `${low}–${high}m` : low || high ? `${low || high}m` : '';
+}
+
 function updateOriginPlaceholder() {
   const origin = $('#f-origin').value.trim();
   $('#f-origin-en').placeholder = SUGGEST_EN[origin] || (origin ? '例如 COLOMBIA' : '依產地自動帶入');
 }
 
-function openEditor(id) {
+function fillEditor(p) {
+  const {region, cat} = edit;
+  $('#f-name').value = p.name || '';
+  $('#f-origin').value = p.origin || '';
+  $('#f-origin-en').value = p.originEn || '';
+  $('#f-variety').value = p.variety || '';
+  $('#f-process').value = p.process || '';
+  $('#f-series').value = p.series || '';
+  showAltitude(p.altitude);
+  const specs = p.variants && p.variants.length ? p.variants : [{weight: p.weight, price: p.price}];
+  $('#spec-rows').innerHTML = specs.map(s => specRow(region, s)).join('');
+  $('#tier-rows').innerHTML = (Array.isArray(p.tiers) && p.tiers.length ? p.tiers : [{}]).map(t => tierRow(region, t)).join('');
+  refreshRemoveButtons();
+  $('#f-visible').checked = !p.hidden;
+  $('#chip-input').value = '';
+  edit.notes = Array.isArray(p.notes) ? [...p.notes] : [];
+  updateOriginPlaceholder();
+  $$('.picks', editor).forEach(box => { box.innerHTML = ''; });
+  renderPicks();
+  renderImagePanels();
+  renderChips();
+}
+const editorChanged = () => !!edit && JSON.stringify(readForm(true).product) !== edit.snapshot;
+
+// resume：上次編輯到一半就離開的內容
+function openEditor(id, resume) {
   const region = state.region, cat = state.category;
   if (!state.data[region]) return;
   const existing = id ? listItems().find(p => p.id === id) : null;
-  if (id && !existing) return;
-  const base = existing ? clone(existing) : newProduct(region, cat);
+  if (id && !existing && !resume) return;
+  const base = existing ? clone(existing) : resume ? {...newProduct(region, cat), id: resume.id} : newProduct(region, cat);
   edit = {
     region, cat, id: base.id, isNew: !existing, base,
     imageMode: safeImage(base.image) ? 'photo' : ICONS[base.icon] ? 'icon' : (existing ? 'label' : 'icon'),
     photoPath: safeImage(base.image),
     icon: ICONS[base.icon] ? base.icon : cat === 'drip' ? 'drip' : 'bean',
     labelBrand: brandOf(region, base),
-    notes: Array.isArray(base.notes) ? [...base.notes] : []
+    notes: []
   };
+  buildPicks();
   $('#editor-title').textContent = edit.isNew ? `新增${CATS[cat].label}` : '編輯商品';
-  $('#editor-meta').textContent = `${REGIONS[region].label} · ${CATS[cat].label} · 商品 ID：${edit.id}（建立後不變）` + (region === 'cn' ? ' · 大陸站內容請使用簡體字' : '');
-  $('#f-name').value = base.name || '';
-  $('#f-origin').value = base.origin || '';
-  $('#f-origin-en').value = base.originEn || '';
-  $('#f-variety').value = base.variety || '';
-  $('#f-process').value = base.process || '';
-  $('#f-altitude').value = base.altitude || '';
-  $('#f-series').value = base.series || '';
+  $('#editor-meta').textContent = `商品 ID：${edit.id}`;
+  $('#editor-lang').hidden = region !== 'cn';
   $('#series-field').hidden = region !== 'tw';
-  $('#origin-list').innerHTML = ORIGINS[region].map(o => `<option value="${esc(o)}">`).join('');
-  $('#process-list').innerHTML = PROCESSES[region].map(o => `<option value="${esc(o)}">`).join('');
-  updateOriginPlaceholder();
-
+  $('#more-fields summary').textContent = region === 'tw' ? '更多欄位（英文產地、系列）' : '更多欄位（英文產地）';
   const green = cat === 'green';
   $('#spec-block').hidden = green;
   $('#tier-block').hidden = !green;
-  const specs = base.variants && base.variants.length ? base.variants : [{weight: base.weight, price: base.price}];
-  $('#spec-rows').innerHTML = specs.map(s => specRow(region, s)).join('');
-  $('#tier-rows').innerHTML = (Array.isArray(base.tiers) && base.tiers.length ? base.tiers : [{}]).map(t => tierRow(region, t)).join('');
-  $('#spec-hint').textContent = `價格留空，官網會顯示「${REGIONS[region].inquiry}」。第一個規格是卡片上的預設規格；有多個規格時，訪客可在商品詳情裡切換。`;
-  refreshRemoveButtons();
-
-  $('#f-visible').checked = !base.hidden;
+  $('#spec-hint').textContent = `價格留空，官網會顯示「${REGIONS[region].inquiry}」。有兩種以上包裝時，第一種會顯示在卡片上。`;
   $('#delete-product').hidden = edit.isNew;
   $('#editor-error').hidden = true;
-  $('#chip-input').value = '';
-  renderImagePanels();
-  renderChips();
+  fillEditor(base);
   edit.snapshot = JSON.stringify(readForm(true).product);
+  if (resume) { Object.assign(edit, resume.form); fillEditor(resume.product); if (resume.product.name === '商品名稱' && edit.isNew) $('#f-name').value = ''; }
+  const order = listItems(), at = order.findIndex(p => p.id === edit.id);
+  $('[data-step="-1"]').disabled = !order[(at < 0 ? order.length : at) - 1];
+  $('[data-step="1"]').disabled = at < 0 || !order[at + 1];
+  $('#more-fields').open = !!base.originEn;
+  $('#image-fold').open = false;
+  $('#preview-fold').open = !phone.matches;
   $('#card-preview').srcdoc = '';
-  editor.showModal();
+  if (!editor.open) editor.showModal();
   $('.sheet-body', editor).scrollTop = 0;
-  if (edit.isNew) setTimeout(() => $('#f-name').focus(), 50);
+  if (edit.isNew && !resume) setTimeout(() => $('#f-name').focus(), 50);
   renderCardPreview();
 }
 
 function parseNumber(value) {
-  const text = String(value ?? '').trim().replace(/[,，\s]/g, '').replace(/^(NT\$|\$|¥|￥)/i, '');
+  const text = String(value ?? '').normalize('NFKC').replace(/[,\s]/g, '').replace(/^(NT\$|\$|¥)/i, '');
   if (!text) return null;
   const n = Number(text);
   return Number.isFinite(n) && n >= 0 ? n : NaN;
@@ -563,10 +818,10 @@ function readForm(lenient) {
   } else {
     let specs = $$('#spec-rows .spec-row').map(row => ({weight: $('[data-k=weight]', row).value.trim(), price: parseNumber($('[data-k=price]', row).value)}))
       .filter(s => s.weight || s.price != null);
-    if (!specs.length) errors.push('請至少填寫一個規格，例如 半磅、100g 或 10 入。');
-    if (specs.some(s => !s.weight)) errors.push('每個規格都要填寫名稱，例如 半磅、100g。');
+    if (!specs.length) errors.push('請選或填一種包裝，例如 半磅、100g 或 10 入。');
+    if (specs.some(s => !s.weight)) errors.push('每種包裝都要選或填名稱，例如 半磅、100g。');
     if (specs.some(s => Number.isNaN(s.price))) errors.push('價格只能填數字；留空代表洽詢。');
-    if (new Set(specs.map(s => s.weight)).size !== specs.length) errors.push('規格名稱不可重複。');
+    if (new Set(specs.map(s => s.weight)).size !== specs.length) errors.push('兩種包裝的名稱一樣，請改掉一個。');
     if (lenient) {
       specs = specs.map(s => ({weight: s.weight || '規格', price: Number.isFinite(s.price) ? s.price : null}));
       if (!specs.length) specs = [{weight: p.weight || '半磅', price: null}];
@@ -596,9 +851,10 @@ let previewTimer;
 function schedulePreview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(renderCardPreview, 220);
+  drafts.soon();
 }
 async function renderCardPreview() {
-  if (!edit || !editor.open) return;
+  if (!edit || !editor.open || !$('#preview-fold').open) return;   // 收起來時不算，手機打字才順
   const frame = $('#card-preview'), {region, cat} = edit;
   try {
     const sources = await previewSources(region);
@@ -619,35 +875,49 @@ function linkedInStory(id) {
 }
 const storyWarning = '\n\n注意：品牌故事的「咖啡風味翻牌」有卡片連到這款商品，之後那張卡片的商品連結會打不開。';
 
-function saveEditor() {
+// 把表單寫進草稿；沒填好時顯示原因並回傳 false
+function commitEditor() {
   const {product, errors} = readForm(false);
   const box = $('#editor-error');
   if (errors.length) {
     box.innerHTML = errors.map(esc).join('<br>');
     box.hidden = false;
-    box.scrollIntoView({behavior: 'smooth', block: 'center'});
-    return;
+    if (!$('#f-name').value.trim()) $('#f-name').focus();
+    return false;
   }
-  if (product.hidden && !edit.base.hidden && linkedInStory(product.id) && !confirm(`確定下架「${product.name}」？${storyWarning}`)) return;
+  if (product.hidden && !edit.base.hidden && linkedInStory(product.id) && !confirm(`確定下架「${product.name}」？${storyWarning}`)) return false;
   const list = draftList(edit.region, edit.cat);
-  if (edit.isNew) list.push(product);
-  else {
-    const i = list.findIndex(p => p.id === edit.id);
-    if (i >= 0) list[i] = product; else list.push(product);
-  }
-  const wasNew = edit.isNew;
+  const i = list.findIndex(p => p.id === edit.id);
+  if (i >= 0) list[i] = product; else list.push(product);
+  return true;
+}
+function closeEditor() {
   edit = null;
   editor.close();
+  drafts.soon();
+}
+function saveEditor() {
+  const wasNew = edit.isNew, changed = wasNew || editorChanged();
+  if (changed && !commitEditor()) return;
+  closeEditor();
   renderAll();
-  toast(wasNew ? '已加入草稿。完成所有修改後，按「發布到官網」。' : '已更新草稿，尚未發布。');
+  if (changed) toast(wasNew ? '已加入，還沒發布到官網' : '改好了，還沒發布到官網');
+}
+// 上一款／下一款：先把這一款存進草稿
+function stepEditor(direction) {
+  const list = listItems(), at = list.findIndex(p => p.id === edit.id), target = list[(at < 0 ? list.length : at) + direction];
+  if (!target) return;
+  const changed = editorChanged();
+  if (changed && !commitEditor()) return;
+  openEditor(target.id);
+  renderAll();
+  if (changed) toast('上一款已存好');
 }
 
 function requestCloseEditor() {
   if (!edit) { editor.close(); return; }
-  const changed = JSON.stringify(readForm(true).product) !== edit.snapshot;
-  if (changed && !confirm('放棄這次的修改？')) return;
-  edit = null;
-  editor.close();
+  if (editorChanged() && !confirm('放棄這次的修改？')) return;
+  closeEditor();
 }
 
 function deleteProduct() {
@@ -657,10 +927,9 @@ function deleteProduct() {
   const list = draftList(edit.region, edit.cat);
   const i = list.findIndex(p => p.id === edit.id);
   if (i >= 0) list.splice(i, 1);
-  edit = null;
-  editor.close();
+  closeEditor();
   renderAll();
-  toast('已刪除（尚未發布），可在列表下方復原。');
+  toast('已刪除，還沒發布。清單最下面可以復原。');
 }
 
 async function choosePhoto(file) {
@@ -744,18 +1013,26 @@ function commitMessage(region, changes) {
   return `商品後台：更新${REGIONS[region].label}${summary ? '（' + summary + '）' : ''}\n\n由 admin/ 商品後台發布：同步 ${region}/catalog.js、商品照片與預先渲染頁面。`;
 }
 
+function undoChange({type, p, cat}) {
+  const d = state.data[state.region], key = CATS[cat].key, list = draftList(state.region, cat), before = d.catalog[key] || [];
+  const i = p ? list.findIndex(x => x.id === p.id) : -1, at = p ? before.findIndex(x => x.id === p.id) : -1;
+  if (type === 'add') list.splice(i, 1);
+  else if (type === 'delete') list.splice(Math.min(at, list.length), 0, clone(before[at]));
+  else if (type === 'order') { const rank = new Map(before.map((x, n) => [x.id, n])); list.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)); }
+  else list[i] = clone(before[at]);
+}
 function openPublish() {
-  if (!state.token || !state.user) { openAccount('發布前請先連結 GitHub。'); return; }
   const changes = diff(state.region);
-  if (!changes.length) return;
+  if (!changes.length) { const other = state.region === 'tw' ? 'cn' : 'tw'; if (diff(other).length) showRegion(other); return; }
+  if (!state.token || !state.user) { openAccount(); toast('登入後就能發布，修改會保留'); return; }
   $('#publish-region').textContent = REGIONS[state.region].label;
-  $('#publish-changes').innerHTML = changes.map(c => `<li><b>${c.label}</b><span>${c.p ? esc(c.p.name) : ''}${c.p ? ' · ' : ''}${CATS[c.cat].label}</span></li>`).join('');
+  $('#publish-changes').innerHTML = changes.map((c, i) => `<li><b>${c.label}</b><span>${c.p ? esc(c.p.name) + '，' : ''}${CATS[c.cat].label}</span><button type="button" class="text-button" data-undo="${i}" aria-label="復原：${c.label}${c.p ? ' ' + esc(c.p.name) : ''}">復原</button></li>`).join('');
   $('#publish-review').hidden = false;
   $('#publish-steps').hidden = true;
   $('#publish-result').hidden = true;
   $('#publish-confirm').disabled = false;
   $('#publish-confirm').textContent = '確認發布';
-  $('#publish-dialog').showModal();
+  if (!$('#publish-dialog').open) $('#publish-dialog').showModal();
 }
 
 async function publishOnce(region, step) {
@@ -846,7 +1123,7 @@ async function runPublish() {
     } catch (err) {
       if (err.retryable && attempt === 0) continue;
       if (current >= 0) items[current].className = 'fail';
-      resultEl.innerHTML = `<div class="result err"><p><strong>發布失敗，官網沒有被修改。</strong></p><p>${esc(err.message || String(err))}</p><p class="fine">你的草稿都還在，可以修正後再發布一次。</p></div>`;
+      resultEl.innerHTML = `<div class="result err"><p><strong>發布失敗，官網沒有被修改。</strong></p><p>${esc(err.message || String(err))}</p><p class="fine">修改都還在這台裝置，可以再發布一次。</p></div>`;
       resultEl.hidden = false;
       $('#publish-review').hidden = false;
       $('#publish-confirm').disabled = false;
@@ -883,29 +1160,39 @@ function openAccount(message) {
   $('#token-error').hidden = true;
   if (!$('#account-dialog').open) $('#account-dialog').showModal();
 }
-function signOut() {
+function forget() {
   tokenStore.clear();
   loginStore.clear();
   state.token = ''; state.user = ''; state.login = null; state.canPush = null;
+}
+function signOut() {
+  forget();
+  state.expired = false;
   renderAccount();
 }
 
 const adminUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 const randomState = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+const dueSoon = login => !!login.expiresAt && Date.now() > login.expiresAt - 120000;
 function loginFromResponse(data) {
   const now = Date.now();
   return {
     accessToken: data.access_token,
     refreshToken: data.refresh_token || '',
+    at: now,
     expiresAt: data.expires_in ? now + data.expires_in * 1000 : 0,
     refreshExpiresAt: data.refresh_token_expires_in ? now + data.refresh_token_expires_in * 1000 : 0
   };
 }
+function useLogin(login) {
+  state.login = login; state.token = login.accessToken; state.expired = false;
+}
 function loginError(code) {
   const messages = {
     access_denied: '已取消 GitHub 登入。',
-    bad_verification_code: '登入授權碼已失效，請再按一次「用 GitHub 登入」。',
-    bad_refresh_token: '登入已過期，請重新用 GitHub 登入。',
+    bad_verification_code: '登入授權碼已失效，請再登入一次。',
+    bad_refresh_token: '登入已到期，請重新登入。',
+    github_unavailable: 'GitHub 暫時沒有回應，請稍後再試。',
     origin_not_allowed: '登入中繼不接受這個網址，請檢查 Cloudflare 的 ALLOWED_ORIGIN。',
     not_configured: '登入中繼尚未設定 GitHub App 的 Client ID／Client secret。',
     incorrect_client_credentials: 'GitHub App 的 Client ID 或 Client secret 不正確，請檢查 Cloudflare 的設定。',
@@ -917,109 +1204,111 @@ function loginError(code) {
 async function callLoginProxy(path, body) {
   let res;
   try {
-    res = await fetch(LOGIN_CONFIG.tokenProxy + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store'});
+    res = await fetch(LOGIN_CONFIG.tokenProxy + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store', keepalive: true});
   } catch {
-    throw new ApiError(0, '無法連到登入中繼，請稍後再試，或請管理員確認 login-config.js 的網址。');
+    throw new ApiError(0, '無法連到登入中繼，請確認網路後再試一次。', 'network');
   }
   let data = {};
   try { data = await res.json(); } catch { /* 非 JSON */ }
-  if (!res.ok || !data.access_token) throw new ApiError(res.status || 400, loginError(data.error));
+  if (!res.ok || !data.access_token) throw new ApiError(res.status || 400, loginError(data.error), data.error || 'exchange_failed');
   return data;
 }
+// GitHub 的續期碼用過一次就失效，所以同一時間只讓一個分頁換新，換之前先看別的分頁是不是剛換好。
+// 分頁之間的儲存會慢一點點才同步，因此「續期碼失效」時也要再等一下、看有沒有別人換好的，確定沒有才算到期。
+// 斷線、GitHub 忙線都保留登入。
+// 手機會凍結背景分頁，萬一它剛好拿著鎖，最多等 8 秒就自己換
+async function withLoginLock(fn) {
+  if (!navigator.locks) return fn();
+  const wait = new AbortController(), timer = setTimeout(() => wait.abort(), 8000);
+  let held = false;
+  try { return await navigator.locks.request('duras-admin-login', {signal: wait.signal}, () => { held = true; clearTimeout(timer); return fn(); }); }
+  catch (err) { if (held || !wait.signal.aborted) throw err; return fn(); }
+  finally { clearTimeout(timer); }
+}
+// 別的分頁換好的登入：跟手上失效的那一份不同、而且還沒到期
+function adoptLogin(used) {
+  const saved = loginStore.get();
+  if (saved && saved.accessToken !== used && !dueSoon(saved)) useLogin(saved);
+  return !!state.login && state.login.accessToken !== used && !dueSoon(state.login);
+}
 let refreshing = null;
-function refreshLogin() {
-  if (!LOGIN_CONFIG || !state.login || !state.login.refreshToken) return Promise.reject(new ApiError(401, 'GitHub 登入已過期，請重新登入。'));
+function refreshLogin(used = state.login && state.login.accessToken) {
+  if (!LOGIN_CONFIG || !state.login) return Promise.reject(new ApiError(401, '登入已到期，請重新登入。'));
+  if (state.login.accessToken !== used && !dueSoon(state.login)) return Promise.resolve();
   if (!refreshing) {
-    const remember = loginStore.remembered();
-    refreshing = callLoginProxy('/refresh', {refresh_token: state.login.refreshToken})
-      .then(data => { state.login = loginFromResponse(data); state.token = state.login.accessToken; loginStore.set(state.login, remember); })
-      .catch(err => { signOut(); throw err; })
-      .finally(() => { refreshing = null; });
+    const asked = performance.now();
+    refreshing = withLoginLock(async () => {
+      if (performance.now() - asked > 8) await sleep(150);          // 有等到別人，讓儲存同步一下
+      if (adoptLogin(used)) return;
+      if (!state.login) throw new ApiError(401, '已登出。');
+      const remember = loginStore.remembered(), code = state.login.refreshToken;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          useLogin(loginFromResponse(await callLoginProxy('/refresh', {refresh_token: code})));
+          loginStore.set(state.login, remember);
+          return;
+        } catch (err) {
+          if (err.code === 'bad_refresh_token') for (const ms of [200, 400, 800]) { await sleep(ms); if (adoptLogin(used)) return; }
+          if (attempt >= 2 || !['network', 'github_unavailable'].includes(err.code)) throw err;
+          await sleep(600 * (attempt + 1));
+        }
+      }
+    }).catch(err => {
+      if (err.code === 'bad_refresh_token') { forget(); state.expired = true; renderAccount(); }
+      throw err;
+    }).finally(() => { refreshing = null; });
   }
   return refreshing;
 }
-
-// 登入會離開後台到 GitHub 授權頁，先把未發布的草稿與照片暫存，回來後還原。
-const blobToDataUrl = blob => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result));
-  reader.onerror = () => reject(reader.error);
-  reader.readAsDataURL(blob);
+// 在別的分頁登入、登出或換新時，這個分頁跟著更新
+window.addEventListener('storage', event => {
+  if (event.key === DRAFT_KEY) { drafts.sync().then(changed => { if (changed) showSynced(); }); return; }
+  if (event.key !== LOGIN_KEY || !LOGIN_CONFIG) return;
+  const saved = loginStore.get();
+  if (saved && event.newValue) { if (!state.login || (saved.at || 0) >= (state.login.at || 0)) useLogin(saved); if (!state.user) checkLogin(); }
+  else if (!event.newValue && state.login) { try { sessionStorage.removeItem(LOGIN_KEY); } catch { /* ignore */ } forget(); }
+  renderAccount();
 });
-async function stashDrafts() {
-  const data = {};
-  for (const region of Object.keys(REGIONS)) if (state.data[region] && diff(region).length) data[region] = state.data[region];
-  try { sessionStorage.removeItem(STASH_KEY); } catch { return false; }
-  if (!Object.keys(data).length) return true;
-  const photos = {};
-  for (const [key, pending] of state.pending) if (!pending.published) photos[key] = await blobToDataUrl(pending.blob);
-  const stash = {region: state.region, category: state.category, data, photos};
-  try { sessionStorage.setItem(STASH_KEY, JSON.stringify(stash)); return true; }
-  catch {
-    try { sessionStorage.setItem(STASH_KEY, JSON.stringify({...stash, photos: {}})); } catch { /* 空間不足 */ }
-    return false;
-  }
-}
-async function restoreStash() {
-  let stash = null;
-  try { stash = JSON.parse(sessionStorage.getItem(STASH_KEY) || 'null'); sessionStorage.removeItem(STASH_KEY); } catch { return false; }
-  if (!stash || !stash.data) return false;
-  for (const region of Object.keys(REGIONS)) if (stash.data[region]) state.data[region] = stash.data[region];
-  for (const [key, dataUrl] of Object.entries(stash.photos || {})) {
-    try {
-      const blob = await (await fetch(dataUrl)).blob();
-      state.pending.set(key, {blob, url: URL.createObjectURL(blob), published: false});
-    } catch { /* 照片需重新上傳 */ }
-  }
-  if (REGIONS[stash.region]) state.region = stash.region;
-  if (CATS[stash.category]) state.category = stash.category;
-  return true;
-}
 
 let leavingForLogin = false;
-async function startLogin() {
+async function startLogin({pick = false} = {}) {
   if (!LOGIN_CONFIG) { openAccount(); return; }
-  const loginState = randomState();
-  try {
-    sessionStorage.setItem(OAUTH_STATE_KEY, loginState);
-    sessionStorage.setItem(OAUTH_REMEMBER_KEY, $('#login-remember').checked ? '1' : '0');
-  } catch {
-    openAccount('這個瀏覽器不允許暫存登入狀態（可能是無痕模式），請改用一般視窗。');
-    return;
-  }
-  const stashed = await stashDrafts();
-  if (!stashed && !confirm('尚未發布的照片太大無法暫存，登入回來後需要重新上傳。要繼續登入嗎？')) return;
+  const ticket = {state: randomState(), remember: $('#login-remember').checked, at: Date.now()};
+  if (!oauthTicket.save(ticket)) { openAccount('這個瀏覽器不允許暫存登入狀態（可能是無痕模式），請改用一般視窗。'); return; }
+  const changed = Object.keys(REGIONS).some(region => diff(region).length);
+  if (!(await drafts.save()) && changed && !confirm('這個瀏覽器不能暫存草稿，登入回來後，還沒發布的修改會不見。要繼續登入嗎？')) return;
   const url = new URL('https://github.com/login/oauth/authorize');
   url.searchParams.set('client_id', LOGIN_CONFIG.clientId);
   url.searchParams.set('redirect_uri', adminUrl());
-  url.searchParams.set('state', loginState);
+  url.searchParams.set('state', ticket.state);
+  if (pick) url.searchParams.set('prompt', 'select_account');          // GitHub 會列出帳號讓使用者選
+  else if (state.account) url.searchParams.set('login', state.account);  // 指定帳號：登入頁會先填好，已登入別的帳號時會請使用者切換
   leavingForLogin = true;
   location.assign(url.href);
 }
 async function handleLoginCallback() {
   const params = new URLSearchParams(location.search);
+  if (params.has('account')) { const account = cleanAccount(params.get('account')); if (account) setAccount(account); }
   if (!params.has('code') && !params.has('error')) return null;
-  let expected = '', remember = true;
-  try {
-    expected = sessionStorage.getItem(OAUTH_STATE_KEY) || '';
-    remember = sessionStorage.getItem(OAUTH_REMEMBER_KEY) !== '0';
-    sessionStorage.removeItem(OAUTH_STATE_KEY);
-    sessionStorage.removeItem(OAUTH_REMEMBER_KEY);
-  } catch { /* ignore */ }
+  const ticket = oauthTicket.take();
   history.replaceState(null, '', adminUrl() + location.hash);
   if (params.get('error')) return loginError(params.get('error'));
   if (!LOGIN_CONFIG) return null;
-  if (!expected || params.get('state') !== expected) return '登入驗證失敗，請再按一次「用 GitHub 登入」。';
+  if (!ticket || params.get('state') !== ticket.state) return '登入驗證沒有對上，請再登入一次。';
   try {
     const data = await callLoginProxy('/token', {code: params.get('code'), redirect_uri: adminUrl()});
-    tokenStore.clear();
-    state.login = loginFromResponse(data);
-    state.token = state.login.accessToken;
-    loginStore.set(state.login, remember);
+    forget();
+    useLogin(loginFromResponse(data));
+    loginStore.set(state.login, ticket.remember !== false);
+    if (ticket.remember !== false && !/firefox/i.test(navigator.userAgent) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     return '';
   } catch (err) {
     return err.message;
   }
+}
+function setAccount(account) {
+  state.account = account;
+  accountStore.set(account);
 }
 
 async function connect(token, remember) {
@@ -1029,12 +1318,18 @@ async function connect(token, remember) {
     state.token = token;
   }
   const [user, repo] = await Promise.all([gh('https://api.github.com/user'), gh('')]);
+  if (!state.token) throw new ApiError(401, '登入已到期，請重新登入。');   // 途中發現續期碼失效
   state.user = user.login;
   state.branch = state.settings.branch || repo.default_branch;
   state.canPush = repo.permissions ? !!repo.permissions.push : null;
+  state.expired = false;
   if (token !== undefined) tokenStore.set(token, remember);
-  // 未連結時讀到的是已發布版本；沒有草稿的地區改讀儲存庫最新版本。
-  for (const region of Object.keys(REGIONS)) {
+  else if (state.login) {
+    loginStore.setUser({user: state.user, branch: state.branch, canPush: state.canPush});
+    setAccount(state.user);
+  }
+  // 剛貼上 Token 時，沒有草稿的地區改讀儲存庫最新版本（用 GitHub 登入時，頁面重新載入就已經是最新的）。
+  if (token !== undefined) for (const region of Object.keys(REGIONS)) {
     if (state.data[region] && !diff(region).length) {
       try { await loadRegion(region, {force: true}); } catch { /* 保留原資料 */ }
     }
@@ -1045,12 +1340,26 @@ async function connect(token, remember) {
 document.addEventListener('click', event => {
   const el = event.target.closest('button, [data-open-account]');
   if (!el) return;
-  if (el.dataset.region) { if (el.dataset.region !== state.region) showRegion(el.dataset.region); return; }
-  if (el.dataset.cat) { state.category = el.dataset.cat; renderAll(); return; }
+  if (el.dataset.region) { if (el.dataset.region !== state.region) { state.sorting = false; showRegion(el.dataset.region); } return; }
+  if (el.dataset.cat) { state.category = el.dataset.cat; state.sorting = false; renderAll(); return; }
+  if (el.dataset.pick && edit) { choosePick(el); return; }
+  if (el.dataset.step && edit) { stepEditor(Number(el.dataset.step)); return; }
+  if (el.dataset.undo) {
+    const change = diff(state.region)[Number(el.dataset.undo)];
+    if (change) undoChange(change);
+    renderAll();
+    if (diff(state.region).length) openPublish(); else { $('#publish-dialog').close(); toast('已全部復原'); }
+    return;
+  }
   if (el.dataset.edit) { openEditor(el.dataset.edit); return; }
   if (el.dataset.move) {
     const list = draftList(state.region, state.category), i = list.findIndex(p => p.id === el.dataset.id), j = i + Number(el.dataset.move);
-    if (i >= 0 && j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; renderAll(); }
+    if (i >= 0 && j >= 0 && j < list.length) {
+      [list[i], list[j]] = [list[j], list[i]];
+      renderAll();
+      const again = $(`[data-row="${CSS.escape(el.dataset.id)}"] [data-move="${el.dataset.move}"]`);
+      if (again && !again.disabled) again.focus({preventScroll: true});
+    }
     return;
   }
   if (el.dataset.restore) {
@@ -1060,7 +1369,9 @@ document.addEventListener('click', event => {
     renderAll();
     return;
   }
-  if (el.hasAttribute('data-login') || el.id === 'notice-connect') { if (LOGIN_CONFIG) startLogin(); else openAccount(); return; }
+  if (el.id === 'notice-connect' && IN_APP) { openOutside(); return; }
+  if (el.hasAttribute('data-login')) { loginFromForm(); return; }
+  if (el.id === 'notice-connect') { if (LOGIN_CONFIG) startLogin(); else openAccount(); return; }
   if (el.hasAttribute('data-open-account') || el.id === 'account-button') { openAccount(); return; }
   if (el.hasAttribute('data-close')) {
     const dialog = el.closest('dialog');
@@ -1069,7 +1380,7 @@ document.addEventListener('click', event => {
   }
   if (el.dataset.icon && edit) {
     edit.icon = el.dataset.icon;
-    $$('#icon-grid [data-icon]').forEach(b => b.setAttribute('aria-checked', String(b === el)));
+    renderImagePanels();
     schedulePreview();
     return;
   }
@@ -1077,15 +1388,27 @@ document.addEventListener('click', event => {
   if (el.hasAttribute('data-remove-row')) { el.closest('.spec-row').remove(); refreshRemoveButtons(); schedulePreview(); return; }
   switch (el.id) {
     case 'add-product': openEditor(null); break;
-    case 'add-spec': $('#spec-rows').insertAdjacentHTML('beforeend', specRow(edit.region)); refreshRemoveButtons(); $('#spec-rows .spec-row:last-child input').focus(); break;
+    case 'add-spec': $('#spec-rows').insertAdjacentHTML('beforeend', specRow(edit.region)); refreshRemoveButtons(); renderPicks(); $('#spec-rows .spec-row:last-child').scrollIntoView({block: 'nearest', behavior: 'smooth'}); break;
     case 'add-tier': $('#tier-rows').insertAdjacentHTML('beforeend', tierRow(edit.region)); refreshRemoveButtons(); $('#tier-rows .spec-row:last-child input').focus(); break;
     case 'delete-product': deleteProduct(); break;
     case 'preview-page': openPagePreview(); break;
     case 'publish': openPublish(); break;
+    case 'sort-mode': state.sorting = !state.sorting; renderList(); break;
+    case 'chip-add': addChips($('#chip-input').value); $('#chip-input').value = ''; renderNotePicks(); break;
+    case 'login-pick': case 'login-switch': startLogin({pick: true}); break;
+    case 'discard-all': {
+      const n = diff(state.region).length;
+      if (!confirm(`放棄${REGIONS[state.region].label}還沒發布的 ${n} 項修改？這個動作不能復原。`)) return;
+      state.data[state.region].draft = clone(state.data[state.region].catalog);
+      $('#publish-dialog').close();
+      renderAll();
+      toast('已放棄修改');
+      break;
+    }
     case 'publish-confirm': runPublish(); break;
     case 'sign-out':
       signOut();
-      toast('已登出，這個瀏覽器不再保存登入資訊。');
+      toast('已登出');
       break;
     case 'show-token':
       state.showTokenForm = true;
@@ -1095,8 +1418,7 @@ document.addEventListener('click', event => {
     case 'save-settings': {
       const settings = {owner: $('#set-owner').value.trim(), repo: $('#set-repo').value.trim(), branch: $('#set-branch').value.trim()};
       try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* ignore */ }
-      if (Object.keys(REGIONS).some(r => diff(r).length) && !confirm('重新載入會清除尚未發布的草稿，確定嗎？')) return;
-      location.reload();
+      drafts.save().finally(() => location.reload());
       break;
     }
   }
@@ -1110,24 +1432,39 @@ $('#editor-form').addEventListener('keydown', event => {
     event.preventDefault();
     addChips(event.target.value);
     event.target.value = '';
-  } else if (event.target.tagName === 'INPUT') event.preventDefault();
+    renderNotePicks();
+  } else if (event.target.tagName === 'INPUT') { event.preventDefault(); nextField(event.target); }
 });
+function nextField(from) {
+  const fields = $$('input', editor).filter(el => !['radio', 'checkbox', 'file'].includes(el.type) && el.offsetParent !== null);
+  const next = fields[fields.indexOf(from) + 1];
+  if (next) next.focus(); else from.blur();
+}
 $('#chip-input').addEventListener('keydown', event => {
   if (event.key === 'Backspace' && !event.target.value && edit && edit.notes.length) { edit.notes.pop(); renderChips(); schedulePreview(); }
 });
 $('#chip-input').addEventListener('input', event => {
+  if (event.isComposing) return;
   if (/[、,，;；\n]/.test(event.target.value)) { addChips(event.target.value); event.target.value = ''; }
+  renderNotePicks();
 });
+$('#chip-input').addEventListener('compositionend', renderNotePicks);
 $('#chip-input').addEventListener('blur', event => {
-  if (event.target.value.trim()) { addChips(event.target.value); event.target.value = ''; }
+  // 點「加入」或建議字時由按鈕處理；其他情況離開欄位就收下
+  setTimeout(() => { if (edit && event.target.value.trim() && document.activeElement !== event.target) { addChips(event.target.value); event.target.value = ''; renderNotePicks(); } }, 180);
 });
 $('#editor-form').addEventListener('input', event => {
-  if (event.target.id === 'f-origin') updateOriginPlaceholder();
-  if (event.target.id !== 'photo-input') schedulePreview();
+  const el = event.target;
+  if (el.id === 'f-origin') updateOriginPlaceholder();
+  if (el.id === 'alt-low' || el.id === 'alt-high') { readAltitude(); if (el.id === 'alt-low' && el.value.length === 4) $('#alt-high').focus(); }
+  if (['f-origin', 'f-process', 'f-variety'].includes(el.id) || el.dataset.k === 'weight') renderPicks();
+  $('#editor-error').hidden = true;
+  if (el.id !== 'photo-input') schedulePreview();
 });
+$('#preview-fold').addEventListener('toggle', renderCardPreview);
 $('#editor-form').addEventListener('change', event => {
   if (event.target.name === 'imageMode' && edit) { edit.imageMode = event.target.value; renderImagePanels(); schedulePreview(); }
-  if (event.target.name === 'labelBrand' && edit && BRANDS.includes(event.target.value)) { edit.labelBrand = event.target.value; schedulePreview(); }
+  if (event.target.name === 'labelBrand' && edit && BRANDS.includes(event.target.value)) { edit.labelBrand = event.target.value; renderImagePanels(); schedulePreview(); }
   if (event.target.id === 'f-visible') schedulePreview();
 });
 $('#photo-input').addEventListener('change', event => {
@@ -1135,7 +1472,97 @@ $('#photo-input').addEventListener('change', event => {
   event.target.value = '';
   choosePhoto(file);
 });
-$('#search').addEventListener('input', event => { state.query = event.target.value; renderList(); });
+$('#search').addEventListener('input', event => { state.query = event.target.value; state.sorting = false; renderList(); });
+$('#search').addEventListener('keydown', event => { if (event.key === 'Enter') event.target.blur(); });
+
+/* 清單上直接改價 */
+const productList = $('#product-list');
+const priceTarget = el => el.dataset && el.dataset.price != null ? listItems().find(p => p.id === el.dataset.id) : null;
+productList.addEventListener('focusin', event => { if (priceTarget(event.target) && !refocusing) setTimeout(() => { if (document.activeElement === event.target) event.target.select(); }, 0); });
+productList.addEventListener('input', event => {
+  const el = event.target, p = priceTarget(el);
+  if (!p) return;
+  typedAt = Date.now();
+  const n = parseNumber(el.value), bad = Number.isNaN(n) || (n == null && state.category === 'green');
+  el.setAttribute('aria-invalid', String(bad));
+  if (bad) return;                                   // 還沒打完或打錯：保留上一個正確的價格
+  setPrice(p, state.category, Number(el.dataset.price), n);
+  const row = el.closest('.item'), mark = $('.badges', row);
+  mark.innerHTML = badges(p, listItems('catalog'));
+  renderBar();
+});
+productList.addEventListener('focusout', event => {
+  const el = event.target, p = priceTarget(el);
+  if (!p || el.getAttribute('aria-invalid') !== 'true') return;
+  el.value = priceFields(p, state.category)[Number(el.dataset.price)].value ?? '';
+  el.removeAttribute('aria-invalid');
+  toast(state.category === 'green' ? '生豆每個級距都要有價格，已改回原本的數字' : '價格只能填數字，已改回原本的');
+});
+productList.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || !priceTarget(event.target)) return;
+  event.preventDefault();
+  const all = $$('[data-price]', productList), next = all[all.indexOf(event.target) + 1];
+  if (next) next.focus(); else event.target.blur();
+});
+productList.addEventListener('pointerdown', event => {
+  const grip = event.target.closest('[data-grip]');
+  if (!grip || event.button) return;
+  event.preventDefault();
+  const li = grip.closest('.item'), rows = $$('.item', productList), from = rows.indexOf(li), base = scrollY, y0 = event.clientY;
+  const box = rows.map(r => { const b = r.getBoundingClientRect(); return {top: b.top, h: b.height}; }), gap = rows[1] ? box[1].top - box[0].top - box[0].h : 0;
+  let y = y0, to = from, raf = 0;
+  try { grip.setPointerCapture(event.pointerId); } catch { /* 舊瀏覽器 */ }
+  li.classList.add('drag');
+  const place = () => {
+    const dy = y - y0 + scrollY - base, mid = box[from].top + box[from].h / 2 + dy;
+    li.style.transform = `translateY(${dy}px)`;
+    to = from;
+    rows.forEach((r, i) => { const c = box[i].top + box[i].h / 2; if (i < from && mid < c) to = Math.min(to, i); if (i > from && mid > c) to = Math.max(to, i); });
+    rows.forEach((r, i) => { if (r !== li) r.style.transform = i >= to && i < from ? `translateY(${box[from].h + gap}px)` : i <= to && i > from ? `translateY(${-box[from].h - gap}px)` : ''; });
+  };
+  const tick = () => { const v = y < 90 ? (y - 90) / 5 : y > innerHeight - 110 ? (y - innerHeight + 110) / 5 : 0; if (v) { scrollBy(0, Math.max(-14, Math.min(14, v))); place(); } raf = requestAnimationFrame(tick); };
+  const move = e => { y = e.clientY; place(); };
+  const end = e => {
+    cancelAnimationFrame(raf);
+    ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => grip.removeEventListener(t, i ? end : move));
+    if (e.type === 'pointerup' && to !== from) { const list = draftList(state.region, state.category), [p] = list.splice(from, 1); list.splice(to, 0, p); renderAll(); }
+    else { li.classList.remove('drag'); rows.forEach(r => { r.style.transform = ''; }); }
+  };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  raf = requestAnimationFrame(tick);
+});
+
+/* 登入表單 */
+function loginFromForm() {
+  const typed = $('#login-account').value.trim(), account = cleanAccount(typed), error = $('#account-error');
+  if (typed && !account) { error.textContent = '帳號名稱只會有英文、數字和「-」，也可以填註冊的 Email。'; error.hidden = false; $('#login-account').focus(); return; }
+  setAccount(account);
+  startLogin();
+}
+$('#login-account').addEventListener('input', () => { $('#account-error').hidden = true; renderLoginButton(); });
+$('#login-account').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); loginFromForm(); } });
+function openOutside() {
+  const url = adminUrl();
+  if (IN_APP === 'line') { location.href = url + '?openExternalBrowser=1'; return; }
+  const done = () => toast('網址已複製，到 Safari 或 Chrome 貼上打開');
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => toast(url)); else toast(url);
+}
+
+/* 手機鍵盤打開時，把視窗縮到鍵盤上方，標題與「完成」都看得到 */
+const vv = window.visualViewport;
+if (vv) {
+  const fit = () => {
+    if (vv.scale > 1.05) return;                     // 使用者正在放大畫面
+    const open = innerHeight - vv.height > 120, root = document.documentElement;
+    document.body.classList.toggle('keyboard', open);
+    if (open) { root.style.setProperty('--vvh', Math.round(vv.height) + 'px'); root.style.setProperty('--vvt', Math.round(vv.offsetTop) + 'px'); }
+    else { root.style.removeProperty('--vvh'); root.style.removeProperty('--vvt'); }
+    const el = document.activeElement;
+    if (open && editor.open && editor.contains(el) && el.tagName === 'INPUT') requestAnimationFrame(() => el.scrollIntoView({block: 'nearest'}));
+  };
+  vv.addEventListener('resize', fit);
+  vv.addEventListener('scroll', fit);
+}
 $('#preview-category').addEventListener('change', renderPagePreview);
 $('#token-form').addEventListener('submit', async event => {
   event.preventDefault();
@@ -1167,28 +1594,50 @@ $$('dialog').forEach(dialog => dialog.addEventListener('click', event => {
   if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
 }));
 window.addEventListener('beforeunload', event => {
-  if (leavingForLogin) return;
+  if (leavingForLogin || drafts.ok) return;           // 草稿已經存在這台裝置，離開不用提醒
   if (Object.keys(REGIONS).some(region => diff(region).length)) { event.preventDefault(); event.returnValue = ''; }
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { if (drafts.timer || edit) drafts.save(); return; }
+  drafts.sync().then(changed => { if (changed) showSynced(); });
+  if (state.login && (state.unsure || dueSoon(state.login))) checkLogin();
+});
+window.addEventListener('online', () => { if (state.login && state.unsure) checkLogin(); });
 
 /* ---------- 啟動 ---------- */
+// 在背景確認登入。連不上時保留登入，等網路恢復或回到這一頁再試
+let checking = null;
+function checkLogin() {
+  if (!checking) {
+    checking = connect().then(() => { state.unsure = false; return ''; }).catch(err => {
+      if (state.expired) return '';                                     // 真的到期：畫面上已經有「再登入一次」
+      if (!state.login && err.status === 401) { forget(); return err.message; }
+      state.unsure = true;
+      return err.status === 403 || err.status === 404 ? err.message : '';
+    }).then(message => { checking = null; renderAccount(); if (message) openAccount(message); return message; });
+  }
+  return checking;
+}
 (async function start() {
   if (!PR) { setStatus('缺少 scripts/prerender-core.js，後台無法運作。', true); return; }
+  if (/openExternalBrowser/.test(location.search)) history.replaceState(null, '', adminUrl());
+  try { const view = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); if (view && REGIONS[view.region]) { state.region = view.region; if (CATS[view.category]) state.category = view.category; } } catch { /* 用預設分類 */ }
   renderAccount();
   fetch('../our-story/assets/blessings.js', {cache: 'no-cache'}).then(r => r.ok ? r.text() : '').then(text => { state.blessings = text; }).catch(() => {});
+  await drafts.load();
   const loginMessage = await handleLoginCallback();
-  const restored = await restoreStash();
-  if (state.token) {
-    try {
-      await connect();
-      if (loginMessage === '') toast(`已用 GitHub 登入：@${state.user}${restored ? '，草稿已還原' : ''}`);
-    } catch (err) {
-      signOut();
-      openAccount(err.message);
-    }
-    renderAccount();
-  }
-  if (loginMessage) openAccount(loginMessage);
+  renderAccount();
+  const resume = drafts.editing;
+  if (resume && REGIONS[resume.region]) { state.region = resume.region; state.category = resume.cat; }
+  if (state.token) checkLogin().then(message => {
+    if (loginMessage !== '' || message || !state.user) return;
+    if (state.canPush === false) openAccount(`@${state.user} 沒有這個網站的寫入權限，不能發布。請換別的帳號。`); else toast(`已登入：@${state.user}`);
+  });
   await showRegion(state.region);
+  const other = state.region === 'tw' ? 'cn' : 'tw';
+  if (drafts.saved[other]) loadRegion(other).then(renderBar).catch(() => {});
+  if (resume && state.data[state.region]) { openEditor(resume.id, resume); drafts.ownEditing = true; toast('接著編輯上次還沒存好的商品'); }
+  else if (drafts.restored && diff(state.region).length) toast(`已還原 ${diff(state.region).length} 項還沒發布的修改`);
+  if (loginMessage) openAccount(loginMessage);
 })();
 })();
