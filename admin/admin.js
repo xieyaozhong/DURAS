@@ -1394,7 +1394,7 @@ function deskError(code, data) {
     link_broken: own ? '發布用的連線斷了，請網站管理者到「業主帳號」重新連結一次。你的修改都還在這台裝置。' : 'GitHub 連線斷了，請重新連結。',
     no_push: '這個 GitHub 帳號沒有寫入官網的權限。',
     github_unavailable: 'GitHub 暫時沒有回應，請稍後再試。',
-    github_refused: own ? '官網不接受這次寫入，請告訴網站管理者。你的修改都還在這台裝置。' : 'GitHub 不接受這次寫入，請確認 GitHub App 還裝在這個儲存庫，且 Contents 權限是「Read and write」。',
+    github_refused: own ? '官網不接受這次寫入，請告訴網站管理者。你的修改都還在這台裝置。' : 'GitHub 不讓後台寫入官網。請到 GitHub 的 Settings → Applications，在商品後台的 App 按 Configure，確認有選這個儲存庫，且 Contents 權限是「Read and write」，再試一次。',
     outdated: '網站在發布期間剛好被其他人更新，請再發布一次。',
     too_big: '檔案太大了，請換小一點的照片。',
     bad_photo: '這張照片的格式不能用，請換成 JPG 或 PNG。',
@@ -1533,7 +1533,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229f'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229g'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }
@@ -1553,7 +1553,7 @@ async function finishLink() {
     let info = await deskAdmin({action: 'link', code, redirect_uri: adminUrl()});
     if (name || id) { info = await deskAdmin(id ? {action: 'reset', id} : {action: 'invite', name}); showInvite(info); return; }
     renderOwners(info); toast('已重新連結，業主可以發布了');
-  } catch (err) { const info = await deskAdmin({action: 'list'}).catch(() => null); renderOwners(info, {error: err.message}); }
+  } catch (err) { const info = await deskAdmin({action: 'list'}).catch(() => null); renderOwners(info, {error: err.message}); if (name && info) $('#owner-name').value = name; }
 }
 $('#owners-body').addEventListener('submit', async event => {
   event.preventDefault();
