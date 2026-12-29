@@ -1,5 +1,6 @@
-/* 風味玻璃窗（shared/flavor-window.js）。場景畫在 .glass-stage，窗的位置由 .glass-view 決定。 */
-.glass-section { position: relative; isolation: isolate; overflow: hidden; color: #fff6e6; background: radial-gradient(circle at 68% 34%,#4a2e17,#26160c 24%,#150c07 46%) #150c07 }
+/* 風味玻璃窗（shared/flavor-window.js）。場景畫在 .glass-stage，窗畫在 .glass-lens 這個圓的位置，下面接著是咖啡和光。
+   整個場景的高度跟著螢幕算，選豆時窗、咖啡、豆名和小圓窗要能同時看到。 */
+.glass-section { --tall: clamp(590px,calc(100svh - 90px),880px); --scene: min(calc(var(--tall)*.736 - 135px),44vw); position: relative; isolation: isolate; overflow: hidden; color: #fff6e6; background: radial-gradient(circle at 68% 34%,#4a2e17,#26160c 24%,#150c07 46%) #150c07 }
 .glass-stage { position: absolute; inset: 0; z-index: -1 }
 .glass-stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease }
 .glass-section.lit .glass-stage canvas { opacity: 1 }
@@ -9,21 +10,23 @@
 }
 .glass-layout {
   display: grid; grid-template: "copy view" auto "bean view" 1fr "pick pick" auto / minmax(0,.82fr) minmax(0,1.18fr);
-  min-height: clamp(660px,92svh,900px); padding-block: clamp(48px,6.4vh,84px) 26px;
+  min-height: var(--tall); padding-block: 46px 22px;
 }
 .glass-copy { grid-area: copy }
 .glass-copy .eyebrow { color: #eac292 }
-.glass-copy h2 { font: 400 clamp(34px,3.7vw,60px)/1.42 var(--serif); letter-spacing: .06em; margin: 14px 0 16px }
+.glass-copy h2 { font: 400 clamp(34px,3.7vw,60px)/1.36 var(--serif); letter-spacing: .06em; margin: 12px 0 14px }
 .glass-copy p { max-width: 25em; margin: 0; font-size: 15px; line-height: 1.95; letter-spacing: .04em; color: #f0dfca }
 .glass-touch { display: none }
-.glass-view { grid-area: view; height: clamp(330px,51svh,500px); margin-top: calc(-1*clamp(8px,2.4vh,34px)); touch-action: pan-y }
-.glass-view canvas { display: block; width: min(100%,460px); height: auto; margin: 12px auto 0; border-radius: 50%; box-shadow: 0 0 90px #e9b56d3d }
-.glass-bean { grid-area: bean; align-self: end; padding-block: 34px 30px }
+.glass-view { grid-area: view; position: relative; min-height: var(--scene); margin-top: -14px; touch-action: pan-y }
+.glass-lens { position: absolute; top: 0; left: 50%; width: var(--scene); aspect-ratio: 1; transform: translateX(-50%) }
+.glass-lens canvas { display: block; width: 86%; height: auto; margin: 7%; border-radius: 50%; box-shadow: 0 0 90px #e9b56d3d }
+.glass-bean { grid-area: bean; align-self: end; padding-block: 18px 16px }
+.glass-bean .button i { all: unset }
 .glass-bean h3 { font: 500 clamp(25px,2.1vw,34px)/1.4 var(--serif); letter-spacing: .05em; margin: 0 }
-.glass-bean .glass-origin { margin: 4px 0 14px; font-size: 14px; letter-spacing: .06em; color: #e3c9a6 }
-.glass-bean ul { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 0 0 24px; padding: 0; max-width: 28em }
+.glass-bean .glass-origin { min-height: 1.7em; margin: 4px 0 12px; font-size: 14px; letter-spacing: .06em; color: #e3c9a6 }
+.glass-bean ul { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 0 0 18px; padding: 0; max-width: 28em; min-height: 54px; align-content: start }
 .glass-bean li { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.6 }
-.glass-bean i { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px #150c07, 0 0 9px #ffdca866 }
+.glass-bean li i { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px #150c07, 0 0 9px #ffdca866 }
 .glass-picker { grid-area: pick; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; margin-inline: -8px; padding: 6px 0 }
 .glass-picker::-webkit-scrollbar { display: none }
 .glass-picker button {
@@ -38,21 +41,42 @@
 .glass-picker [aria-pressed=true] { color: #fff6e6 }
 .glass-picker [aria-pressed=true] span { box-shadow: 0 0 0 2px #150c07, 0 0 0 3.5px #ecc48b, 0 0 26px #ffcf8a6b }
 .glass-picker button:focus-visible { outline: 2px solid #ffe2b4; outline-offset: -2px }
-.glass-picker:empty { min-height: 126px }
+.glass-picker:empty { min-height: 120px }
 @media (min-width: 801px) and (max-width: 1180px) { .glass-picker { margin-right: -38px; padding-right: 30px } .glass-picker button { flex-basis: 96px } }
+/* 矮螢幕的筆電：標題排成一行，窗和選豆列才能同時看到 */
+@media (min-width: 801px) and (max-height: 750px) { .glass-copy h2 { font-size: clamp(28px,2.7vw,40px) } .glass-copy h2 br { display: none } }
 @media (max-width: 800px) {
-  .glass-stage::after { background: linear-gradient(180deg,#150b06cc,#150b0600 25%), linear-gradient(0deg,#120904f5 12%,#120904b8 30%,transparent 46%) }
-  .glass-section { background-image: radial-gradient(circle at 50% 38%,#4a2e17,#26160c 22%,#150c07 44%) }
-  .glass-layout { grid-template: "copy" auto "view" auto "bean" auto "pick" auto / minmax(0,1fr); min-height: 0; padding-block: 40px 14px }
-  .glass-copy h2 { font-size: clamp(30px,8.4vw,44px); margin: 9px 0 10px }
+  /* 361px 是標題列、底部按鈕列、豆名、風味和小圓窗加起來的高度 */
+  .glass-section { --scene: clamp(286px,calc(100svh - 361px),min(560px,100vw)); background-image: radial-gradient(circle at 50% 46%,#4a2e17,#26160c 20%,#150c07 40%) }
+  .glass-stage::after { background: linear-gradient(180deg,#150b06cc,#150b0600 190px), linear-gradient(0deg,#120904f7 182px,#120904b8 222px,#12090400 288px) }
+  .glass-layout { grid-template: "copy" auto "view" auto "bean" auto "pick" auto / minmax(0,1fr); min-height: 0; padding-block: 38px 6px }
+  .glass-copy h2 { font-size: clamp(28px,8vw,44px); margin: 8px 0 8px }
   .glass-copy h2 br { display: none }
-  .glass-copy p { font-size: 14px; line-height: 1.85 }
-  .glass-view { height: min(88vw,520px); margin: 6px 0 0 }
-  .glass-bean { padding-block: 96px 18px }
-  .glass-bean ul { margin-bottom: 18px; gap: 4px 16px; min-height: 49px; align-content: start }
-  .glass-bean li { font-size: 14px }
-  .glass-picker { margin-inline: -20px; padding-inline: 14px; gap: 2px }
-  .glass-picker button { flex: 0 0 88px; font-size: 12px }
+  .glass-copy p { font-size: 14px; line-height: 1.8 }
+  .glass-view { height: var(--scene); margin: 16px 0 0 }
+  .glass-lens { width: calc(var(--scene)*.775) }
+  .glass-bean { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 14px; padding-block: 4px 6px }
+  .glass-bean h3 { font-size: 24px; line-height: 1.3 }
+  .glass-bean h3.long { font-size: 19px; line-height: 31px; letter-spacing: .02em }
+  .glass-bean .glass-origin { font-size: 13px; line-height: 1.55; min-height: 1.55em; margin: 1px 0 0; letter-spacing: .04em }
+  .glass-bean .button { grid-area: 1/2/span 2/3; align-self: center; min-height: 44px; padding: 0 16px; gap: 10px; font-size: 14px }
+  .glass-bean .button i { display: none }
+  .glass-bean ul { grid-column: 1/-1; max-width: none; margin: 8px 0 0; gap: 3px clamp(10px,3.4vw,15px); min-height: 48px; align-content: center }
+  .glass-bean li { font-size: 14px; gap: 6px }
+  .glass-picker { margin-inline: calc(50% - 50vw); padding: 2px 12px 4px; gap: 0 }
+  .glass-picker button { flex: 0 0 84px; font-size: 12px; gap: 6px; padding: 6px 2px }
+  .glass-picker b { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 }
+/* 矮的手機（例如 iPhone SE）再收緊一點 */
+@media (max-width: 800px) and (max-height: 620px) {
+  .glass-section { --scene: clamp(232px,calc(100svh - 336px),min(560px,100vw)) }
+  .glass-stage::after { background: linear-gradient(180deg,#150b06cc,#150b0600 190px), linear-gradient(0deg,#120904f7 160px,#120904b8 196px,#12090400 250px) }
+  .glass-view { margin-top: 10px }
+  .glass-bean ul { margin-top: 5px; min-height: 45px; gap: 2px clamp(9px,3vw,14px) }
+  .glass-bean li { font-size: 13px; line-height: 21px }
+  .glass-picker span { width: 48px; height: 48px }
+  .glass-picker button { flex-basis: 74px; gap: 3px; padding-block: 5px }
+}
+@media (max-width: 380px) { .glass-bean .glass-origin { font-size: 12px; letter-spacing: 0 } .glass-bean h3.long { font-size: 17px; letter-spacing: 0 } }
 @media (hover: none) { .glass-section.lit .glass-touch { display: inline } }
 @media (prefers-reduced-motion: reduce) { .glass-stage canvas, .glass-picker * { transition: none } }
