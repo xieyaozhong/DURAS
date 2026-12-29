@@ -18,6 +18,10 @@ const REGIONS = {
   tw: {label: '台灣站', eyebrow: 'TAIWAN · 台灣站', currency: 'NT$', cats: ['roasted', 'green', 'drip'], inquiry: '台幣價格洽詢', lang: 'zh-Hant'},
   cn: {label: '大陸站', eyebrow: 'MAINLAND · 大陸站', currency: '¥', cats: ['roasted', 'drip'], inquiry: '价格咨询', lang: 'zh-Hans'}
 };
+// 商品標籤預設品牌，要和 tw/site-config.js、cn/site-config.js 的 labelBrand 一致。
+const DEFAULT_BRAND = {tw: 'duras', cn: 'ljh'};
+const BRANDS = ['duras', 'ljh'];
+const brandOf = (region, p) => BRANDS.includes(p.labelBrand) ? p.labelBrand : DEFAULT_BRAND[region];
 const CATS = {
   roasted: {label: '精品熟豆', key: 'roasted'},
   green: {label: '生豆代烘', key: 'green'},
@@ -292,6 +296,7 @@ function thumb(region, p) {
   const photo = safeImage(p.image);
   if (photo) return `<span class="thumb"><img src="${esc(imageUrl(region, photo))}" alt="" loading="lazy"></span>`;
   if (ICONS[p.icon]) return `<span class="thumb">${iconSvg(p.icon)}</span>`;
+  if (brandOf(region, p) === 'ljh') return '<span class="thumb label ljh"><img src="../shared/brand-ljh.webp" alt="" loading="lazy"></span>';
   return '<span class="thumb label">DURAS<i></i></span>';
 }
 
@@ -433,6 +438,8 @@ function renderImagePanels() {
   const mode = edit.imageMode;
   $$('input[name=imageMode]').forEach(r => { r.checked = r.value === mode; });
   $$('.image-panel').forEach(panel => panel.classList.toggle('active', panel.dataset.panel === mode));
+  $('#brand-choice').hidden = mode === 'photo';
+  $$('input[name=labelBrand]').forEach(r => { r.checked = r.value === edit.labelBrand; });
   const photo = edit.photoPath;
   $('#photo-preview').innerHTML = photo ? `<img src="${esc(imageUrl(edit.region, photo))}" alt="商品照片預覽">` : '<span>尚未選擇照片</span>';
   $('#icon-grid').innerHTML = Object.entries(ICONS).map(([key, icon]) => `<button type="button" role="radio" data-icon="${esc(key)}" aria-checked="${key === edit.icon}">${iconSvg(key)}<span>${esc(icon.tw)}</span></button>`).join('');
@@ -466,6 +473,7 @@ function openEditor(id) {
     imageMode: safeImage(base.image) ? 'photo' : ICONS[base.icon] ? 'icon' : (existing ? 'label' : 'icon'),
     photoPath: safeImage(base.image),
     icon: ICONS[base.icon] ? base.icon : cat === 'drip' ? 'drip' : 'bean',
+    labelBrand: brandOf(region, base),
     notes: Array.isArray(base.notes) ? [...base.notes] : []
   };
   $('#editor-title').textContent = edit.isNew ? `新增${CATS[cat].label}` : '編輯商品';
@@ -578,6 +586,8 @@ function readForm(lenient) {
   } else {
     delete p.image; delete p.icon;
   }
+  // 標籤品牌：與該站預設相同時不寫入，資料保持精簡；照片模式不需要。
+  if (edit.imageMode !== 'photo' && edit.labelBrand !== DEFAULT_BRAND[edit.region]) p.labelBrand = edit.labelBrand; else delete p.labelBrand;
   if ($('#f-visible').checked) delete p.hidden; else p.hidden = true;
   return {product: p, errors};
 }
@@ -1117,6 +1127,7 @@ $('#editor-form').addEventListener('input', event => {
 });
 $('#editor-form').addEventListener('change', event => {
   if (event.target.name === 'imageMode' && edit) { edit.imageMode = event.target.value; renderImagePanels(); schedulePreview(); }
+  if (event.target.name === 'labelBrand' && edit && BRANDS.includes(event.target.value)) { edit.labelBrand = event.target.value; schedulePreview(); }
   if (event.target.id === 'f-visible') schedulePreview();
 });
 $('#photo-input').addEventListener('change', event => {

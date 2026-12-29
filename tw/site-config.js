@@ -1,9 +1,11 @@
+// labelBrand：商品標籤預設印哪個品牌（duras＝DURAS 獨樂思・台灣，ljh＝L.J.H DURAS 龙津壕・大陆）；單一商品可在後台另選。
 // 官方平台設定：填入完整 https 網址；沒有帳號時保留 null。
 // handle 是平台上的帳號 ID（LINE 需填 @ 開頭的 ID，網站會用它開啟對話並帶入詢價內容）。
 // socialPosts 格式：{platform, title, summary, url}；只放品牌已確認的內容。
 window.DURAS_SITE = {
   "region": "tw",
   "brand": "DURAS 獨樂思",
+  "labelBrand": "duras",
   "company": "獨樂思農經生技股份有限公司",
   "phone": "04-2471-8388",
   "phoneDial": "+886424718388",
