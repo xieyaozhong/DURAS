@@ -50,11 +50,27 @@
 
 「看官網上的樣子」會即時顯示與官網相同的卡片，也能預覽整頁。按「發布到官網」後，後台以一個 commit 寫入 `main`：該地區的 `catalog.js`、新照片、預先渲染的 7 個頁面，並移除不再使用的後台照片。GitHub Pages 約 1 分鐘內完成部署，後台會偵測並提示。若發布期間有人更新同一地區，後台會把自己的變更逐項合併到最新版本再寫入。
 
-### 用 GitHub 登入（建議）
+### 業主帳號（不需要 GitHub）
+
+業主用自己的帳號密碼登入後台，更新商品、價格和照片並發布到官網，不需要 GitHub 帳號，也看不到網站管理者的 GitHub。
+
+1. 網站管理者用 GitHub 登入後台，按右上角的帳號 →「業主帳號」，填業主的稱呼，按「產生設定連結」。第一次會到 GitHub 確認一次身分。
+2. 把連結傳給業主（7 天內有效，只能用一次）。業主打開後自己設定帳號密碼，管理者看不到密碼。
+3. 之後業主打開 <https://xieyaozhong.github.io/DURAS/admin/>，用帳號密碼登入即可。
+
+- **忘記密碼、換人**：同一頁按「重設密碼」產生新的連結；按「移除」後，那個帳號立刻不能登入，正在使用的裝置也會登出。
+- **業主能改什麼**：兩站的商品資料、商品照片，以及由商品資料產生的首頁與精品咖啡頁。登入中繼每次都會檢查內容，夾帶程式碼、外部連結，或改到其他檔案都會退回。
+- **猜密碼**：同一個網路連錯 6 次後要等 30 秒，之後每次加倍，最多一小時；同一個帳號被連續猜錯 40 次以上時，每次最多等 5 分鐘。
+- **發布用的連線**：業主發布時，由登入中繼用網站管理者授權的 GitHub 連線代寫，提交紀錄會註明是業主發布的。中繼每週自動續期；萬一斷線，「業主帳號」頁會出現「重新連結」。GitHub App 的 Client secret 換新後，也要重新連結一次。
+
+帳號資料存在 Cloudflare 的 Durable Object（`cloudflare/owner-desk.js`），密碼只存雜湊，部署時自動建立，不必另外設定。
+
+### 用 GitHub 登入（網站管理者）
 
 設定一次後，工作人員在後台按「用 GitHub 登入」，用平常的 GitHub 帳號授權即可發布，不必貼 Token。只有對本儲存庫有寫入權限的帳號能發布。
 
 - **保持登入**：GitHub 給的登入每 8 小時到期，後台會自動續期，半年內開過就不用重新登入。網路不穩或 GitHub 暫時連不上時不會登出，同時開好幾個分頁也沒關係。Safari 會清掉連續 7 天沒打開的網站資料，那時要再登入一次。共用的電腦，登入前取消勾選「在這台裝置保持登入」，關掉分頁就會清除。
+- **登入視窗**：新裝置會先顯示業主的帳號密碼登入，網站管理者切到「網站管理者」；用 GitHub 登入過的裝置會記住。
 - **指定帳號**：登入按鈕預設用 `admin/login-config.js` 的 `account`（只是 GitHub 帳號名稱，不是密碼）。每台裝置可以在「換別的帳號」輸入其他帳號，之後都會記住；也可以把 `https://xieyaozhong.github.io/DURAS/admin/?account=帳號名稱` 傳給工作人員，打開就會設定好。
 - **從 LINE 打開**：LINE 內建的瀏覽器不會保留登入，後台會提醒並提供「用瀏覽器打開」。
 
@@ -76,14 +92,12 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 
 **2. 建立 Cloudflare 登入中繼**（免費方案即可）
 
-儲存庫根目錄的 `wrangler.toml` 只會部署 `cloudflare/github-login-worker.js`，不影響官網。
+儲存庫根目錄的 `wrangler.toml` 只會部署 `cloudflare/` 的登入中繼，不影響官網。
 
 1. 登入 <https://dash.cloudflare.com> → Workers & Pages → Create → 匯入 Git 儲存庫，選 `xieyaozhong/DURAS`。
 2. 專案名稱填 **`duras-github-login`**（必須與 `wrangler.toml` 的 `name` 相同），組建命令留空，部署命令保持 `npx wrangler deploy` → 部署。
 3. 部署完成後，到這個 Worker 的 Settings → Variables and Secrets 新增 `GITHUB_CLIENT_SECRET`，類型選 **Secret**。`ALLOWED_ORIGIN` 已寫在 `wrangler.toml`；`GITHUB_CLIENT_ID` 會在第 3 步一併寫進去。
 4. 記下 Worker 網址，例如 `https://duras-github-login.你的帳號.workers.dev`。
-
-不想連結儲存庫也可以改用「從 Hello World 開始」建立 Worker，把 `cloudflare/github-login-worker.js` 整段貼上，並手動新增 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ALLOWED_ORIGIN` 三個變數。
 
 **3. 填入 Client ID 與 Worker 網址**：`admin/login-config.js` 的 `clientId` 填 Client ID、`tokenProxy` 填 Worker 網址、`account` 填平常發布用的 GitHub 帳號名稱；`wrangler.toml` 的 `[vars]` 加上 `GITHUB_CLIENT_ID = "Client ID"`。這些值都不是機密，commit 到 `main` 後，官網與 Cloudflare 會各自自動部署，後台就會出現「用 GitHub 登入」。
 
@@ -150,7 +164,8 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `admin/menu/` | 豆單產生器 |
 | `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、登入中繼網址與預設帳號 |
 | `admin/picks.js` | 商品後台與豆單產生器點選輸入的常用選項 |
-| `cloudflare/github-login-worker.js` | GitHub 登入中繼（部署在 Cloudflare Workers） |
+| `cloudflare/github-login-worker.js`、`cloudflare/github-token.js` | 登入中繼（部署在 Cloudflare Workers）：GitHub 登入的權杖交換 |
+| `cloudflare/owner-desk.js`、`cloudflare/owner-check.js` | 業主帳號：帳號密碼登入、代為發布、發布前的內容檢查 |
 | `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
 | `shared/product-icons.js` | 兩站與後台共用的內建商品圖示 |
 

@@ -1,19 +1,22 @@
-// DURAS 商品後台的 GitHub 登入中繼（Cloudflare Worker，免費方案即可）。
+// DURAS 商品後台的登入中繼（Cloudflare Worker，免費方案即可）。
 //
-// 官網是 GitHub Pages 靜態網站，GitHub 不允許瀏覽器直接把登入授權碼換成權杖，
-// 也不能把 Client secret 放進網站。這支程式只做一件事：替後台完成這個交換。
-// Client secret 只存在 Cloudflare，網站與瀏覽器都看不到。
+// 官網是 GitHub Pages 靜態網站，沒有自己的伺服器。這支程式替後台做兩件事：
+//   1. 網站管理者「用 GitHub 登入」：把一次性授權碼換成登入權杖。Client secret 只存在 Cloudflare。
+//   2. 業主用帳號密碼登入：帳號、密碼檢查與代為發布都在 owner-desk.js，業主不需要 GitHub。
 //
 // 在 Cloudflare：Workers & Pages → 這個 Worker → Settings → Variables and Secrets 新增
-//   GITHUB_CLIENT_ID      GitHub App 的 Client ID（Text）
 //   GITHUB_CLIENT_SECRET  GitHub App 的 Client secret（請選 Secret）
-//   ALLOWED_ORIGIN        https://xieyaozhong.github.io（多個網域用逗號分隔）
+// 其他設定（GITHUB_CLIENT_ID、ALLOWED_ORIGIN、GITHUB_REPO、GITHUB_BRANCH）寫在 wrangler.toml。
 //
 // 端點（皆為 POST、JSON）：
 //   /token    {code, redirect_uri}  → 用 GitHub 回傳的一次性授權碼換取登入權杖
 //   /refresh  {refresh_token}       → 權杖到期（GitHub App 預設 8 小時）時換新
+//   /owner/…                        → 業主帳號，見 owner-desk.js
 
-const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
+import {exchange} from './github-token.js';
+export {OwnerDesk} from './owner-desk.js';
+
+const desk = env => env.OWNER_DESK.get(env.OWNER_DESK.idFromName('main'));
 
 export default {
   async fetch(request, env) {
@@ -21,7 +24,7 @@ export default {
     const allowed = String(env.ALLOWED_ORIGIN || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
     const originOk = allowed.includes(origin);
     const cors = originOk
-      ? {'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin'}
+      ? {'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin'}
       : {Vary: 'Origin'};
     const reply = (status, body) => new Response(JSON.stringify(body), {
       status,
@@ -33,46 +36,39 @@ export default {
     if (request.method !== 'POST') return reply(405, {error: 'method_not_allowed'});
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return reply(500, {error: 'not_configured'});
 
+    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    if (path.startsWith('/owner/')) {
+      if (!env.OWNER_DESK) return reply(500, {error: 'not_configured'});
+      const res = await desk(env).fetch(request), out = new Response(res.body, res);
+      for (const [name, value] of Object.entries(cors)) out.headers.set(name, value);
+      return out;
+    }
+
     let input;
     try { input = await request.json(); } catch { return reply(400, {error: 'bad_json'}); }
     if (!input || typeof input !== 'object') return reply(400, {error: 'bad_json'});
 
-    const form = new URLSearchParams({client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET});
-    const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    const fields = {};
     if (path === '/token' && typeof input.code === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(input.code)) {
-      form.set('code', input.code);
+      fields.code = input.code;
       if (typeof input.redirect_uri === 'string') {
         let redirect;
         try { redirect = new URL(input.redirect_uri); } catch { return reply(400, {error: 'bad_redirect_uri'}); }
         if (!allowed.includes(redirect.origin)) return reply(400, {error: 'bad_redirect_uri'});
-        form.set('redirect_uri', redirect.href);
+        fields.redirect_uri = redirect.href;
       }
     } else if (path === '/refresh' && typeof input.refresh_token === 'string' && input.refresh_token.length > 0 && input.refresh_token.length < 1000) {
-      form.set('grant_type', 'refresh_token');
-      form.set('refresh_token', input.refresh_token);
+      fields.grant_type = 'refresh_token';
+      fields.refresh_token = input.refresh_token;
     } else {
       return reply(400, {error: 'bad_request'});
     }
+    const {status = 200, ...data} = await exchange(env, fields);
+    return reply(status, data);
+  },
 
-    let data;
-    try {
-      const res = await fetch(GITHUB_TOKEN_URL, {
-        method: 'POST',
-        headers: {Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'duras-admin-login'},
-        body: form
-      });
-      data = await res.json();
-    } catch {
-      return reply(502, {error: 'github_unavailable'});
-    }
-    if (!data || data.error || !data.access_token) {
-      return reply(400, {error: (data && data.error) || 'exchange_failed', error_description: (data && data.error_description) || ''});
-    }
-    return reply(200, {
-      access_token: data.access_token,
-      expires_in: data.expires_in || null,
-      refresh_token: data.refresh_token || null,
-      refresh_token_expires_in: data.refresh_token_expires_in || null
-    });
+  // 每週一次：替業主帳號的 GitHub 連線續期（半年沒用會失效），順便清掉過期的登入
+  async scheduled(event, env, ctx) {
+    if (env.OWNER_DESK) ctx.waitUntil(desk(env).keep());
   }
 };

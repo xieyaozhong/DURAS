@@ -1,4 +1,4 @@
-# Cloudflare Workers：只部署「用 GitHub 登入」的登入中繼，不影響 GitHub Pages 官網。
+# Cloudflare Workers：只部署商品後台的登入中繼，不影響 GitHub Pages 官網。
 # 在 Cloudflare 匯入本儲存庫時，專案名稱請填 duras-github-login（必須與下方 name 相同）。
 # GITHUB_CLIENT_SECRET 請在 Cloudflare → 這個 Worker → Settings → Variables and Secrets 以 Secret 新增，切勿寫在這裡。
 name = "duras-github-login"
@@ -10,3 +10,18 @@ keep_vars = true
 [vars]
 ALLOWED_ORIGIN = "https://xieyaozhong.github.io"
 GITHUB_CLIENT_ID = "Iv23limQrPWp3ozAubsi"
+GITHUB_REPO = "xieyaozhong/DURAS"
+GITHUB_BRANCH = "main"
+
+# 業主帳號的資料（cloudflare/owner-desk.js）。部署時會自動建立，免費方案可用。
+[[durable_objects.bindings]]
+name = "OWNER_DESK"
+class_name = "OwnerDesk"
+
+[[migrations]]
+tag = "owner-desk-v1"
+new_sqlite_classes = ["OwnerDesk"]
+
+# 每週一替業主帳號的 GitHub 連線續期，並清掉過期的登入（時間為 UTC）
+[triggers]
+crons = ["23 20 * * 1"]
