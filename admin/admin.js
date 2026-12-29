@@ -1746,7 +1746,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229m'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261230a'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }

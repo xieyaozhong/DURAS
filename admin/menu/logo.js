@@ -1,7 +1,7 @@
 // Logo 的向量畫法：每款拆成底板、框線、橢圓、字、飾紋，依版型的配色上色、依版型的設計換造型。
 // 版面上的分隔飾紋與外框也從這裡來，跟 Logo 用同一套語彙（motif）。
-import {ellipse, arc, roundRect, bean, plaque, mix, luma, contrast, M, L, Q3} from './engine.js?v=20261229m';
-import {MARKS, RIBBON} from './marks.js?v=20261229m';
+import {ellipse, arc, roundRect, bean, plaque, mix, luma, contrast, M, L, Q3} from './engine.js?v=20261230a';
+import {MARKS, RIBBON} from './marks.js?v=20261230a';
 
 /* ---------- 外形 ---------- */
 // 雙耳牌匾：四角各由兩個等半徑的圓相交而成，上下是大圓弧（取自獨樂思、龙津壕牌匾）。
