@@ -205,6 +205,9 @@ export class OwnerDesk extends DurableObject {
     if (!me || !repo) throw new Refuse(502, 'github_unavailable');
     if (me.login !== boss) throw new Refuse(403, 'other_account', {login: me.login});
     if (!repo.permissions || !repo.permissions.push) throw new Refuse(403, 'no_push');
+    // 先試寫一小段沒有掛在任何版本上的內容（官網看不到）。GitHub App 沒裝好的話，現在就知道，不會等業主發布才發現
+    const trial = await call(`/repos/${this.env.GITHUB_REPO}/git/blobs`, {method: 'POST', auth, body: {content: 'DURAS', encoding: 'utf-8'}});
+    if (!trial.ok) throw trial.status >= 500 ? new Refuse(502, 'github_unavailable') : new Refuse(403, 'github_refused', {status: trial.status});
     await this.unlink(); await this.store(me.login, Date.now(), got);
   }
   async unlink() {
