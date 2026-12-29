@@ -1,10 +1,12 @@
 // 豆單產生器：操作介面。
 // 內容取自官網商品資料，修改只存在這個瀏覽器（localStorage；自己上傳的 Logo 在 IndexedDB），不會改到官網。
-import {Type, toSVG, toCanvas, loadImage} from './engine.js';
-import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js';
-import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, siteStamp, newItem, newSection, uid, parseMenu} from './data.js';
-import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build} from './templates.js';
+import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20261229d';
+import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20261229d';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, siteStamp, newItem, newSection, uid, parseMenu} from './data.js?v=20261229d';
+import {FORMS} from './logo.js?v=20261229d';
+import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20261229d';
 
+const VERSION = new URL(import.meta.url).search;      // 圖片跟著程式的版本號更新
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const icon = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -21,7 +23,8 @@ const KEY = 'duras_menu_v1', store = {cur: 'cn-roasted', docs: {}, fold: false},
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.docs) Object.assign(store, s); } catch { /* 沒有舊資料或讀不到，從官網資料開始 */ }
 if (!DOCS.some(d => d.id === store.cur)) store.cur = 'cn-roasted';
 const SHOW = {variety: true, process: true, altitude: true, origin: true, notes: true, price: true, no: true};
-const freshStyle = region => ({template: 'table', format: 'a4', logo: region === 'cn' ? 'plaque-ljh' : 'plaque-duras', logoSize: 1, logoTint: 'brand', show: {...SHOW}, by: {}});
+// logoColor：空白是預設（內建 Logo 搭配版型、自己上傳的用原色），mono 單色、brand 原色；logoForm：空白是照版型的建議
+const freshStyle = region => ({template: 'table', format: 'a4', logo: region === 'cn' ? 'plaque-ljh' : 'plaque-duras', logoSize: 1, logoColor: '', logoForm: '', show: {...SHOW}, by: {}});
 // 存檔與草稿檔可能是舊版、壞掉或別人給的：只留下認得的欄位，其餘用預設值
 const str = (v, n = 600) => String(v ?? '').slice(0, n), key = v => /^[\w-]{1,40}$/.test(v) ? v : uid(), arr = v => Array.isArray(v) ? v : [];
 function cleanDoc(d) {
@@ -41,7 +44,7 @@ function cleanStyle(s, region) {
     for (const k of ['title', 'body']) if (o[k] && cjkFont(o[k]).id === o[k]) q[k] = o[k]; if (o.latin && latinFont(o.latin).id === o.latin) q.latin = o.latin;
     for (const k of ['scale', 'titleScale']) if (o[k]) q[k] = num(o[k], .5, 1.6); if (Object.keys(q).length) by[t.id] = q;
   }
-  return {template: templateOf(s.template).id, format: s.format === 'long' ? 'long' : 'a4', logo: s.logo === 'none' || uploads[s.logo] || LOGOS.some(l => l.id === s.logo) ? s.logo : f.logo, logoSize: num(s.logoSize, .4, 2), logoTint: s.logoTint === 'theme' ? 'theme' : 'brand', show: Object.fromEntries(Object.keys(SHOW).map(k => [k, (s.show || {})[k] !== false])), by};
+  return {template: templateOf(s.template).id, format: s.format === 'long' ? 'long' : 'a4', logo: s.logo === 'none' || uploads[s.logo] || LOGOS.some(l => l.id === s.logo) ? s.logo : f.logo, logoSize: num(s.logoSize, .4, 2), logoColor: ['mono', 'brand'].includes(s.logoColor) ? s.logoColor : '', logoForm: Object.hasOwn(FORMS, s.logoForm) ? s.logoForm : '', show: Object.fromEntries(Object.keys(SHOW).map(k => [k, (s.show || {})[k] !== false])), by};
 }
 const entry = () => store.docs[store.cur];
 const mixOf = st => (st.by[st.template] ||= {});
@@ -79,7 +82,7 @@ const idb = (mode, fn) => new Promise((ok, no) => {
   const r = indexedDB.open('duras-menu', 1); r.onupgradeneeded = () => r.result.createObjectStore('logos', {keyPath: 'id'}); r.onerror = () => no(r.error);
   r.onsuccess = () => { const t = r.result.transaction('logos', mode), q = fn(t.objectStore('logos')); t.oncomplete = () => { ok(q.result); r.result.close(); }; t.onerror = t.onabort = () => no(t.error); };
 });
-function holdLogo(rec) { const old = uploads[rec.id]; if (old) URL.revokeObjectURL(old.src); uploads[rec.id] = {...rec, kind: 'img', src: URL.createObjectURL(rec.blob)}; return uploads[rec.id]; }
+function holdLogo(rec) { const old = uploads[rec.id]; if (old) URL.revokeObjectURL(old.src); uploads[rec.id] = {...rec, src: URL.createObjectURL(rec.blob)}; return uploads[rec.id]; }
 async function loadLogos() { try { for (const r of await idb('readonly', s => s.getAll())) holdLogo(r); } catch { /* 無痕模式可能不能存，仍可在這次使用 */ } }
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', {willReadFrequently: true})]; };
 const pngOf = c => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('圖片轉換失敗')), 'image/png'));
@@ -105,6 +108,15 @@ async function trimLogo(blob, cut) {
   const [o, y] = canvasOf(r - l + 1, b - t + 1); y.drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
   return {blob: await pngOf(o), w: o.width, h: o.height, can, cut: can && cut};
 }
+// 單色版：越深越實、接近白色就透明，再填上版型的顏色。整張都是淺色的 Logo（深色底用的）直接整個填色
+async function shade(u) {
+  const [c, x] = canvasOf(u.w, u.h); x.drawImage(await loadImage(u.src), 0, 0, u.w, u.h); const img = x.getImageData(0, 0, u.w, u.h), d = img.data, tone = new Uint32Array(256), lum = i => (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0; let all = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { tone[lum(i)]++; all++; }
+  let lo = 0; for (let t = 0; lo < 255 && (t += tone[lo]) < all * .03;) lo++;
+  if (lo < 200) for (let i = 0; i < d.length; i += 4) d[i + 3] *= Math.max(0, Math.min(1, (238 - lum(i)) / (238 - lo) * 1.1));
+  x.putImageData(img, 0, 0); const made = {};
+  u.tint = color => { if (!made[color]) { const [o, y] = canvasOf(u.w, u.h); y.drawImage(c, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = color; y.fillRect(0, 0, u.w, u.h); made[color] = URL.createObjectURL(new Blob([Uint8Array.from(atob(o.toDataURL('image/png').split(',')[1]), v => v.charCodeAt(0))], {type: 'image/png'})); } return made[color]; };
+}
 async function addLogo(file) {
   try {
     toast('處理圖片中'); const raw = file.size > 6e6 ? (await trimLogo(file, false)).blob : file, rec = {id: 'up-' + uid(), name: (file.name || '我的 Logo').replace(/\.[^.]+$/, '').slice(0, 24), raw, ...await trimLogo(raw, true)};
@@ -119,8 +131,11 @@ async function recut(id) {
 /* ---------- 排版與預覽 ---------- */
 let type = null, typeKey = '', last = null, seq = 0;
 const typeFor = (doc, rs) => { const k = [doc.region, rs.title, rs.body, rs.latin].join(); if (k !== typeKey) { type = new Type(facesFor(doc.region, rs)); typeKey = k; } return type; };
+const logoNow = st => uploads[st.logo] || LOGOS.find(l => l.id === st.logo), isPicture = l => !!l && !formsOf(l.id).length;      // isPicture：只有圖檔、沒有向量畫法
 async function render() {
-  const e = entry(); if (!e) return null; const my = ++seq, {doc, st} = e, t = typeFor(doc, resolveStyle(st)); let out;
+  const e = entry(); if (!e) return null; const my = ++seq, {doc, st} = e, lg = logoNow(st); let out;
+  if (isPicture(lg) && st.logoColor === 'mono' && !lg.tint) { try { await shade(lg); } catch { /* 做不出單色版就用原圖 */ } if (my !== seq) return null; }
+  const t = typeFor(doc, resolveStyle(st));
   const make = () => { out = {pages: build(t, doc, st, uploads), type: t, long: st.format === 'long', dark: resolveStyle(st).paper === 'dark'}; };
   try { make(); } catch (err) { console.error(err); info('排版失敗'); return null; }
   // 字體還沒下載完：先保留上一版畫面，等太久才用系統字體墊著
@@ -202,18 +217,24 @@ const TABS = {
   style() {
     const {doc, st} = entry(), rs = resolveStyle(st), set = doc.id === 'blank' ? (doc.region === 'cn' ? 'cn-roasted' : 'tw-roasted') : doc.id, touched = Object.keys(st.by[st.template] || {}).length;
     return `<section class="sec"><h2>尺寸</h2>${formats()}</section>
-    <section class="sec"><h2>版型</h2><div class="temps">${TEMPLATES.map(t => `<button type="button" class="opt temp" data-pick="template:${t.id}"${pressed(t.id === st.template)}><img src="thumbs/${set}-${t.id}.webp" width="360" height="509" alt="" decoding="sync">${t.name}</button>`).join('')}</div><p class="fine">${templateOf(st.template).hint}。每個版型會記住各自的顏色與字體。</p></section>
+    <section class="sec"><h2>版型</h2><div class="temps">${TEMPLATES.map(t => `<button type="button" class="opt temp" data-pick="template:${t.id}"${pressed(t.id === st.template)}><img src="thumbs/${set}-${t.id}.webp${VERSION}" width="360" height="509" alt="" decoding="sync">${t.name}</button>`).join('')}</div><p class="fine">${templateOf(st.template).hint}。每個版型會記住各自的顏色與字體。</p></section>
     <section class="sec"><h2>顏色</h2><div class="swatches">${PALETTES.map(p => `<button type="button" class="opt sw" data-pick="palette:${p.id}"${pressed(p.id === rs.palette)}><i style="background:linear-gradient(135deg,${p.accent} 0 50%,${p.gold} 50% 72%,${p.deep} 72%)"></i>${p.name}</button>`).join('')}</div>
       <p class="label">紙色</p><div class="swatches four">${PAPERS.map(p => `<button type="button" class="opt sw" data-pick="paper:${p.id}"${pressed(p.id === rs.paper)}><i style="background:${p.color || PALETTES.find(x => x.id === rs.palette).deep}"></i>${p.name}</button>`).join('')}</div></section>
     <section class="sec"><h2>字的大小</h2>${range('mix.titleScale', '大標題', rs.titleScale || 1, .6, 1.4)}${range('mix.scale', '內文', rs.scale || 1, .8, 1.2)}<p class="fine">品項太多、一頁放不下時會自動縮小或分頁。</p>${touched ? '<div class="btns"><button type="button" class="btn quiet" data-act="base">恢復這個版型的建議搭配</button></div>' : ''}</section>`;
   },
   logo() {
-    const {doc, st} = entry(), list = [...LOGOS].sort((a, b) => (b.for === doc.region) - (a.for === doc.region)), cur = uploads[st.logo] || LOGOS.find(l => l.id === st.logo);
-    const pic = l => l.kind === 'mark' ? `<svg viewBox="0 0 ${l.w} ${l.h}" width="${l.w / 8}" height="${l.h / 8}" aria-hidden="true"><path fill="${l.color}" fill-rule="evenodd" d="${l.d}"/></svg>` : `<img src="${l.thumb || l.src}" alt="" decoding="sync">`;
-    const card = (id, name, inner) => `<button type="button" class="opt logo" data-pick="logo:${id}"${pressed(st.logo === id)}><span class="logo-pic">${inner}</span>${esc(name)}</button>`;
-    return `<section class="sec"><h2>選擇 Logo</h2><div class="logos">${list.map(l => card(l.id, l.name, pic(l))).join('')}${Object.values(uploads).map(l => `<div class="logo-wrap">${card(l.id, l.name, pic(l))}<button type="button" class="del" data-act="del-logo" data-id="${l.id}" aria-label="刪除 ${esc(l.name)}">${ICON.x}</button></div>`).join('')}
-      <label class="opt logo file"><input type="file" accept="image/*" id="logo-file"><span class="logo-pic">${ICON.up}</span>上傳其他 Logo</label>${card('none', '不放 Logo', ICON.none)}</div></section>
-    ${cur ? `<section class="sec"><h2>大小與顏色</h2>${range('st.logoSize', '大小', st.logoSize || 1, .5, 1.6)}${cur.kind === 'mark' ? `<p class="label">顏色</p>${seg([['tint:brand', '品牌紅', st.logoTint !== 'theme'], ['tint:theme', '跟著版型顏色', st.logoTint === 'theme']], 'Logo 顏色')}` : ''}${cur.can ? `<div class="btns"><button type="button" class="toggle" data-act="recut" data-id="${cur.id}"${pressed(cur.cut)}>${ICON.check}去除白色背景</button></div>` : ''}<p class="fine">橢圓標誌是向量圖，印多大都清楚；牌匾是圖片，建議用在 A4 以內。</p></section>` : ''}`;
+    const {doc, st} = entry(), list = [...LOGOS].sort((a, b) => (b.for === doc.region) - (a.for === doc.region)), cur = logoNow(st), own = isPicture(cur), mine = Object.values(uploads), todo = st.logoColor === 'mono' ? [...LOGOS, ...mine].filter(l => isPicture(l) && !l.tint && !l.bad) : [];
+    if (todo.length) Promise.all(todo.map(l => shade(l).catch(() => { l.bad = true; }))).then(() => { if (ui.tab === 'logo') draw(); });
+    const pic = (id, form = st.logoForm) => { const c = logoCard(st, id, form, uploads); return `<span class="logo-pic" style="background:${c.bg}"><img src="${logoImage(c)}" width="${Math.round(c.w)}" height="${Math.round(c.h)}" alt="" decoding="sync"></span>`; };
+    const card = (id, name, inner) => `<button type="button" class="opt logo" data-pick="logo:${id}"${pressed(st.logo === id)}>${inner}${esc(name)}</button>`, blank = i => `<span class="logo-pic">${i}</span>`;
+    const now = cur && logoCard(st, cur.id, st.logoForm, uploads), forms = cur ? formsOf(cur.id) : [], best = forms.length > 1 && logoCard(st, cur.id, '', uploads).form;
+    const inks = own ? [['ink:', '原色', now.ink === 'brand'], ['ink:mono', '單色', now.ink === 'mono']] : cur && [['ink:', '搭配版型', now.ink === 'match'], ['ink:mono', '單色', now.ink === 'mono'], ['ink:brand', '原色', now.ink === 'brand']];
+    const tip = !cur ? '' : now.ink === 'match' ? '跟著版型的配色與紙色，換版型時會一起換。' : now.ink === 'mono' ? own ? '依深淺轉成版型的顏色，底色單純的 Logo 效果最好。' : '整個 Logo 只用一個顏色，單色印刷或燙金都適合。' : own ? '' : now.photo ? '用原本的圖片，建議印在 A4 以內。' : '用 Logo 原本的顏色。';
+    return `<section class="sec"><h2>選擇 Logo</h2><div class="logos">${list.map(l => card(l.id, l.name, pic(l.id))).join('')}${mine.map(l => `<div class="logo-wrap">${card(l.id, l.name, pic(l.id))}<button type="button" class="del" data-act="del-logo" data-id="${l.id}" aria-label="刪除 ${esc(l.name)}">${ICON.x}</button></div>`).join('')}
+      <label class="opt logo file"><input type="file" accept="image/*" id="logo-file">${blank(ICON.up)}上傳其他 Logo</label>${card('none', '不放 Logo', blank(ICON.none))}</div>${cur && !own ? '<p class="fine">版型裡的外框與花紋，會跟著這款 Logo 換樣式。</p>' : ''}</section>
+    ${cur ? `<section class="sec"><h2>顏色</h2>${seg(inks, 'Logo 顏色')}${tip ? `<p class="fine">${tip}</p>` : ''}</section>
+    ${best ? `<section class="sec"><h2>造型</h2><div class="logos">${forms.map(f => `<button type="button" class="opt logo" data-pick="form:${f}"${pressed(f === now.form)}>${pic(cur.id, f)}<span>${FORMS[f]}${f === best ? '<small>建議</small>' : ''}</span></button>`).join('')}</div><p class="fine">換版型時會自動用建議的造型；選了別的，就固定用你選的。</p></section>` : ''}
+    <section class="sec">${range('st.logoSize', '大小', st.logoSize || 1, .5, 1.6)}${cur.can ? `<div class="btns"><button type="button" class="toggle" data-act="recut" data-id="${cur.id}"${pressed(cur.cut)}>${ICON.check}去除白色背景</button></div>` : ''}</section>` : ''}`;
   },
   font() {
     const {doc, st} = entry(), rs = resolveStyle(st), r = doc.region, S = samples, sets = SETS.filter(s => cjkFont(s[1])[r] && cjkFont(s[2])[r]);
@@ -231,6 +252,13 @@ const TABS = {
     <section class="sec"><details class="more"><summary>換一台裝置繼續編輯</summary><p class="fine">修改只存在這個瀏覽器。把草稿檔傳到另一台手機或電腦，再從這裡打開，就能接著做。</p><div class="btns"><button type="button" class="btn quiet" data-act="draft">存成草稿檔</button><label class="btn quiet file"><input type="file" accept=".json,application/json" id="draft-file">打開草稿檔</label></div></details></section>`;
   }
 };
+// 向量 Logo 的小圖：同樣的造型與顏色只做一次
+const logoPics = new Map();
+function logoImage(c) {
+  if (c.photo) return c.page().ops[0].src;
+  if (!logoPics.has(c.key)) logoPics.set(c.key, URL.createObjectURL(new Blob([toSVG(c.page(), {hits: false}).replace('<svg ', `<svg width="${c.w}" height="${c.h}" `)], {type: 'image/svg+xml'})));
+  return logoPics.get(c.key);
+}
 const SETS = [['書籍經典', 'serif', 'serif', 'garamond'], ['老派活字', 'cactus', 'cactus', 'cormorant'], ['文人楷書', 'wenkai', 'wenkai', 'garamond'], ['現代俐落', 'sans', 'sans', 'jost'], ['圓潤親切', 'round', 'round', 'josefin'], ['復古招牌', 'lubri', 'sans', 'oranienbaum'], ['毛筆大字', 'mashan', 'wenkai', 'cormorant'], ['鉛筆手寫', 'iansui', 'iansui', 'marcellus'], ['時髦對比', 'serif', 'sans', 'bodoni']];
 let samples = null;
 const formats = () => { const f = entry().st.format; return seg([['format:a4', 'A4 列印', f !== 'long'], ['format:long', '手機長圖', f === 'long']], '尺寸'); };
@@ -319,7 +347,7 @@ function draw() {
   mark();
 }
 const spot = () => narrow.matches ? scrollY : panel.scrollTop, setSpot = y => narrow.matches ? scrollTo(0, y) : panel.scrollTo(0, y);
-function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'font' && !samples) import('./samples.js').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
+function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'font' && !samples) import('./samples.js?v=20261229d').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
 function openItem(id) { if (!ui.view) ui.keep = ui.tab === 'content' ? spot() : 0; ui.tab = 'content'; ui.view = {name: 'item', id}; draw(); setSpot(0); }
 function back() { ui.view = null; draw(); setSpot(ui.keep); mark(); }
 
@@ -355,7 +383,7 @@ async function output(kind) {
   if (ui.busy) return; ui.busy = kind; if (ui.made) ui.made.urls.forEach(u => URL.revokeObjectURL(u)); ui.made = null; draw();
   try {
     const out = await ready(), name = fileName(); await new Promise(r => setTimeout(r, 30)); let files, note;
-    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
+    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20261229d'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
     else {
       files = []; let w, h;
       for (let i = 0; i < out.pages.length; i++) { const p = out.pages[i], z = out.long ? Math.min(2, Math.sqrt(15.5e6 / (p.w * p.h)), 16000 / p.h) : 2480 / 2100, c = await toCanvas(p, z); w = c.width; h = c.height; files.push(new File([await pngOf(c)], `${name}${out.pages.length > 1 ? ` ${i + 1}` : ''}.png`, {type: 'image/png'})); c.width = c.height = 0; }
@@ -407,7 +435,7 @@ const PICK = {
   doc: v => openDoc(v), tab: v => go(v), part: v => { ui.part = v; draw(); },
   region: v => change('region', ({doc, st}) => { const cn = v === 'cn'; if (doc.region === v) return; if (doc.title === (cn ? '獨樂思' : '龙津壕')) doc.title = cn ? '龙津壕' : '獨樂思'; if (doc.headline === (cn ? '精品咖啡豆單' : '精品咖啡豆单')) doc.headline = cn ? '精品咖啡豆单' : '精品咖啡豆單'; if (st.logo === (cn ? 'plaque-duras' : 'plaque-ljh')) st.logo = cn ? 'plaque-ljh' : 'plaque-duras'; Object.assign(doc, {region: v, currency: cn ? '¥' : 'NT$', qr: cn ? 'wechat' : 'line', qrLabel: QR[cn ? 'wechat' : 'line'].label[v]}); }),
   template: v => change('template', e => { e.st.template = v; }), format: v => change('format', e => { e.st.format = v; }), palette: v => change('palette', e => { mixOf(e.st).palette = v; }), paper: v => change('paper', e => { mixOf(e.st).paper = v; }),
-  logo: v => change('logo', e => { e.st.logo = v; }), tint: v => change('tint', e => { e.st.logoTint = v; }), title: v => change('title', e => { mixOf(e.st).title = v; }), body: v => change('body', e => { mixOf(e.st).body = v; }), latin: v => change('latin', e => { mixOf(e.st).latin = v; }),
+  logo: v => change('logo', e => { e.st.logo = v; }), ink: v => change('ink', e => { e.st.logoColor = v; }), form: v => change('form', e => { e.st.logoForm = v === logoCard(e.st, e.st.logo, '', uploads).form ? '' : v; }), title: v => change('title', e => { mixOf(e.st).title = v; }), body: v => change('body', e => { mixOf(e.st).body = v; }), latin: v => change('latin', e => { mixOf(e.st).latin = v; }),
   fonts: v => change('fonts', e => { const [title, body, latin] = v.split('.'); Object.assign(mixOf(e.st), {title, body, latin}); }), currency: v => change('currency', e => { e.doc.currency = v; }), show: v => change('show', e => { e.st.show[v] = e.st.show[v] === false; }),
   qr: v => change('qr', ({doc}) => { doc.qr = v; doc.qrLabel = QR[v].label[doc.region]; }), art: v => change('art', () => { itemOf(ui.view.id).art = v; })
 };

@@ -198,16 +198,15 @@ export function roundRect(x, y, w, h, r) {
   if (r <= 0) return M(x, y) + L(x + w, y) + L(x + w, y + h) + L(x, y + h) + 'Z';
   return M(x + r, y) + L(x + w - r, y) + arc(x + w - r, y + r, r, r, -90, 0) + L(x + w, y + h - r) + arc(x + w - r, y + h - r, r, r, 0, 90) + L(x + r, y + h) + arc(x + r, y + h - r, r, r, 90, 180) + L(x, y + r) + arc(x + r, y + r, r, r, 180, 270) + 'Z';
 }
-// 牌匾外框：缺角＋上下拱，取自 DURAS 牌匾 Logo 的輪廓。o = 往內縮的距離，可疊出雙線
-export function plaque(x, y, w, h, {r = 110, e = 30, aw = 900, ah = 56, o = 0} = {}) {
-  const X = x + w, Y = y + h, cx = x + w / 2, R = (aw * aw / 4 + ah * ah) / (2 * ah), ri = r + o;
-  const rr = R - o, half = Math.sqrt(Math.max(0, rr * rr - (R - ah - o) ** 2)), ang = Math.asin(Math.min(1, half / rr)) * 180 / Math.PI;
-  const top = y - ah + R, bot = Y + ah - R;
+// 牌匾外框：缺角＋上下拱（ah 上、bh 下），取自 DURAS 牌匾 Logo 的輪廓。o = 往內縮的距離，可疊出雙線
+export function plaque(x, y, w, h, {r = 110, e = 30, aw = 900, ah = 56, bh = ah, o = 0} = {}) {
+  const X = x + w, Y = y + h, cx = x + w / 2, ri = r + o;
+  const bow = v => { const R = (aw * aw / 4 + v * v) / (2 * v), z = R - o, half = Math.sqrt(Math.max(0, z * z - (R - v - o) ** 2)); return {R, z, half, a: Math.asin(Math.min(1, half / z)) * 180 / Math.PI}; }, T = ah > 0 && bow(ah), B = bh > 0 && bow(bh);
   return M(x + o, y + e + ri) + L(x + e, y + e + ri) + arc(x + e, y + e, ri, ri, 90, 0) + L(x + e + ri, y + o)
-    + (ah > 0 ? L(cx - half, y + o) + arc(cx, top, rr, rr, -90 - ang, -90 + ang) : '')
+    + (T ? L(cx - T.half, y + o) + arc(cx, y - ah + T.R, T.z, T.z, -90 - T.a, -90 + T.a) : '')
     + L(X - e - ri, y + o) + L(X - e - ri, y + e) + arc(X - e, y + e, ri, ri, 180, 90) + L(X - o, y + e + ri)
     + L(X - o, Y - e - ri) + L(X - e, Y - e - ri) + arc(X - e, Y - e, ri, ri, 270, 180) + L(X - e - ri, Y - o)
-    + (ah > 0 ? L(cx + half, Y - o) + arc(cx, bot, rr, rr, 90 - ang, 90 + ang) : '')
+    + (B ? L(cx + B.half, Y - o) + arc(cx, Y + bh - B.R, B.z, B.z, 90 - B.a, 90 + B.a) : '')
     + L(x + e + ri, Y - o) + L(x + e + ri, Y - e) + arc(x + e, Y - e, ri, ri, 0, -90) + L(x + o, Y - e - ri) + 'Z';
 }
 // 咖啡豆：外形與中線兩個子路徑（evenodd 挖空中線）
@@ -216,18 +215,6 @@ export function bean(cx, cy, s, rot = 28) {
   const C = (a, b, d, e, f, g) => Q3(...p(a, b), ...p(d, e), ...p(f, g));
   return M(...p(0, -1)) + C(.42, -1, .7, -.56, .7, 0) + C(.7, .56, .42, 1, 0, 1) + C(-.42, 1, -.7, .56, -.7, 0) + C(-.7, -.56, -.42, -1, 0, -1) + 'Z'
     + M(...p(.05, -.97)) + C(-.3, -.5, .34, -.3, .1, .12) + C(-.08, .44, -.22, .62, .02, .97) + L(...p(-.07, .97)) + C(-.36, .58, -.2, .36, -.02, .06) + C(.2, -.3, -.42, -.5, -.05, -.97) + 'Z';
-}
-// 葉枝：沿水平線長出的小葉，dir = 1 向右、-1 向左
-export function sprig(x, y, len, dir = 1, leaves = 4) {
-  let d = '';
-  for (let i = 0; i < leaves; i++) {
-    const px = x + dir * len * (.16 + i * .22), k = len * (.2 - i * .018);
-    for (const up of [-1, 1]) {
-      const tx = px + dir * k, ty = y + up * k * .52;
-      d += M(px, y) + Q3(px + dir * k * .16, y + up * k * .46, px + dir * k * .62, y + up * k * .66, tx, ty) + Q3(px + dir * k * .72, y + up * k * .16, px + dir * k * .38, y + up * k * .02, px, y) + 'Z';
-    }
-  }
-  return d;
 }
 
 /* ---------- 頁面 ---------- */

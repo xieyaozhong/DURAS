@@ -1,7 +1,8 @@
 // 豆單產生器：六種版型。每個版型都支援 A4 與手機長圖、單一價格與三段級距價格。
-import {Page, mix, luma, contrast, plaque, bean, sprig, roundRect, ellipse} from './engine.js';
-import {PALETTES, PAPERS, LABELS, LOGOS, QR} from './data.js';
-import qrcode from './vendor/qrcode.js';
+import {Page, mix, luma, roundRect, ellipse} from './engine.js?v=20261229d';
+import {ART, inks, drawArt, formOf, ornament, frame} from './logo.js?v=20261229d';
+import {PALETTES, PAPERS, LABELS, LOGOS, QR} from './data.js?v=20261229d';
+import qrcode from './vendor/qrcode.js?v=20261229d';
 
 export const FORMATS = {a4: {name: 'A4 列印', W: 2100, H: 2970}, long: {name: '手機長圖', W: 1080, H: 0}};
 
@@ -9,13 +10,39 @@ export const FORMATS = {a4: {name: 'A4 列印', W: 2100, H: 2970}, long: {name: 
 const splitNotes = s => String(s || '').split(/\s*[、，,;；]\s*/).filter(Boolean);
 const tidyAlt = s => String(s || '').replace(/\s*(?:[-–—～~]|至|到)\s*(?=\d)/, '–').replace(/\s+(?=m|M|公尺|米)/, '');
 
-export function environment(type, doc, st, uploads = {}) {
-  const pal = PALETTES.find(p => p.id === st.palette) || PALETTES[0], dark = st.paper === 'dark';
+// 配色＋紙色 → 版面用的顏色
+function tones(st) {
+  const pal = PALETTES.find(p => p.id === st.palette) || PALETTES[0], dark = st.paper === 'dark', kraft = st.paper === 'kraft';
   const bg = dark ? pal.deep : (PAPERS.find(p => p.id === st.paper) || PAPERS[0]).color, cream = '#F6ECDD';
-  const kraft = st.paper === 'kraft';
   const k = dark
     ? {bg, dark, ink: cream, muted: mix(pal.deep, cream, .64), accent: pal.glow, gold: pal.glow, tint: mix(pal.deep, '#FFFFFF', .055), line: mix(pal.deep, pal.glow, .34), band: pal.glow, onBand: pal.deep, panel: mix(pal.deep, '#000000', .28), onPanel: pal.glow}
     : {bg, dark, ink: pal.ink, muted: kraft ? mix(pal.muted, pal.ink, .35) : pal.muted, accent: pal.accent, gold: kraft ? mix(pal.gold, pal.ink, .35) : pal.gold, tint: kraft ? mix(bg, '#FFFFFF', .34) : st.paper === 'ivory' ? mix(pal.tint, '#EFE2CF', .32) : pal.tint, line: kraft ? mix(bg, pal.ink, .2) : pal.line, band: pal.accent, onBand: '#FFFFFF', panel: pal.accent, onPanel: cream};
+  return {pal, k, dark, kraft};
+}
+// Logo：顏色跟著配色與它底下的顏色，造型跟著版型（logo.js）。原色又是原本的造型時用原圖；自己上傳的可以改成單色
+function logoOf(st, {pal, k}, id, want, uploads = {}) {
+  const lg = id === 'none' ? null : uploads[id] || LOGOS.find(l => l.id === id), t = templateOf(st.template); if (!lg) return {any: false, size: () => ({w: 0, h: 0}), draw() {}};
+  const art = ART[lg.id], ink = st.logoColor || (art ? 'match' : 'brand'), form = art && formOf(art, want, t.logo), photo = !art || (ink === 'brand' && lg.src && form === Object.keys(art.forms)[0]);
+  const {w: fw, h: fh} = photo ? lg : art.forms[form], seat = t.seat === 'panel' ? {bg: k.panel, on: k.onPanel} : {bg: k.bg, on: k.accent};
+  return {
+    any: true, art, form, ink, photo, seat, r: fw / fh, colors: art && inks(ink, seat, k, pal, art.brand),
+    size(maxW, maxH) { const z = st.logoSize || 1, r = fw / fh; let h = Math.min(maxH, maxW / r) * z, w = h * r; const cap = maxW * Math.max(1, Math.min(z, 1.25)); if (w > cap) { w = cap; h = w / r; } return {w, h}; },
+    draw(p, x, y, {w, h}, thumb) {
+      if (photo) p.img(!art && ink !== 'brand' && lg.tint ? lg.tint(seat.on) : thumb && lg.thumb || lg.src, x, y, w, h);
+      else drawArt(p, art, form, x, y, w, this.colors, seat.bg);
+    }
+  };
+}
+// Logo 分頁用的小圖：照目前的版型、配色與紙色畫，看到的就是放進豆單的樣子。key 相同就是同一張圖
+export function logoCard(st, id, want, uploads) {
+  const rs = resolveStyle(st), lg = logoOf(rs, tones(rs), id, want, uploads), w = 320, h = w / lg.r;
+  const page = () => { const p = new Page(w, h, lg.seat.bg); lg.draw(p, 0, 0, {w, h}, true); return p; };
+  return {page, w, h, bg: lg.seat.bg, form: lg.form, ink: lg.ink, photo: lg.photo, key: lg.photo ? '' : [id, lg.form, lg.seat.bg, ...Object.values(lg.colors)].join()};
+}
+export const formsOf = id => ART[id] ? Object.keys(ART[id].forms) : [];
+
+export function environment(type, doc, st, uploads = {}) {
+  const tone = tones(st), {pal, k, dark, kraft} = tone;
   const long = st.format === 'long', {W, H} = FORMATS[long ? 'long' : 'a4'], L = LABELS[doc.region] || LABELS.tw, show = st.show;
   const items = doc.items.filter(i => i.on && (i.type === 'section' ? i.name : i.name || i.notes || i.variety)), beans = items.filter(i => i.type !== 'section');
 
@@ -45,23 +72,8 @@ export function environment(type, doc, st, uploads = {}) {
   const no = i => show.no !== false && i.no ? String(i.no) : '';
 
   /* Logo */
-  const lg = st.logo === 'none' ? null : uploads[st.logo] || LOGOS.find(l => l.id === st.logo);
-  const logo = {
-    any: !!lg,
-    size(maxW, maxH) { if (!lg) return {w: 0, h: 0}; const z = st.logoSize || 1, r = lg.w / lg.h; let h = Math.min(maxH, maxW / r) * z; let w = h * r; const cap = maxW * Math.max(1, Math.min(z, 1.25)); if (w > cap) { w = cap; h = w / r; } return {w, h}; },
-    draw(p, x, y, {w, h}) {
-      if (!lg) return;
-      p.hit('logo', () => {
-        p.area(x, y, w, h);
-        if (lg.kind === 'mark') {
-          let c = st.logoTint === 'theme' ? p.logoOn || k.accent : lg.color; if (contrast(c, p.logoBg || k.bg) < 2) c = p.logoOn || k.accent;   // 跟底色太接近就換成看得清楚的顏色
-          if (c === lg.color) p.path(ellipse(x + w / 2, y + h / 2, w * .49, h * .49), '#FFFFFF');   // 品牌原色的字是白的，不讓紙色透出來
-          p.path(lg.d, c, null, 0, {even: true, at: [x, y, w / lg.w]});
-        }
-        else p.img(lg.src, x, y, w, h);
-      });
-    }
-  };
+  const lg = logoOf(st, tone, st.logo, st.logoForm, uploads), motif = lg.art ? lg.art.motif : 'leaf';
+  const logo = {any: lg.any, size: lg.size, draw(p, x, y, z) { if (lg.any) p.hit('logo', () => { p.area(x, y, z.w, z.h); lg.draw(p, x, y, z); }); }};
 
   /* QR Code */
   const q = QR[doc.qr] || QR.none, url = doc.qr === 'custom' ? String(doc.qrUrl || '').trim() : typeof q.url === 'string' ? q.url : q.url[doc.region];
@@ -79,7 +91,7 @@ export function environment(type, doc, st, uploads = {}) {
       });
     }
   };
-  return {type, doc, st, k, pal, dark, long, W, H, L, items, beans, cols, spec, price, value, wide, unitMark, extra, meta, notes, no, logo, qr, z: st.scale || 1, tz: st.titleScale || 1,
+  return {type, doc, st, k, pal, dark, long, W, H, L, items, beans, cols, spec, price, value, wide, unitMark, extra, meta, notes, no, logo, motif, trim: inks('match', lg.seat || {bg: k.bg, on: k.accent}, k, pal).gold, qr, z: st.scale || 1, tz: st.titleScale || 1,
     contact: String(doc.contact || '').split('\n').map(s => s.trim()).filter(Boolean), note: String(doc.note || '').split('\n').map(s => s.trim()).filter(Boolean), extras: (doc.extras || []).filter(e => e.name)};
 }
 
@@ -122,12 +134,6 @@ function pairs(items, n = 2) {
 }
 
 /* ---------- 共用：零件 ---------- */
-// 細線＋咖啡豆＋葉枝的分隔飾
-function ornament(p, cx, y, w, color, beanColor = color, s = 1) {
-  const g = 34 * s;
-  for (const d of [-1, 1]) { p.path(ellipse(cx + d * g * 1.05, y, 4.6 * s), color); p.path(sprig(cx + d * g * 1.55, y, 96 * s, d), color); p.line(cx + d * g * 1.4, y, cx + d * (w / 2 - 10 * s), y, color, 2 * s); p.path(ellipse(cx + d * (w / 2 - 6 * s), y, 5 * s), color); }
-  p.path(bean(cx, y, 21 * s), beanColor, null, 0, {even: true});
-}
 function pill(env, text, size, color) {
   const ln = env.type.line(text, {f: 'body', size}), h = size * 1.62, w = ln.w + size * 1.1;
   return {w, h, draw(p, x, cy, fill) { p.path(roundRect(x, cy - h / 2, w, h, h / 2), fill || null, color, 2); p.text(ln, x + w / 2, env.type.mid(cy, {f: 'body', size}, /\d/.test(text) ? '0' : '國'), color, .5); }};
@@ -233,7 +239,7 @@ function table(env) {
         if (ts) p.text(type.line(doc.title, ts), bx, Y + ts.size * .9, k.accent);
         if (doc.headline && same) p.text(type.line(doc.headline, hs), bx + (ts ? tw + 40 : 0), Y + (ts ? ts.size * .9 : hs.size), k.accent);
         Y += h1; if (h2) { p.text(type.line(doc.headline, hs), bx, Y + hs.size * 1.08, k.accent); Y += h2; }
-        if (doc.tagline) { p.line(bx, Y + 24, bx + bw, Y + 24, k.gold, 2.6); Y += 58; gl.forEach((s, i) => p.text(type.line(s, gs), bx, Y + gs.size * (.92 + i * 1.4), k.ink)); }
+        if (doc.tagline) { ornament(p, x1 - 13, Y + 24, (x1 - 13 - bx) * 2, k.gold, {s: .8, motif: env.motif, half: true}); Y += 58; gl.forEach((s, i) => p.text(type.line(s, gs), bx, Y + gs.size * (.92 + i * 1.4), k.ink)); }
       });
       y += box + 58;
     }
@@ -306,22 +312,17 @@ function compose(env, {head, foot, rowH, row, rows, bottom, opt, inGap, under, o
 /* ---------- 2. 酒標典藏：缺角雙線框、置中、點線帶價 ---------- */
 function label(env) {
   const {type, doc, k, W, H, long, tz} = env, inset = long ? 30 : 78, ah = long ? 34 : 58, lx = long ? 100 : 226, lw = W - lx * 2, n = env.cols.length, colW = long ? 128 : 178;
-  const frame = {r: long ? 58 : 116, e: long ? 16 : 30, aw: long ? 460 : 940, ah};
-  const under = p => {
-    const y = inset + ah, h = p.h - 2 * y;
-    p.path(plaque(inset, y, W - inset * 2, h, frame), null, k.accent, long ? 5 : 8);
-    p.path(plaque(inset, y, W - inset * 2, h, {...frame, o: long ? 13 : 23}), null, k.gold, long ? 2 : 3);
-  };
+  const under = p => { const y = inset + ah, z = long ? .5 : 1; frame(p, env.motif, inset, y, W - inset * 2, p.h - 2 * y, z, [k.accent, long ? 5 : 8, 0], [k.gold, long ? 2 : 3, long ? 13 : 23]); };
   const head = (p, y, compact) => {
     y += inset + ah;
-    if (compact) { y += 120; const s = {f: 'title', b: true, size: 60, ls: .2}; p.text(type.line(doc.title || doc.headline, s), W / 2, y, k.accent, .5); y += 54; ornament(p, W / 2, y, 620, k.gold, k.accent, .8); y += 70; }
+    if (compact) { y += 120; const s = {f: 'title', b: true, size: 60, ls: .2}; p.text(type.line(doc.title || doc.headline, s), W / 2, y, k.accent, .5); y += 54; ornament(p, W / 2, y, 620, k.gold, {bean: k.accent, s: .8, motif: env.motif}); y += 70; }
     else {
       y += long ? 48 : 58; const z = env.logo.size(long ? 620 : 860, long ? 290 : 344); if (z.h) { env.logo.draw(p, (W - z.w) / 2, y, z); y += z.h + (long ? 34 : 34); } else y += long ? 10 : 40;
       p.hit('title', () => {
         if (doc.title) { const t = type.fit(doc.title, {f: 'title', b: true, size: (long ? 92 : z.h ? 92 : 150) * tz, ls: .3}, lw); p.text(type.line(doc.title, t), W / 2, y + t.size * .9, k.accent, .5); y += t.size * 1.3; }
         if (doc.headline) { const t = type.fit(doc.headline, {f: 'title', size: long ? 42 : 52, ls: .06}, lw); p.text(type.line(doc.headline, t), W / 2, y + t.size * .95, k.ink, .5); y += t.size * 1.45; }
       });
-      y += long ? 26 : 26; ornament(p, W / 2, y, long ? 560 : 860, k.gold, k.accent, long ? .8 : 1); y += long ? 26 : 30;
+      y += long ? 26 : 26; ornament(p, W / 2, y, long ? 560 : 860, k.gold, {bean: k.accent, s: long ? .8 : 1, motif: env.motif}); y += long ? 26 : 30;
       if (doc.tagline) { const t = {f: 'title', size: long ? 32 : 41, ls: .04}; p.hit('title', () => { for (const s of type.wrap(doc.tagline.replace(/\u3000/g, type.width(doc.tagline, t) > lw ? '\n' : '\u3000'), t, lw)) { p.text(type.line(s, t), W / 2, y + t.size, k.muted, .5); y += t.size * 1.55; } }); }
       y += long ? 14 : 10;
     }
@@ -335,7 +336,7 @@ function label(env) {
     p.area(lx - 20, y, lw + 40, h); stack(env, i, lw, s, o).draw(p, lx, y);
   });
   const foot = (p, y) => {
-    y += long ? 30 : 18; ornament(p, W / 2, y, long ? 480 : 620, k.gold, k.accent, long ? .7 : .85); y += long ? 32 : 34;
+    y += long ? 30 : 18; ornament(p, W / 2, y, long ? 480 : 620, k.gold, {bean: k.accent, s: long ? .7 : .85, motif: env.motif}); y += long ? 32 : 34;
     if (env.extras.length) { const e = extrasInline(env, long ? 36 : 42, lw, {align: .5}); e.draw(p, lx, y); y += e.h + 6; }
     if (env.note.length) { const sp = {f: 'title', b: true, size: long ? 32 : 37, ls: .03}; y = block(env, p, 'note', lines(env, env.note, sp, lw), sp, W / 2, y + 4, sp.size * 1.6, k.accent, .5) + 8; }
     const qs = env.qr.any ? (long ? 176 : 196) : 0, sp = {f: 'body', size: long ? 24 : 28}, cl = lines(env, env.contact, sp, qs ? lw - qs - 60 : lw), ch = cl.length * sp.size * 1.62;
@@ -393,7 +394,7 @@ function night(env) {
     r.items.forEach((i, j) => p.hit('item:' + i.id, () => { const x = m + j * (cw + cg); p.area(x - 20, y, cw + 40, h); cell(i, s).draw(p, x, y); }));
   };
   const foot = (p, y) => {
-    y += 6; p.line(m, y, W - m, y, k.gold, 2.5); y += long ? 36 : 44; const qs = env.qr.any ? (long ? 210 : 240) : 0, rw = w - (qs && !long ? qs + 80 : 0), y0 = y;
+    y += 14; ornament(p, W / 2, y, w, k.gold, {s: long ? .8 : 1, motif: env.motif}); y += long ? 44 : 54; const qs = env.qr.any ? (long ? 210 : 240) : 0, rw = w - (qs && !long ? qs + 80 : 0), y0 = y;
     if (env.extras.length) { const e = extrasInline(env, long ? 38 : 44, rw); e.draw(p, m, y); y += e.h + 12; }
     const yq = y; if (env.note.length) { const sp = {f: 'title', b: true, size: long ? 34 : 39}; y = block(env, p, 'note', lines(env, env.note, sp, long && qs ? w - qs - 40 : rw), sp, m, y + 4, sp.size * 1.6, k.accent) + 8; }
     if (env.contact.length) { const sp = {f: 'body', size: long ? 25 : 29}, c = long && qs ? w - qs - 40 : rw; y = block(env, p, 'contact', lines(env, env.contact, sp, c), sp, m, y + 6, sp.size * 1.62, k.muted) + 4; }
@@ -418,20 +419,23 @@ function folio(env) {
   const {type, doc, k, W, H, long, tz} = env, panel = long ? 0 : 560, m = long ? 60 : 124, lx = m, lw = long ? W - m * 2 : W - panel - m * 2 + 14, n = env.cols.length, colW = long ? 130 : 172, ph = 760;
   const under = (p, pi) => {
     if (long) {
-      p.rect(0, 0, W, ph, k.panel); p.logoOn = k.onPanel; p.logoBg = k.panel; const z = env.logo.size(430, 330), big = {f: 'title', b: true, size: 178 * tz, ls: .04}, bs = doc.title ? Math.min(big.size, (ph - 170) / Math.max(1, [...toVertical(doc.title)].length * 1.04)) : 0;
+      p.rect(0, 0, W, ph, k.panel); const z = env.logo.size(430, 330), big = {f: 'title', b: true, size: 178 * tz, ls: .04}, bs = doc.title ? Math.min(big.size, (ph - 170) / Math.max(1, [...toVertical(doc.title)].length * 1.04)) : 0;
       p.hit('title', () => { if (doc.title) vtext(env, p, doc.title, W - m - bs / 2, 90, {...big, size: bs}, k.onPanel); const x2 = W - m - (bs ? bs + 70 : 26); if (doc.headline) vtext(env, p, doc.headline, x2, 96, {f: 'title', size: 45, ls: .1}, k.onPanel, ph - 170); if (doc.tagline) doc.tagline.split('\u3000').slice(0, 2).forEach((t, j) => vtext(env, p, t, x2 - 76 - j * 60, 98, {f: 'title', size: 32, ls: .12}, mix(k.panel, k.onPanel, .72), ph - 170)); });
       env.logo.draw(p, m, ph - 70 - z.h, z); return;
     }
-    const X = W - panel; p.rect(X, 0, panel, H, k.panel); p.line(X - 15, 0, X - 15, H, k.panel, 4); p.logoOn = k.onPanel; p.logoBg = k.panel;
+    const X = W - panel; p.rect(X, 0, panel, H, k.panel); p.line(X - 15, 0, X - 15, H, k.panel, 4);
     const z = env.logo.size(panel - 130, 330), qs = env.qr.any && pi === 0 ? 212 : 0, foot = H - 128, qrH = qs ? qs + (env.qr.label ? 62 : 0) + 64 : 0;
     env.logo.draw(p, X + (panel - z.w) / 2, foot - z.h, z);
     if (qs) { const y = foot - z.h - (z.h ? 64 : 0) - qs - (env.qr.label ? 62 : 0); env.qr.draw(p, X + (panel - qs) / 2, y, qs, true); if (env.qr.label) p.text(type.line(env.qr.label, type.fit(env.qr.label, {f: 'body', size: 28}, panel - 80)), X + panel / 2, y + qs + 44, k.onPanel, .5); }
     const room = foot - z.h - qrH - 140 - 150, chars = Math.max(1, [...toVertical(doc.title)].length), bs = doc.title ? Math.min(208 * tz, 250, room / (chars * 1.06)) : 0;
+    let end = 0; const down = (...a) => { end = Math.max(end, a[2] + vtext(env, p, ...a)); };
     p.hit('title', () => {
-      if (doc.title) vtext(env, p, doc.title, X + panel - 70 - bs / 2, 140, {f: 'title', b: true, size: bs, ls: .06}, k.onPanel);
-      const x2 = X + panel - 70 - (bs ? bs + 56 : 40); if (doc.headline) vtext(env, p, doc.headline, x2, 152, {f: 'title', size: 53, ls: .12}, k.onPanel, room);
-      if (doc.tagline) { const parts = doc.tagline.split('\u3000').filter(Boolean).slice(0, 2); parts.forEach((t, j) => vtext(env, p, t, x2 - 76 - j * 58, 154, {f: 'title', size: 35, ls: .14}, mix(k.panel, k.onPanel, .74), room)); }
+      if (doc.title) down(doc.title, X + panel - 70 - bs / 2, 140, {f: 'title', b: true, size: bs, ls: .06}, k.onPanel);
+      const x2 = X + panel - 70 - (bs ? bs + 56 : 40); if (doc.headline) down(doc.headline, x2, 152, {f: 'title', size: 53, ls: .12}, k.onPanel, room);
+      if (doc.tagline) { const parts = doc.tagline.split('\u3000').filter(Boolean).slice(0, 2); parts.forEach((t, j) => down(t, x2 - 76 - j * 58, 154, {f: 'title', size: 35, ls: .14}, mix(k.panel, k.onPanel, .74), room)); }
     });
+    // 書背中段的飾紋：標題與下方內容之間還有空間才放
+    const base = foot - z.h - qrH, space = base - end; if (space > 520) ornament(p, X + panel / 2, end + space / 2, Math.min(space - 260, 760), env.trim, {s: 1, motif: env.motif, up: true});
   };
   const head = (p, y, compact) => { y += long ? (compact ? 40 : ph + 36) : 122; if (n) { colLabels(env, p, lx + lw, y + 32, colW, long ? 27 : 32, k.muted); p.line(lx, y + 56, lx + lw, y + 56, k.accent, 4); y += 60; } return y; };
   const o = {name: long ? 48 : 53, price: n > 1 ? (long ? 38 : 46) : long ? 50 : 58, notes: long ? 33 : 36.5, meta: long ? 28 : 31, colW, full: true, g1: 6, order: ['meta', 'notes'], sep: 'bar', sepGap: .46};
@@ -476,7 +480,7 @@ function atlas(env) {
       else { if (t) { p.text(type.line(doc.title, t), W / 2, y + t.size * .9, k.accent, .5); y += t.size * 1.34; } if (doc.headline) { const q = type.fit(doc.headline, h, w); p.text(type.line(doc.headline, q), W / 2, y + q.size * .95, k.ink, .5); y += q.size * 1.55; } }
       if (doc.tagline) { const g = {f: 'body', size: long ? 32 : 40}; for (const s of type.wrap(doc.tagline.replace(/\u3000/g, type.width(doc.tagline, g) > w ? '\n' : '\u3000'), g, w)) { p.text(type.line(s, g), W / 2, y + g.size, k.muted, .5); y += g.size * 1.55; } }
     });
-    y += long ? 26 : 34; ornament(p, W / 2, y, long ? w : w, k.line, k.gold, long ? .8 : .95); return y + (long ? 46 : 58);
+    y += long ? 26 : 34; ornament(p, W / 2, y, w, mix(k.line, k.gold, .5), {bean: k.gold, s: long ? .8 : .95, motif: env.motif}); return y + (long ? 46 : 58);
   };
   const S0 = {name: long ? 46 : 48, price: long ? 46 : 48, notes: long ? 32 : 33.5, meta: long ? 27 : 28.5};
   const cell = (i, s) => {
@@ -572,14 +576,14 @@ function sheet(env) {
 }
 
 /* ---------- 清單 ---------- */
-// base：這個版型的建議搭配。使用者改過的值存在 st.by[版型]，換到別的版型再回來仍然保留
+// logo：這個版型自動選的 Logo 造型；seat：Logo 放在色塊上。base：這個版型的建議搭配。使用者改過的值存在 st.by[版型]，換到別的版型再回來仍然保留
 export const TEMPLATES = [
-  {id: 'table', name: '展場表格', hint: '原本豆單的架構，整齊好掃讀', build: table, base: {palette: 'wine', paper: 'white', title: 'serif', body: 'serif', latin: 'garamond'}},
-  {id: 'label', name: '酒標典藏', hint: '取自牌匾 Logo 的缺角雙線框', build: label, base: {palette: 'wine', paper: 'ivory', title: 'cactus', body: 'cactus', latin: 'cormorant'}},
-  {id: 'night', name: '夜焙燙金', hint: '深色底、金色大標，適合分享', build: night, base: {palette: 'wine', paper: 'dark', title: 'serif', body: 'sans', latin: 'bodoni'}},
-  {id: 'folio', name: '直書雅集', hint: '直排大標像一道書背', build: folio, base: {palette: 'wine', paper: 'white', title: 'wenkai', body: 'wenkai', latin: 'garamond'}},
-  {id: 'atlas', name: '風味圖鑑', hint: '風味插畫領路，一眼看懂味道', build: atlas, base: {palette: 'roast', paper: 'ivory', title: 'round', body: 'round', latin: 'josefin'}},
-  {id: 'sheet', name: '規格總表', hint: '欄位對齊，適合批發比價', build: sheet, base: {palette: 'estate', paper: 'white', title: 'sans', body: 'sans', latin: 'jost'}}
+  {id: 'table', name: '展場表格', hint: '原本豆單的架構，整齊好掃讀', build: table, logo: 'plaque', base: {palette: 'wine', paper: 'white', title: 'serif', body: 'serif', latin: 'garamond'}},
+  {id: 'label', name: '酒標典藏', hint: '外框與花紋跟著 Logo 的造型', build: label, logo: 'bare', base: {palette: 'wine', paper: 'ivory', title: 'cactus', body: 'cactus', latin: 'cormorant'}},
+  {id: 'night', name: '夜焙燙金', hint: '深色底、金色大標，適合分享', build: night, logo: 'line', base: {palette: 'wine', paper: 'dark', title: 'serif', body: 'sans', latin: 'bodoni'}},
+  {id: 'folio', name: '直書雅集', hint: '直排大標像一道書背', build: folio, logo: 'bare', seat: 'panel', base: {palette: 'wine', paper: 'white', title: 'wenkai', body: 'wenkai', latin: 'garamond'}},
+  {id: 'atlas', name: '風味圖鑑', hint: '風味插畫領路，一眼看懂味道', build: atlas, logo: 'plaque', base: {palette: 'roast', paper: 'ivory', title: 'round', body: 'round', latin: 'josefin'}},
+  {id: 'sheet', name: '規格總表', hint: '欄位對齊，適合批發比價', build: sheet, logo: 'bare', base: {palette: 'estate', paper: 'white', title: 'sans', body: 'sans', latin: 'jost'}}
 ];
 export const templateOf = id => TEMPLATES.find(t => t.id === id) || TEMPLATES[0];
 export const resolveStyle = st => {

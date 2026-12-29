@@ -1,5 +1,4 @@
 // 豆單產生器：配色、Logo、豆單資料（官網商品 → 豆單、貼上文字 → 豆單）。
-import {MARKS} from './marks.js';
 
 /* ---------- 配色 ---------- */
 // accent 主色、gold 金線、ink 內文、muted 次要字、tint 淡底、line 細線、deep 深色底、glow 深色底上的主色
@@ -19,17 +18,17 @@ export const PAPERS = [
 ];
 
 /* ---------- Logo ---------- */
-// kind: img 圖片；mark 單色向量，可以換色
+// 換色與換造型的畫法在 logo.js；這裡的圖檔只在選「原色」時使用。vector：沒有圖檔，都用向量畫
 export const LOGOS = [
-  {id: 'plaque-duras', name: '獨樂思 牌匾', for: 'tw', kind: 'img', w: 1000, h: 865},
-  {id: 'card-duras', name: '獨樂思 金框', for: 'tw', kind: 'img', w: 1400, h: 862},
-  {id: 'lockup-duras', name: '獨樂思 金字', for: 'tw', kind: 'img', w: 954, h: 685},
-  {id: 'plaque-duras-ornate', name: '獨樂思 典藏', for: 'tw', kind: 'img', w: 1000, h: 981},
-  {id: 'mark-duras', name: 'DURAS 橢圓', for: 'tw', kind: 'mark', color: '#A3211E', ...MARKS.duras},
-  {id: 'plaque-ljh', name: '龙津壕 牌匾', for: 'cn', kind: 'img', w: 960, h: 833},
-  {id: 'mark-ljh', name: 'L.J.H DURAS 橢圓', for: 'cn', kind: 'mark', color: '#DD1B02', ...MARKS.ljh}
+  {id: 'plaque-duras', name: '獨樂思 牌匾', for: 'tw', w: 1000, h: 865},
+  {id: 'card-duras', name: '獨樂思 金框', for: 'tw', w: 1400, h: 862},
+  {id: 'lockup-duras', name: '獨樂思 金字', for: 'tw', w: 954, h: 685},
+  {id: 'plaque-duras-ornate', name: '獨樂思 典藏', for: 'tw', w: 1000, h: 981},
+  {id: 'mark-duras', name: 'DURAS 橢圓', for: 'tw', vector: true},
+  {id: 'plaque-ljh', name: '龙津壕 牌匾', for: 'cn', w: 960, h: 833},
+  {id: 'mark-ljh', name: 'L.J.H DURAS 橢圓', for: 'cn', vector: true}
 ];
-for (const l of LOGOS) if (l.kind === 'img') { l.src = `logos/${l.id}.webp`; l.thumb = `logos/thumb/${l.id}.webp`; }
+for (const l of LOGOS) if (!l.vector) { l.src = `logos/${l.id}.webp`; l.thumb = `logos/thumb/${l.id}.webp`; }
 
 /* ---------- 用詞 ---------- */
 export const LABELS = {
