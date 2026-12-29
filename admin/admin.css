@@ -417,3 +417,13 @@ svg.ico-warn{width:1.05em;height:1.05em;vertical-align:-.15em;stroke-width:1.35;
 /* 標籤品牌（內建圖示、品牌標籤共用） */
 .brand-choice{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.brand-choice[hidden]{display:none}.brand-choice-title{font-size:13px;font-weight:600;margin:0 0 8px}.brand-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.brand-option{position:relative;display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.brand-option input{position:absolute;opacity:0;inset:0;cursor:pointer}.brand-option:has(input:checked){border-color:var(--wine);box-shadow:0 0 0 2px var(--wine) inset;background:#fbf2ef}.brand-option:has(input:focus-visible){outline:2px solid var(--wine);outline-offset:2px}.brand-mark{width:64px;height:40px;flex-shrink:0;display:grid;place-items:center;border-radius:4px;background:#fcf9f1;border:1px solid #e2d6c2}.brand-mark.duras{font:600 13px/1 Georgia,serif;letter-spacing:.12em;color:#702b30;text-align:center;align-content:center;gap:3px}.brand-mark.duras small{display:block;font:5px/1 sans-serif;letter-spacing:.06em;color:#7b6a54}.brand-mark.ljh img{width:54px;height:auto;display:block}.brand-name{font-size:13px;line-height:1.35;color:var(--ink)}.brand-name small{display:block;font-size:11px;color:var(--muted)}.thumb.label.ljh{padding:6px}.thumb.label.ljh img{width:100%;height:auto;object-fit:contain}
 @media(max-width:420px){.brand-grid{grid-template-columns:1fr}}
+
+/* 圖示及風味插畫選擇器 */
+.library-picker { display:flex; align-items:center; gap:14px; margin:8px 0 14px }
+.library-picker select { max-width:240px; flex:1; min-height:44px; border:1px solid var(--line); border-radius:8px; background:#fff; padding:8px 12px; color:var(--ink); font:inherit; font-size:16px }
+.library-picker select:focus-visible { outline:2px solid var(--wine); outline-offset:2px }
+#library-count { font-size:13px; color:var(--muted); white-space:nowrap }
+#icon-grid { grid-template-columns:repeat(auto-fill,minmax(80px,1fr)); max-height:min(420px,46svh); overflow:auto; padding:3px; overscroll-behavior:contain }
+#icon-grid button { justify-content:center }
+@media (hover:hover) { #icon-grid button[aria-checked=false]:hover { background:#f9f4ec; border-color:var(--wine) } }
+#icon-grid .library-art, .thumb .library-art { width:44px; height:44px; object-fit:contain; mix-blend-mode:multiply }

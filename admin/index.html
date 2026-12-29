@@ -145,10 +145,20 @@
           <p class="fine">照片會先縮小並移除拍攝地點，才上傳到官網。</p>
         </div>
         <div class="image-panel" data-panel="icon">
+          <div class="library-picker">
+            <select id="icon-group" aria-label="篩選內建圖示">
+              <option value="all">全部圖示</option>
+              <option value="art">水彩插畫</option>
+              <option value="taste">風味與植物</option>
+              <option value="brew">產地與器具</option>
+              <option value="service">禮品與服務</option>
+            </select>
+            <span id="library-count" aria-live="polite"></span>
+          </div>
           <div class="icon-grid" id="icon-grid" role="radiogroup" aria-label="內建圖示"></div>
         </div>
         <div class="image-panel" data-panel="label">
-          <p class="fine">標籤上會顯示商品名稱、風味插圖與英文產地。</p>
+          <p class="fine">標籤會顯示品牌、風味插畫與英文產地，品名列在下方。</p>
         </div>
         <div class="brand-choice" id="brand-choice">
           <p class="brand-choice-title">標籤品牌</p>

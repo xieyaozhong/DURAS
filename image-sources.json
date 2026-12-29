@@ -91,5 +91,271 @@
     "file": "admin/menu/logos/*.webp",
     "source": "DURAS 品牌提供",
     "usage": "豆單產生器內建 Logo，去背並整理邊緣。card-duras.webp 取自截圖，右下角以左下角鏡像補上。"
+  },
+  {
+    "file": "shared/collection/elderflower.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "接骨木花插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/starfruit.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "楊桃插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/peach.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "蜜桃可可插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/grapes.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "葡萄莓果插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/mangosteen.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "山竹藍莓插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/lemon.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "檸檬杏仁插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/cacao.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "可可葡萄插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/apricot.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "杏桃茉莉插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/pear.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "洋梨榛果插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/hazelnut.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "榛果插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/blossom.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "橙花插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/melon.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "甜瓜插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/red-plum.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "紅李插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/vanilla.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "香草紫李插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/rose.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "玫瑰莓果插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/drip-ivory.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "白瓷耳掛插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/drip-green.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "青釉耳掛插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/arabica.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "咖啡花果插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/chocolate.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "巧克力插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/gift.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "禮盒插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/roaster.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "咖啡代烘插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/coffee.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "咖啡豆單插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/pour.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "手沖壺插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/kettle.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "銅壺插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/events.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "最新活動插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/phone.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "電話插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/green.webp",
+    "source": "OpenAI ImageGen",
+    "width": 360,
+    "height": 360,
+    "usage": "生豆插畫，非實拍。"
+  },
+  {
+    "file": "shared/collection/tasting.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "風味杯情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/levels.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "焙度情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/notes.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "手記情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/pick.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "採收情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/drum.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "出豆情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/cupping.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "杯測情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/serve.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "分享情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/friends.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "日常情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/filter.webp",
+    "source": "OpenAI ImageGen",
+    "width": 500,
+    "height": 329,
+    "usage": "耳掛沖泡情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/highland.webp",
+    "source": "OpenAI ImageGen",
+    "width": 1926,
+    "height": 817,
+    "usage": "山間晨光情境示意，非實拍。"
+  },
+  {
+    "file": "shared/collection/roast.webp",
+    "source": "OpenAI ImageGen",
+    "width": 1942,
+    "height": 809,
+    "usage": "烘焙時刻情境示意，非實拍。"
   }
 ]

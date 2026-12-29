@@ -18,7 +18,7 @@
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-body, h1, h2, h3, p { margin: 0 }
+body, h1, #region-title, h3, p { margin: 0 }
 body { color: var(--ink); background: var(--paper); font: 15px/1.6 var(--sans) }
 a, button, summary { color: inherit; text-decoration: none; cursor: pointer; touch-action: manipulation }
 button { border: none; background: none; padding: 0; font: inherit }
@@ -38,14 +38,14 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 }
 .scenes, .scenes::after, .scenes img { position: absolute; inset: 0; width: 100%; height: 100% }
 .scenes { overflow: hidden; z-index: -1; pointer-events: none }
-.scenes img { object-fit: cover; object-position: 47% 52%; opacity: 0; transition: opacity .65s ease }
+.scenes img { object-fit: cover; object-position: 51% 62%; opacity: 0; transition: opacity .65s ease }
 .scenes .current { opacity: 1 }
 .scenes::after {
   content: "";
-  background: linear-gradient(180deg, #130b0594, transparent 30%, transparent 75%, #12090466),
+  background: linear-gradient(180deg, #160b06d4, transparent 33%, transparent 75%, #12090466),
     linear-gradient(90deg, #180d0780, #1d100937 40%, transparent 65%);
 }
-header, nav, nav a, summary, .controls, .counter, .enter, .locations, .region-card, h2, .eyebrow {
+header, nav, nav a, summary, .controls, .counter, .enter, .locations, .region-card, #region-title, .eyebrow {
   display: flex;
   align-items: center;
 }
@@ -103,13 +103,8 @@ h1 span { display: block }
 .counter { font: 15px Georgia,serif; letter-spacing: .06em; gap: 15px; margin-left: 13px; color: #e3d6c7bd; font-variant-numeric: lining-nums tabular-nums }
 .counter span { color: #fff9ed }
 .track { height: 1px; width: clamp(78px,7.4vw,144px); background: #fff9ed59 }
-.track::after { display:block; content:""; background: var(--gold); height: 2px; width: 33.333%; transform: translateY(-.5px) translateX(var(--offset, 0%)); transition: transform .45s ease }
-.seal {
-  position: absolute; width: clamp(96px, 8.2vw, 146px); height: auto; right: 4.5%; bottom: 5%;
-  transform: rotate(12deg); pointer-events: none;
-  border-radius: 50%; background: #221109ad; border: 1px solid #f9e7bf6e;
-  padding: 3px;
-}
+.track::after { display:block; content:""; background: var(--gold); height: 2px; width: 25%; transform: translateY(-.5px) translateX(var(--offset, 0%)); transition: transform .45s ease }
+
 
 /* The illustrated links stay usable with scripting disabled. */
 .regions {
@@ -120,13 +115,13 @@ h1 span { display: block }
   align-content: center;
   row-gap: clamp(26px,3.8svh,55px);
 }
-h2 {
+#region-title {
   justify-content: center; gap: 16px;
   font: 11px/1.5 Arial,sans-serif; letter-spacing: .21em; color: #815a3c;
 }
-h2::before, h2::after { content: ""; width: 62px; height: 1px; background: var(--rule); margin: 0 5px }
-h2 span { font: 15px/1.5 var(--sans); letter-spacing: .2em; color: #624432 }
-h2 i { height: 4px; width: 4px; background: #b08a5d; transform: rotate(45deg) }
+#region-title::before, #region-title::after { content: ""; width: 62px; height: 1px; background: var(--rule); margin: 0 5px }
+#region-title span { font: 15px/1.5 var(--sans); letter-spacing: .2em; color: #624432 }
+#region-title i { height: 4px; width: 4px; background: #b08a5d; transform: rotate(45deg) }
 .locations { width: min(100%, 1440px); margin-inline: auto }
 .region-card {
   width: 50%; gap: clamp(18px,2.15vw,40px); padding-right: min(4.1vw,75px);
@@ -195,11 +190,11 @@ h3 span { color: var(--copper); margin-inline: -.13em }
   .controls button { width: 39px; height: 39px }
   .counter { font-size: 13px; gap: 10px; margin-left: 8px }
   .track { width: 64px }
-  .seal { width: 70px; bottom: 12px; right: 5vw; padding: 1px }
+
   .menu .market { display: none }
-  h2 { font-size: 9px; gap: 11px; letter-spacing: .17em }
-  h2::before, h2::after { flex: 1; margin: 0 }
-  h2 span { font-size: 13px }
+  #region-title { font-size: 9px; gap: 11px; letter-spacing: .17em }
+  #region-title::before, #region-title::after { flex: 1; margin: 0 }
+  #region-title span { font-size: 13px }
   .regions { padding-block: 24px 13px; row-gap: 6px; min-height: 0 }
   .locations { display: block; max-width: 470px }
   .region-card, .region-card + .region-card { flex-wrap: nowrap; justify-content: flex-start; width: 100%; gap: 5%; padding: 20px 0; border: 0 }
@@ -223,3 +218,72 @@ h3 span { color: var(--copper); margin-inline: -.13em }
 @media (prefers-reduced-motion: reduce) {
   * , *::after { transition: none !important }
 }
+
+/* Mountain cover and field notes */
+html { scroll-behavior: smooth }
+.wordmark { position: relative; padding-left: 1.55em }
+.wordmark::before {
+  content: ""; position: absolute; left: -.2em; width: 1.55em; height: 100%;
+  background: #eed4ae; mask: url(sprig.svg) center / contain no-repeat;
+}
+nav, .copy { text-shadow: 0 2px 10px #24140e66 }
+.locale { text-shadow: none }
+.explore {
+  position: absolute; right: var(--gutter); bottom: 6%; color: var(--paper);
+  display: flex; align-items: center; gap: 18px; padding: 10px 18px;
+  font-size: 14px; border: 1px solid #fff7e790; background: #2b190fc7; letter-spacing: .09em;
+  transition: background .25s;
+}
+.explore:hover { background: #25150c }
+.explore svg { transform: rotate(90deg) }
+.regions { background: linear-gradient(100deg,#f3ecdf77,transparent 40%,#f4ecdf77) }
+.guide { padding: clamp(58px,6.5vw,108px) var(--gutter); background: #ede6d8; border-block: 1px solid var(--rule) }
+.guide-head, .plates { max-width: 1440px; margin-inline: auto }
+.guide-head .eyebrow { color: #835232 }
+.guide h2, .invitation h2 { margin: 12px 0 0; font: 500 clamp(30px,3.1vw,50px)/1.45 var(--serif); letter-spacing: .045em }
+.plates { margin-top: 38px; display: grid; grid-template-columns: repeat(4,1fr); gap: clamp(15px,1.7vw,32px) }
+.plates a { background: var(--paper); padding: clamp(18px,2.1vw,34px); display: flex; flex-direction: column; box-shadow: 0 2px 5px #462e1e09 }
+.plates small { font: 11px Arial,sans-serif; letter-spacing: .17em; color: #895739 }
+.plates img { width: 85%; align-self: center; height: auto; mix-blend-mode: multiply; margin: 14% 0 10%; transition: transform .4s }
+.plates a:hover img { transform: scale(1.07) rotate(-3deg) }
+.plates h3 { font-size: clamp(22px,1.85vw,32px) }
+.plates p { font-size: 14px; line-height: 1.9; color: #736158; margin-bottom: 24px }
+.plates a > span, .story-links a, footer a { display: flex; align-items: center; gap: 14px; min-height: 42px }
+.plates a > span { margin-top: auto; padding-top: 14px; justify-content: space-between; border-top: 1px solid var(--rule); font-size: 13px; color: #722e28 }
+.invitation {
+  background: linear-gradient(90deg,#152015cc,transparent), url(cherries.webp) 60% center / cover #192216;
+  padding: clamp(65px,8vw,125px) var(--gutter); color: var(--paper)
+}
+.invitation > div { max-width: 1440px; margin: auto }
+.invitation h2 { margin: 15px 0 }
+.invitation p:not(.eyebrow) { line-height: 1.85; color: #f8e9d2; text-wrap: pretty; max-width: 34em }
+.story-links { margin-top: 32px; display: flex; gap: 30px; flex-wrap: wrap }
+.story-links a { border-bottom: 1px solid #e5c89f; font-size: 14px }
+.story-links a:hover { color: var(--gold) }
+footer { display: flex; align-items: center; justify-content: space-between; padding: 20px var(--gutter); font: 11px Arial,sans-serif; letter-spacing: .12em }
+footer a { font: 14px var(--sans) }
+footer svg { transform: rotate(-90deg) }
+@media(max-width:960px) {
+  nav .guide-link { display: none }
+  .plates { grid-template-columns: 1fr 1fr }
+  .plates img { max-width: 200px }
+  .wordmark { padding-left: 1.4em }
+}
+@media(max-width:700px) {
+  .wordmark { padding: 0 }
+  .wordmark::before, .explore { display: none }
+  .scenes img:first-child { height: 68%; object-position: 84% center }
+  .scenes::after { background: linear-gradient(#160c07 33%,#160c07e6 36%,#160c0769 53%,transparent 68%,#170b0414 82%,#130802d9),linear-gradient(90deg,#170a0655,transparent 90%) }
+  .guide h2, .invitation h2 { font-size: 7vw }
+  .guide { padding-block: 44px }
+  .plates { margin-top: 25px; gap: 10px }
+  .plates a { padding: clamp(11px,3.5vw,21px) }
+  .plates h3 { font-size: clamp(17px,4.6vw,23px); letter-spacing: .01em }
+  .plates small { font-size: 9px; letter-spacing: .09em }
+  .plates p { font-size: 13px; margin-bottom: 15px; line-height: 1.65 }
+  .invitation { background-image: linear-gradient(90deg,#14200fee,#1c150b80),url(cherries.webp) }
+  .story-links { gap: 20px }
+  footer { font-size: 9px; letter-spacing: .03em }
+  footer a { font-size: 13px; gap: 6px }
+}
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior: auto } .plates img, .explore { transition: none } }

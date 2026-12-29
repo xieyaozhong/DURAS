@@ -39,8 +39,8 @@
 [開啟商品後台](https://xieyaozhong.github.io/DURAS/admin/)（手機、電腦皆可）。可切換台灣站／大陸站，在熟豆、生豆代烘、耳掛分類中新增、編輯、排序、下架或刪除商品。商品圖片可選：
 
 - **實拍照片**：在瀏覽器內縮小為最長 1400px 的 JPG，並移除拍攝地點等 EXIF 資訊後上傳到 `tw/assets/products/` 或 `cn/assets/products/`。
-- **內建圖示**：13 款原創線條圖示，定義在 `shared/product-icons.js`。
-- **品牌標籤**：搭配風味插畫的 DURAS 標籤樣式（舊商品的預設）。
+- **內建圖示**：在商品編輯器選「內建圖示」，可依水彩插畫、風味與植物、產地與器具、禮品與服務篩選。兩站共用 37 款 SVG 線條圖示與 27 張水彩插畫，定義在 `shared/product-icons.js`。
+- **品牌標籤**：預設依品項或風味配圖，可切換 DURAS 獨樂思或 L.J.H DURAS 龙津壕。兩站的插畫與 11 張咖啡情境圖放在 `shared/collection/`。
 
 手機上輸入：
 

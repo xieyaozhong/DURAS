@@ -42,9 +42,12 @@
   const strings = document.querySelectorAll('[data-cn]');
   strings.forEach(node => { node.dataset.tw = node.textContent; });
 
+  const localLinks = document.querySelectorAll('[data-alternate]');
+  localLinks.forEach(link => { link.dataset.default = link.getAttribute('href'); });
   function setLanguage(lang) {
     const cn = lang === 'zh-Hans';
     document.documentElement.lang = lang;
+    localLinks.forEach(link => { link.href = cn ? link.dataset.alternate : link.dataset.default; });
     strings.forEach(node => { node.textContent = cn ? node.dataset.cn : node.dataset.tw; });
     locale.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button.lang === lang));
     langControl.setAttribute('aria-label', cn ? '切换语言，当前为简体中文' : '切換語言，目前為繁體中文');

@@ -37,7 +37,11 @@ const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v
 const OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1', VIEW_KEY = 'duras-admin-view-v1', DRAFT_KEY = 'duras-admin-drafts-v1';
 const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1';
 const safeImage = s => typeof s === 'string' && /^assets\/products\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(s) && !s.includes('..') ? s : '';
-const iconSvg = key => ICONS[key] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ICONS[key].svg}</svg>` : '';
+function iconPreview(key) {
+  const item = ICONS[key];
+  if (item?.art) return `<img class="library-art" width="44" height="44" src="../shared/collection/${item.art}.webp" alt="" loading="lazy">`;
+  return item?.svg ? `<svg viewBox="0 0 64 64" aria-hidden="true">${item.svg}</svg>` : '';
+}
 const fmt = n => Number(n).toLocaleString('zh-TW');
 const phone = matchMedia('(max-width:640px),(max-height:500px) and (pointer:coarse)');
 // 在 LINE、微信等 App 裡打開網頁時，登入與草稿不會跟手機的瀏覽器共用，也可能不保留
@@ -465,7 +469,7 @@ function setPrice(p, cat, i, value) {
 function thumb(region, p) {
   const photo = safeImage(p.image);
   if (photo) return `<span class="thumb"><img src="${esc(imageUrl(region, photo))}" alt="" loading="lazy"></span>`;
-  if (ICONS[p.icon]) return `<span class="thumb">${iconSvg(p.icon)}</span>`;
+  if (ICONS[p.icon]) return `<span class="thumb">${iconPreview(p.icon)}</span>`;
   if (brandOf(region, p) === 'ljh') return '<span class="thumb label ljh"><img src="../shared/brand-ljh.webp" alt="" loading="lazy"></span>';
   return '<span class="thumb label">DURAS<i></i></span>';
 }
@@ -642,6 +646,20 @@ function refreshRemoveButtons() {
   }
 }
 
+function iconGroup(key) {
+  if (ICONS[key]?.art) return 'art';
+  if (['flower','citrus','cocoa','honey','leaf','berries','stonefruit','almond','cherry','branch'].includes(key)) return 'taste';
+  if (['coffee-list','globe','events','message','handset','parcel','gift','ribbon','chocolate','book'].includes(key)) return 'service';
+  return 'brew';
+}
+function renderLibrary() {
+  const grid = $('#icon-grid');
+  const group = $('#icon-group').value;
+  const options = Object.entries(ICONS).filter(([key]) => group === 'all' || iconGroup(key) === group);
+  grid.innerHTML = options.map(([key, item]) => `<button type="button" role="radio" data-icon="${esc(key)}" aria-checked="${key === edit.icon}">${iconPreview(key)}<span>${esc(item[edit.region] || item.tw)}</span></button>`).join('');
+  $('#library-count').textContent = options.length + ' 款';
+}
+$('#icon-group').addEventListener('change', renderLibrary);
 function renderImagePanels() {
   const mode = edit.imageMode;
   $$('input[name=imageMode]').forEach(r => { r.checked = r.value === mode; });
@@ -652,7 +670,7 @@ function renderImagePanels() {
   $('#image-now').innerHTML = thumb(edit.region, {image: mode === 'photo' ? photo : '', icon: mode === 'icon' ? edit.icon : '', labelBrand: edit.labelBrand});
   $('#image-mode-text').textContent = mode === 'photo' ? photo ? '實拍照片' : '還沒選照片' : mode === 'icon' ? `內建圖示：${ICONS[edit.icon] ? ICONS[edit.icon].tw : ''}` : `品牌標籤：${edit.labelBrand === 'ljh' ? 'L.J.H DURAS 龙津壕' : 'DURAS 獨樂思'}`;
   $('#photo-preview').innerHTML = photo ? `<img src="${esc(imageUrl(edit.region, photo))}" alt="商品照片預覽">` : '<span>尚未選擇照片</span>';
-  $('#icon-grid').innerHTML = Object.entries(ICONS).map(([key, icon]) => `<button type="button" role="radio" data-icon="${esc(key)}" aria-checked="${key === edit.icon}">${iconSvg(key)}<span>${esc(icon.tw)}</span></button>`).join('');
+  if (mode === 'icon') renderLibrary();
 }
 
 function renderChips() {
@@ -780,6 +798,7 @@ function openEditor(id, resume) {
   $('#spec-hint').textContent = `價格留空，官網會顯示「${REGIONS[region].inquiry}」。有兩種以上包裝時，第一種會顯示在卡片上。`;
   $('#delete-product').hidden = edit.isNew;
   $('#editor-error').hidden = true;
+  $('#icon-group').value = 'all';
   fillEditor(base);
   edit.snapshot = JSON.stringify(readForm(true).product);
   if (resume) { Object.assign(edit, resume.form); fillEditor(resume.product); if (resume.product.name === '商品名稱' && edit.isNew) $('#f-name').value = ''; }
@@ -1628,6 +1647,7 @@ document.addEventListener('click', event => {
   if (el.dataset.icon && edit) {
     edit.icon = el.dataset.icon;
     renderImagePanels();
+    $('#icon-grid [aria-checked="true"]')?.focus({preventScroll: true});
     schedulePreview();
     return;
   }
