@@ -46,6 +46,16 @@
 
 社群入口預留台灣 11 個、大陸 12 個，未提供帳號的入口標示即將開放。台灣站的 LINE 官方帳號 `@688qnldb` 已啟用：社群匯聚、聯絡我們、首頁、頁尾、手機快捷列與品牌故事頁都有入口，詢價清單和聯絡表單整理好的內容可按「用 LINE 傳送」帶進對話（同時複製一份）。LINE 的帳號 ID、網址與 QR Code 在 `tw/site-config.js` 的 line 平台（`handle`、`url`、`qr`），QR Code 圖檔是 `tw/assets/line-qr.svg`，更換帳號時三者與 `tw/*.html` 的 JSON-LD `sameAs`、`our-story/index.html` 頁尾連結要一起改。沒有假帳號或自動同步貼文。詢價內容由訪客確認後自行聯繫，不自動寄送；付款素材不等同線上收款或訂單系統。
 
+### 動態效果
+
+- **活照片**（`shared/living-photo.js`）：入口輪播、兩站首頁大圖與內頁橫幅的照片會動。豆子一直傾瀉、熱氣上升、枝葉輕搖、光線裡有塵埃。畫面仍是原本的照片，疊在同一個位置。
+- **一支豆子，一扇窗**（`shared/flavor-window.js`，兩站首頁）：把豆單上的風味詞變成彩繪玻璃圓窗，一種風味一種圖案。換豆子時玻璃碎開再拼成新的窗，陽光穿過玻璃照在吧台和咖啡上；捲動、移動滑鼠或左右滑動，陽光會跟著走。內容讀取 `catalog.js` 的 `roasted`，後台上架、下架或改風味，窗會自動更新。
+
+兩者都不用外部套件，在大陸也能正常顯示。捲到看不見就停止，裝置跟不上會自動降低解析度。瀏覽器不支援 WebGL2 時，照片維持原樣、窗改成平面圖；訪客開了「減少動態效果」時，照片不動、窗是靜止的。
+
+- **換照片**：照片哪裡會動，記在 `shared/living/` 的 `*-motion.webp`（紅、綠是流動的方向與快慢，128 是不動；藍是搖晃的幅度），設定在 `living-photo.js` 開頭的 `PHOTOS`，用檔名對應。換成沒有設定的照片時，會當成一般照片顯示。`roast-plate.webp` 是把空中的豆子修掉的背景，落下的豆子是即時畫上去的。
+- **風味與圖案的對應**：在 `shared/flavor-glass.js` 開頭的 `KINDS`，由上往下比對。沒有對應到的詞用咖啡豆圖案。每扇窗最多用前六個風味。
+
 ## 商品後台
 
 [開啟商品後台](https://xieyaozhong.github.io/DURAS/admin/)（手機、電腦皆可）。可切換台灣站／大陸站，在熟豆、生豆代烘、到港生豆、耳掛分類中新增、編輯、排序、下架或刪除商品。商品圖片可選：
@@ -194,6 +204,9 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 |---|---|
 | `index.html`、`shared/portal.css`、`shared/portal.js` | 地區入口、手動輪播與繁簡切換 |
 | `shared/roastery.css` | 兩地區公開頁面及後台商品預覽的共用樣式 |
+| `shared/experience.js`、`shared/experience.css` | 兩步找咖啡、收藏與共用互動 |
+| `shared/living-photo.js`、`shared/living/` | 活照片與它的動態地圖 |
+| `shared/flavor-window.js`、`shared/flavor-glass.js`、`shared/flavor-window.css` | 首頁的風味玻璃窗：場景、玻璃圖樣、版面 |
 | `tw/`、`cn/` | 繁體／簡體網站 |
 | 各站 `site-config.js` | 公司、聯絡方式、社群連結、跨站入口 |
 | 各站 `catalog.js` | 豆單、規格、參考價格 |

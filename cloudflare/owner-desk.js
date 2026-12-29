@@ -27,7 +27,7 @@
 //   /owner/photo     登入中 {data}                     → {sha}
 //   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove} → {sha}
 //   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove|term|extend, …}
-//   /owner/ping      試試看連不連得到
+//   /owner/ping      試試看連不連得到。經過 /box 而且帶著登入 cookie 時多回 kept: true，用來確認轉送的主機有把 cookie 送過來
 //   /owner/key       → {key} 加密信封用的公鑰
 //   /box             加密信封：裡面是上面任何一個，或 /token、/refresh
 //
@@ -93,7 +93,7 @@ export class OwnerDesk extends DurableObject {
   async run(url, input, bearer, ip, passed = '', kept = '') {
     const ok = data => ({status: 200, data}), path = url.replace(/^\/owner\//, ''), stay = input.stay !== false;
     const signed = data => ({status: 200, data, ...(input.keep === true && stay ? {cookie: [data.token || bearer, data.until]} : {})});
-    if (path === 'ping') return ok({ok: true});
+    if (path === 'ping') return ok({ok: true, ...(kept ? {kept: true} : {})});
     if (path === 'key') return ok({key: (await this.lock()).pub});
     if (path === 'login') return signed(await this.login(input, ip, passed));
     if (path === 'google') return signed(await this.viaGoogle(input));

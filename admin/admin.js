@@ -515,7 +515,7 @@ function swapPending(region, html) {
 }
 function previewDoc(region, page, body, css = '') {
   const base = new URL(`../${region}/`, location.href).href;
-  return `<!doctype html><html lang="${REGIONS[region].lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}" target="_blank"><link rel="stylesheet" href="site.css"><link rel="stylesheet" href="premium.css"><link rel="stylesheet" href="../shared/roastery.css"><style>html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--paper)}a,button{pointer-events:none}${css}</style></head><body data-region="${region}" data-page="${page}">${body}</body></html>`;
+  return `<!doctype html><html lang="${REGIONS[region].lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}" target="_blank"><link rel="stylesheet" href="site.css"><link rel="stylesheet" href="premium.css"><link rel="stylesheet" href="../shared/roastery.css"><link rel="stylesheet" href="../shared/experience.css"><link rel="stylesheet" href="../shared/flavor-window.css"><style>html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--paper)}a,button{pointer-events:none}${css}</style></head><body data-region="${region}" data-page="${page}">${body}</body></html>`;
 }
 
 /* ---------- 畫面 ---------- */
@@ -1746,7 +1746,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229k'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229m'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }
