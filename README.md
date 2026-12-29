@@ -98,6 +98,12 @@ iPhone 的瀏覽器如果連續 7 天沒打開網站，會清掉網頁自己存�
 2. 建立用戶端，類型選「網頁應用程式」，在「已授權的 JavaScript 來源」加入這兩個網址（結尾沒有斜線）：`https://duras-login.onrender.com`、`https://xieyaozhong.github.io`。不必填重新導向 URI。
 3. 把用戶端 ID（結尾是 `.apps.googleusercontent.com`）同時填進 `admin/login-config.js` 的 `google` 和 `wrangler.toml` 的 `GOOGLE_CLIENT_ID`，兩個必須一樣。它不是機密；用戶端密鑰（Client secret）用不到，不要放進儲存庫。
 
+剛建立或改過來源網址，Google 要 5 分鐘到幾小時才會生效。想知道生效了沒，在官網和備用入口的任何一頁打開瀏覽器主控台執行下面這行，`200` 是可以用，`403` 是還沒生效或網址沒填對：
+
+```js
+fetch('https://accounts.google.com/gsi/status?client_id=' + '用戶端 ID', {credentials: 'omit'}).then(r => console.log(r.status))
+```
+
 - 後台只拿業主的 Email 和 Google 給每個帳號的固定代號，用來認人；不會讀取信箱、雲端硬碟等資料。這種用法不必送 Google 審查，應用程式停在「測試中」也能用。
 - 只有打開過設定連結、在那裡按了 Google 登入的帳號能進後台，其他 Google 帳號會被擋下。
 - 登入中繼（`cloudflare/google-id.js`）用 Google 的公鑰核對簽名、用戶端 ID、期限與一次性的亂數，權杖不會保存。

@@ -13,7 +13,7 @@ ALLOWED_ORIGIN = "https://xieyaozhong.github.io,https://duras-login.onrender.com
 GITHUB_CLIENT_ID = "Iv23limQrPWp3ozAubsi"
 GITHUB_REPO = "xieyaozhong/DURAS"
 # 業主用 Google 登入：Google 的用戶端 ID，跟 admin/login-config.js 的 google 要一樣。留空就是還沒開通
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "986784185224-0npfqcomjgl9jjsvq7fqmmihdga0eqdn.apps.googleusercontent.com"
 GITHUB_BRANCH = "main"
 
 # 業主帳號的資料（cloudflare/owner-desk.js）。部署時會自動建立，免費方案可用。
