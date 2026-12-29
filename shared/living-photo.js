@@ -111,8 +111,8 @@ function live(host, photos, whole) {
   }
   function frame(at) {
     raf = 0; if (dead || !alive || !visible) return; const gap = last ? at - last : 16; last = at; lag += Math.min(50, gap);
-    // 跟不上就降解析度，再不行就停下來，顯示原本的照片
-    if (drawn && gap < 250 && ++frames > 12) { slow = slow * .92 + gap * .08; if (frames > 50 && slow > 30) { if (scale > .55) { scale *= .8; frames = 0; slow = 16; measure(); lag = 99; } else if (slow > 70) { quit(); return; } } }
+    // 跟不上（每秒不到 26 格）就降解析度，再不行就停下來，顯示原本的照片。iPhone 省電模式固定每秒 30 格，不算跟不上
+    if (drawn && gap < 250 && ++frames > 12) { slow = slow * .92 + gap * .08; if (frames > 50 && slow > 38) { if (scale > .55) { scale *= .8; frames = 0; slow = 16; measure(); lag = 99; } else if (slow > 70) { quit(); return; } } }
     drawn = lag > 12; if (!drawn) { wake(); return; }
     const dt = lag / 1000; lag = 0; time += dt; hand.x += (hand.to - hand.x) * (1 - Math.exp(-dt * 2.6)); for (const l of layers) if (l.alpha < 1) l.alpha = Math.min(1, l.alpha + dt / .7); while (layers.length > 1 && layers[1].alpha >= 1) layers.shift();
     render(); wake();
