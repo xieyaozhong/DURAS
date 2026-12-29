@@ -1,39 +1,48 @@
-// 業主帳號：讓沒有 GitHub 的業主，用自己的帳號密碼登入商品後台並發布。
+// 業主帳號：讓沒有 GitHub 的業主，用 Google 帳號或自己的帳號密碼登入商品後台並發布。
 //
 // - 網站管理者（儲存庫擁有者，或有 admin 權限的 GitHub 帳號）在後台新增業主，得到一條只能用一次的設定連結。
-//   業主打開連結，自己設定帳號密碼；管理者看不到密碼。
+//   業主打開連結，按 Google 登入，或自己設定帳號密碼；管理者看不到密碼。
+// - 登入一次可以用多久由管理者決定，最長一年（term）。到期或管理者重設、移除後，要重新登入。
 // - 發布時由這裡代寫 GitHub，用的是管理者授權給這支程式的連線。業主的瀏覽器拿不到 GitHub 權杖。
 // - 每次發布都先檢查內容（owner-check.js）：只收商品資料、代烘費、商品照片與商品頁面。
 //
 // 資料放在 Durable Object（wrangler deploy 會自動建立，不必在 Cloudflare 手動設定）：
 //   link             代寫用的 GitHub 權杖，以 Client secret 衍生的金鑰加密
-//   owner:<id>       業主：稱呼、帳號、密碼雜湊（PBKDF2＋鹽）、設定連結的雜湊
+//   owner:<id>       業主：稱呼、帳號、密碼雜湊（PBKDF2＋鹽）、Google 帳號的代號與 Email、登入期限、設定連結的雜湊
 //   session:<雜湊>   登入中的裝置。只存雜湊，拿到資料庫也無法冒用
 //   strike:<誰>      猜錯密碼的次數（同一個網路、同一個帳號各算各的）
 //   photo:<sha>      剛上傳、等著發布的照片
 //   lock             加密信封（box.js）用的一對鑰匙，第一次用到時產生
 //
 // 端點（POST、JSON；需要登入的帶 Authorization: Bearer <登入碼>）：
-//   /owner/login     {account, password, stay}         → {token, name, account, until}
-//   /owner/invite    {token}                           → {name, account}
-//   /owner/setup     {token, account, password, stay}  → 同 login
-//   /owner/me        登入中                            → {name, account, until}
+//   /owner/login     {account, password, stay}         → {token, name, account, google, password, until}
+//   /owner/google    {credential, secret, stay}        → 同 login。credential 是 Google 的 ID 權杖，見 google-id.js
+//   /owner/invite    {token}                           → {name, account, ready}
+//   /owner/setup     {token, stay, account, password 或 credential, secret} → 同 login
+//   /owner/me        登入中                            → {name, account, google, password, until}
+//   /owner/add       登入中 {account, password 或 credential, secret} → 多加一種登入方式，回傳同 me
 //   /owner/logout    登入中
+//   /owner/back      只能經過 /box：用 cookie 找回登入 → 同 login，沒有就回 {}
 //   /owner/read      登入中 {path, raw}                → 讀官網儲存庫（公開內容）
 //   /owner/photo     登入中 {data}                     → {sha}
 //   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove} → {sha}
-//   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove, …}
+//   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove|term|extend, …}
 //   /owner/ping      試試看連不連得到
 //   /owner/key       → {key} 加密信封用的公鑰
 //   /box             加密信封：裡面是上面任何一個，或 /token、/refresh
+//
+// cookie：後台從備用入口的網址打開時（render.yaml），登入碼另外存一份在 cookie（login、google、setup、me 帶 keep: true）。
+// iPhone 的 Safari 連續 7 天沒打開網站，會清掉網頁自己存的資料，伺服器設定的 cookie 不會被清，登入才能保持到期限。
 
 import {DurableObject} from 'cloudflare:workers';
 import {exchange, signIn} from './github-token.js';
 import {newLock, loadLock, openBox} from './box.js';
+import {googleUser} from './google-id.js';
 import {REGIONS, PAGES, PHOTO, checkCatalog, checkPage, isPhoto} from './owner-check.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-const INVITE = 7 * DAY, STAY = 90 * DAY, VISIT = 12 * HOUR, ROUNDS = 100000;      // ROUNDS：Workers 允許的上限
+const VISIT = 12 * HOUR, ROUNDS = 100000;      // VISIT：沒勾選保持登入。ROUNDS：Workers 允許的上限
+const TERMS = [7, 30, 90, 180, 365], days = (v, fallback) => TERMS.includes(v) ? v : fallback;      // 登入期限與設定連結期限可以選的天數，最長一年
 const BODY_MAX = 7 * 1024 * 1024, PHOTO_MAX = 4 * 1024 * 1024, OWNERS_MAX = 20, DEVICES_MAX = 10;
 
 class Refuse extends Error {
@@ -50,7 +59,9 @@ async function stretch(password, salt) {
   const key = await crypto.subtle.importKey('raw', bytes(password), 'PBKDF2', false, ['deriveBits']);
   return b64(new Uint8Array(await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: unb64(salt), iterations: ROUNDS}, key, 256)));
 }
-const NOBODY = b64(new Uint8Array(16));
+const NOBODY = b64(new Uint8Array(16)), COOKIE = '__Secure-duras';
+const term = owner => days(owner.term, 365) * DAY;
+const about = (owner, until) => ({name: owner.name, account: owner.account, google: owner.google ? owner.google.email : '', password: !!owner.hash, until});
 
 // 帳號不分大小寫、全形半形；密碼把全形轉半形，手機輸入法打出來的才會一樣
 const cleanAccount = v => { const s = typeof v === 'string' ? v.normalize('NFKC').trim().toLowerCase() : ''; return /^[\p{L}\p{N}][\p{L}\p{N}._@+-]{1,39}$/u.test(s) ? s : ''; };
@@ -78,18 +89,22 @@ export class OwnerDesk extends DurableObject {
     } catch (err) { out = failed(err); }
     return new Response(out.text ?? JSON.stringify(out.data), {status: out.status, headers: {'Content-Type': out.type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
   }
-  // 回傳 {status, data} 或 {status, text, type}
-  async run(url, input, bearer, ip, passed = '') {
-    const ok = data => ({status: 200, data}), path = url.replace(/^\/owner\//, '');
+  // 回傳 {status, data} 或 {status, text, type}；cookie: [登入碼, 期限] 只有經過 /box 時才會設定
+  async run(url, input, bearer, ip, passed = '', kept = '') {
+    const ok = data => ({status: 200, data}), path = url.replace(/^\/owner\//, ''), stay = input.stay !== false;
+    const signed = data => ({status: 200, data, ...(input.keep === true && stay ? {cookie: [data.token || bearer, data.until]} : {})});
     if (path === 'ping') return ok({ok: true});
     if (path === 'key') return ok({key: (await this.lock()).pub});
-    if (path === 'login') return ok(await this.login(input, ip, passed));
-    if (path === 'invite') { const o = await this.invited(input.token); return ok({name: o.name, account: o.account || ''}); }
-    if (path === 'setup') return ok(await this.setup(input));
+    if (path === 'login') return signed(await this.login(input, ip, passed));
+    if (path === 'google') return signed(await this.viaGoogle(input));
+    if (path === 'invite') { const o = await this.invited(input.token); return ok({name: o.name, account: o.account || '', ready: !!(o.hash || o.google)}); }
+    if (path === 'setup') return signed(await this.setup(input));
+    if (path === 'back' && passed) { const me = kept && await this.who(kept).catch(() => null); return me ? ok({token: kept, ...about(me.owner, me.until)}) : {status: 200, data: {}, cookie: ['', 0]}; }
     if (path === 'admin') return ok(await this.admin(input, bearer));
     const me = await this.who(bearer);
-    if (path === 'me') return ok({name: me.owner.name, account: me.owner.account, until: me.until});
-    if (path === 'logout') { await this.db.delete(me.key); return ok({}); }
+    if (path === 'me') return me.stay ? signed(about(me.owner, me.until)) : ok(about(me.owner, me.until));
+    if (path === 'add') return ok(about(await this.add(input, me.owner.id), me.until));
+    if (path === 'logout') { await this.db.delete(me.key); return {status: 200, data: {}, cookie: ['', 0]}; }
     if (path === 'read') return this.read(input);
     if (path === 'photo') return ok(await this.photo(input));
     if (path === 'publish') return ok(await this.publish(input, me.owner));
@@ -113,15 +128,17 @@ export class OwnerDesk extends DurableObject {
       if (this.seen.size >= 5000) this.seen.clear();
       this.seen.add(box.id);
     } catch (err) { return Response.json({error: err instanceof Refuse ? err.code : 'bad_box'}, {status: err instanceof Refuse ? err.status : 400, headers: {'Cache-Control': 'no-store'}}); }
-    let out;
+    let out; const kept = (new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(request.headers.get('Cookie') || '') || [])[1] || '';
     try {
       const {path, token, body} = box.message || {}, url = typeof path === 'string' ? path : '';
       if (!body || typeof body !== 'object' || JSON.stringify(body).length > limit(url)) throw new Refuse(400, 'bad_request');
       if (url === '/token' || url === '/refresh') { const {status, ...data} = await signIn(this.env, url, body); out = {status, data}; }
-      else if (url.startsWith('/owner/')) out = await this.run(url, body, typeof token === 'string' ? token : '', ip, 'box ' + (request.headers.get('X-Forwarded-For') || ''));
+      else if (url.startsWith('/owner/')) out = await this.run(url, body, typeof token === 'string' ? token : '', ip, 'box ' + (request.headers.get('X-Forwarded-For') || ''), kept);
       else throw new Refuse(404, 'not_found');
     } catch (err) { out = failed(err); }
-    return new Response(await box.reply(JSON.stringify({status: out.status, text: out.text ?? JSON.stringify(out.data)})), {headers: {'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
+    const headers = new Headers({'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'});
+    if (out.cookie) headers.set('Set-Cookie', `${COOKIE}=${out.cookie[0]}; Path=/box; Max-Age=${Math.max(0, Math.floor((out.cookie[1] - Date.now()) / SECOND))}; Secure; HttpOnly; SameSite=Strict`);
+    return new Response(await box.reply(JSON.stringify({status: out.status, text: out.text ?? JSON.stringify(out.data)})), {headers});
   }
 
   /* ---------- 業主登入 ---------- */
@@ -135,11 +152,13 @@ export class OwnerDesk extends DurableObject {
     s.n++; s.at = now; s.until = s.n >= free ? now + Math.min(cap, 30 * SECOND * 2 ** Math.min(10, s.n - free)) : 0;
     await this.db.put('strike:' + key, s);
   }
+  // 不分來源，全部加起來每分鐘最多 60 次
+  calm() { const now = Date.now(); if (now - this.rush.at > MINUTE) this.rush = {at: now, n: 0}; if (++this.rush.n > 60) throw new Refuse(429, 'slow_down', {wait: 60}); }
   // passed：從加密信封來的。這時看到的 IP 是轉送的主機，大家共用，所以改用「它回報的來源＋帳號」分開算，免得業主互相影響；
   // 來源可以假造，因此另外限制全部加起來每分鐘的次數。真正擋住亂猜的是下面每個帳號的次數
   async login({account, password, stay}, ip, passed) {
     const name = cleanAccount(account), word = cleanPassword(password), net = passed ? `${ip} ${passed} ${name}` : ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;      // IPv6 同一戶會換號碼，只看前半
-    if (passed) { const now = Date.now(); if (now - this.rush.at > MINUTE) this.rush = {at: now, n: 0}; if (++this.rush.n > 60) throw new Refuse(429, 'slow_down', {wait: 60}); }
+    if (passed) this.calm();
     const owner = name ? (await this.owners()).find(o => o.account === name && o.hash) : null, here = 'ip:' + (await digest(net)).slice(0, 16), all = 'to:' + (owner ? owner.id : 'nobody');
     await this.attempt(here, 6, HOUR); await this.attempt(all, 40, 5 * MINUTE);      // 帳號被別人亂猜時，業主自己最多等 5 分鐘
     const hash = await stretch(word, owner ? owner.salt : NOBODY);          // 沒有這個帳號也算一次，看不出帳號存不存在
@@ -148,20 +167,20 @@ export class OwnerDesk extends DurableObject {
     return this.open(owner.id, stay);
   }
   async open(id, stay) {
-    const token = ticket(), key = 'session:' + await digest(token), now = Date.now(), until = now + (stay === false ? VISIT : STAY);
     const owner = await this.db.get('owner:' + id); if (!owner) throw new Refuse(401, 'signed_out');
+    const token = ticket(), key = 'session:' + await digest(token), now = Date.now(), until = now + (stay === false ? VISIT : term(owner));
     const mine = [...await this.db.list({prefix: 'session:'})].filter(([, s]) => s.owner === id).sort((a, b) => b[1].at - a[1].at), old = mine.slice(DEVICES_MAX - 1).map(([k]) => k);
     if (old.length) await this.db.delete(old);
     await this.db.put(key, {owner: id, at: now, until, stay: stay !== false});
     await this.save({...owner, lastLogin: now});
-    return {token, name: owner.name, account: owner.account, until};
+    return {token, ...about(owner, until)};
   }
   async who(token) {
-    const key = token ? 'session:' + await digest(token) : '', s = key && await this.db.get(key), now = Date.now();
-    const owner = s && s.until > now ? await this.db.get('owner:' + s.owner) : null;
-    if (!owner) throw new Refuse(401, 'signed_out');
-    if (s.stay && s.until - now < STAY - DAY) { s.until = now + STAY; s.at = now; await this.db.put(key, s); }      // 有在用就一直延長
-    return {key, owner, until: s.until};
+    const key = token ? 'session:' + await digest(token) : '', s = key && await this.db.get(key), owner = s ? await this.db.get('owner:' + s.owner) : null;
+    const until = owner && s.stay ? s.at + term(owner) : s ? s.until : 0;                   // 從登入那天算起；管理者改了期限，已經登入的裝置也跟著改
+    if (!owner || until <= Date.now()) throw new Refuse(401, 'signed_out');
+    if (until !== s.until) await this.db.put(key, {...s, until});
+    return {key, owner, until, stay: !!s.stay};
   }
   async kick(id) { const keys = [...await this.db.list({prefix: 'session:'})].filter(([, s]) => s.owner === id).map(([k]) => k); if (keys.length) await this.db.delete(keys); }
 
@@ -172,14 +191,44 @@ export class OwnerDesk extends DurableObject {
     if (!owner) throw new Refuse(410, 'invite_used');
     return owner;
   }
-  async setup({token, account, password, stay}) {
+  // 重新設定時，舊的登入和原本的登入方式全部失效，也解除猜錯太多次的限制
+  async setup(input) {
+    await this.invited(input.token);
+    const how = await this.way(input), owner = await this.invited(input.token); await this.free(how, owner.id);
+    await this.kick(owner.id); await this.db.delete('strike:to:' + owner.id);
+    await this.save({...owner, account: '', salt: '', hash: '', google: null, ...how, invite: null, since: owner.since || Date.now()});
+    return this.open(owner.id, input.stay);
+  }
+  // 登入中再加一種登入方式。已經有的不能在這裡換，要請管理者重設，免得撿到手機的人把帳號換成自己的
+  async add(input, id) {
+    const how = await this.way(input), owner = await this.db.get('owner:' + id); if (!owner) throw new Refuse(401, 'signed_out');
+    if (how.google ? owner.google : owner.hash) throw new Refuse(409, 'has_it');
+    await this.free(how, id); const next = {...owner, ...how}; await this.save(next); return next;
+  }
+  // 登入方式：Google 帳號，或帳號密碼
+  async way({account, password, credential, secret}) {
+    if (credential !== undefined) return {google: await this.google(credential, secret)};
     const name = cleanAccount(account), word = cleanPassword(password); if (!name) throw new Refuse(400, 'bad_account');
     const weak = weakPassword(word, name); if (weak) throw new Refuse(400, 'weak_password', {why: weak});
-    await this.invited(token);
-    const salt = b64(random(16)), hash = await stretch(word, salt), owner = await this.invited(token);
-    if ((await this.owners()).some(o => o.account === name && o.id !== owner.id)) throw new Refuse(409, 'account_taken');
-    await this.kick(owner.id); await this.db.delete('strike:to:' + owner.id);      // 重設密碼時，舊的登入全部失效，也解除猜錯太多次的限制
-    await this.save({...owner, account: name, salt, hash, invite: null, since: owner.since || Date.now()});
+    const salt = b64(random(16)); return {account: name, salt, hash: await stretch(word, salt)};
+  }
+  async free({account, google}, id) {
+    const others = (await this.owners()).filter(o => o.id !== id);
+    if (google && others.some(o => o.google && o.google.sub === google.sub)) throw new Refuse(409, 'google_taken');
+    if (account && others.some(o => o.account === account)) throw new Refuse(409, 'account_taken');
+  }
+
+  /* ---------- 用 Google 登入 ---------- */
+  async google(credential, secret) {
+    if (!this.env.GOOGLE_CLIENT_ID) throw new Refuse(400, 'google_off'); this.calm();
+    let user; try { user = await googleUser(this.env, credential, secret); } catch (err) { console.error(err && err.message); throw new Refuse(502, 'google_unavailable'); }
+    if (!user) throw new Refuse(401, 'bad_google');
+    return user;
+  }
+  async viaGoogle({credential, secret, stay}) {
+    const user = await this.google(credential, secret), owner = (await this.owners()).find(o => o.google && o.google.sub === user.sub);
+    if (!owner) throw new Refuse(403, 'google_unknown', {email: user.email});
+    if (owner.google.email !== user.email) await this.save({...owner, google: user});
     return this.open(owner.id, stay);
   }
 
@@ -202,7 +251,7 @@ export class OwnerDesk extends DurableObject {
   }
   async admin(input, bearer) {
     const boss = await this.boss(bearer), owner = typeof input.id === 'string' ? await this.db.get('owner:' + input.id) : null; let invite;
-    const welcome = async o => { const token = ticket(), until = Date.now() + INVITE; await this.save({...o, invite: {hash: await digest(token), until}}); invite = {token, until, id: o.id, name: o.name}; };
+    const welcome = async o => { const token = ticket(), until = Date.now() + 7 * DAY; await this.save({...o, invite: {hash: await digest(token), until}}); invite = {token, until, id: o.id, name: o.name}; };
     switch (input.action) {
       case 'list': break;
       case 'link': await this.link(input, boss); break;
@@ -211,16 +260,26 @@ export class OwnerDesk extends DurableObject {
         const name = cleanName(input.name); if (!name) throw new Refuse(400, 'bad_name');
         if (!await this.db.get('link')) throw new Refuse(409, 'not_linked');
         if ((await this.owners()).length >= OWNERS_MAX) throw new Refuse(409, 'too_many');
-        await welcome({id: ticket().slice(0, 12), name, account: '', at: Date.now()}); break;
+        await welcome({id: ticket().slice(0, 12), name, account: '', term: days(input.term, 365), at: Date.now()}); break;
       }
       case 'reset': if (!owner) throw new Refuse(404, 'no_owner'); await welcome(owner); break;
+      case 'extend': {                                                              // 設定連結可以用多久
+        if (!owner || !owner.invite) throw new Refuse(404, 'no_owner'); if (!TERMS.includes(input.days)) throw new Refuse(400, 'bad_request');
+        await this.save({...owner, invite: {...owner.invite, until: Date.now() + input.days * DAY}}); break;
+      }
+      case 'term': {                                                                // 登入一次可以用多久，已經登入的裝置一起改
+        if (!owner) throw new Refuse(404, 'no_owner'); if (!TERMS.includes(input.term)) throw new Refuse(400, 'bad_request');
+        await this.save({...owner, term: input.term});
+        for (const [k, s] of await this.db.list({prefix: 'session:'})) if (s.owner === owner.id && s.stay) await this.db.put(k, {...s, until: s.at + input.term * DAY});
+        break;
+      }
       case 'remove': if (!owner) throw new Refuse(404, 'no_owner'); await this.db.delete('owner:' + owner.id); await this.kick(owner.id); break;
       default: throw new Refuse(400, 'bad_request');
     }
     const link = await this.db.get('link');
     return {
       link: link ? {login: link.login, at: link.at, ok: !link.broken} : null, invite,
-      owners: (await this.owners()).map(o => ({id: o.id, name: o.name, account: o.account, ready: !!o.hash, at: o.at, inviteUntil: o.invite ? o.invite.until : 0, lastLogin: o.lastLogin || 0, lastPublish: o.lastPublish || 0}))
+      owners: (await this.owners()).map(o => ({id: o.id, name: o.name, account: o.account, google: o.google ? o.google.email : '', ready: !!(o.hash || o.google), term: days(o.term, 365), at: o.at, inviteUntil: o.invite ? o.invite.until : 0, lastLogin: o.lastLogin || 0, lastPublish: o.lastPublish || 0}))
     };
   }
 

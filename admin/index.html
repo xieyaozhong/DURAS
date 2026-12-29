@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#702b30">
 <title>商品後台｜DURAS</title>
 <link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
-<link rel="stylesheet" href="admin.css?v=20261229j">
+<link rel="stylesheet" href="admin.css?v=20261229k">
 <script defer src="../shared/product-icons.js"></script>
-<script defer src="../scripts/prerender-core.js?v=20261229j"></script>
-<script defer src="login-config.js?v=20261229j"></script>
-<script defer src="picks.js?v=20261229j"></script>
-<script defer src="admin.js?v=20261229j"></script>
+<script defer src="../scripts/prerender-core.js?v=20261229k"></script>
+<script defer src="login-config.js?v=20261229k"></script>
+<script defer src="picks.js?v=20261229k"></script>
+<script defer src="admin.js?v=20261229k"></script>
 </head>
 <body>
 <header class="top">
@@ -205,6 +205,13 @@
     <div id="account-connected" hidden>
       <p class="connected-as">已登入：<strong id="account-user"></strong></p>
       <p class="fine" id="account-method"></p>
+      <div id="ways" hidden>
+        <h3>登入方式</h3>
+        <div class="way"><b>Google</b><span id="way-google"></span></div>
+        <div class="google" id="add-google" hidden><div class="google-button"></div><p class="fine" hidden></p></div>
+        <div class="way"><b>帳號密碼</b><span id="way-password"></span><button type="button" class="text-button" id="add-password">設定</button></div>
+        <p class="fine" id="way-hint" hidden>Google 在大陸連不到。再設一組帳號密碼，在大陸換手機或重新登入時就能用。</p>
+      </div>
       <p class="fine" id="account-repo"></p>
       <div class="row-buttons"><button type="button" class="button outline" id="login-switch">換別的帳號</button><button type="button" class="button ghost" id="sign-out">登出</button></div>
       <button type="button" class="row-link" id="manage-owners" hidden><span><b>業主帳號</b><small>讓業主用自己的帳號密碼登入，不需要 GitHub</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
@@ -213,6 +220,7 @@
       <label><input type="radio" name="door" value="owner"><span>業主</span></label>
       <label><input type="radio" name="door" value="github"><span>網站管理者</span></label>
     </div>
+    <div class="google" id="owner-google" hidden><div class="google-button"></div><p class="fine" hidden></p><p class="or"><span>或用帳號密碼</span></p></div>
     <form id="owner-login" novalidate hidden>
       <label class="field"><span>帳號</span><input id="owner-account" name="username" maxlength="60" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <div class="field"><label for="owner-password"><span>密碼</span></label><div class="secret"><input id="owner-password" name="password" type="password" maxlength="200" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" data-peek="owner-password" aria-pressed="false">顯示</button></div></div>
@@ -272,12 +280,14 @@
     <div class="sheet-body">
       <p id="setup-hello"></p>
       <p class="notice-line" id="setup-warn" hidden></p>
+      <p class="form-error" id="setup-error" role="alert" hidden></p>
+      <div class="google" id="setup-google" hidden><div class="google-button"></div><p class="fine" hidden></p><p class="or"><span>或自己設定帳號密碼</span></p></div>
       <label class="field"><span>帳號</span><input id="setup-account" name="username" maxlength="60" placeholder="英文、數字或 Email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <div class="field"><label for="setup-password"><span>密碼</span></label><div class="secret"><input id="setup-password" name="password" type="password" maxlength="200" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" data-peek="setup-password" aria-pressed="false">顯示</button></div></div>
       <p class="fine">至少 8 個字，要有英文字母，再加上數字或符號。</p>
-      <p class="form-error" id="setup-error" role="alert" hidden></p>
       <button type="submit" class="button wide login-button" id="setup-submit">完成並登入</button>
-      <label class="check"><input type="checkbox" id="setup-stay" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
+      <label class="check" id="setup-stay-line"><input type="checkbox" id="setup-stay" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
+      <button type="button" class="text-button" id="setup-later" data-close hidden>先不用</button>
     </div>
   </form>
 </dialog>
