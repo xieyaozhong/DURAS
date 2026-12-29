@@ -9,23 +9,27 @@ const cn = document.documentElement.lang === 'zh-Hans', t = (tw, zh) => cn ? zh 
 const beans = (catalog.roasted || []).filter(p => p && !p.hidden && !p.soldOut && Array.isArray(p.notes) && p.notes.length);
 if (!beans.length) { section.hidden = true; return; }
 const $ = s => section.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)');
-const stage = $('.glass-stage'), view = $('.glass-view'), info = $('.glass-bean'), picker = $('.glass-picker');
+const stage = $('.glass-stage'), view = $('.glass-view'), lens = document.createElement('i'), info = $('.glass-bean'), picker = $('.glass-picker');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+lens.className = 'glass-lens'; view.append(lens);      // 窗畫在這個圓的位置（flavor-window.css 決定）；下面留給咖啡和照在吧台上的光
 
 /* ---------- 選豆 ---------- */
 let current = 0, scene = null;
 const paper = (bean, size) => { const c = document.createElement('canvas'); c.width = c.height = size; const notes = glass.draw(c.getContext('2d'), size, bean); return {canvas: c, notes}; };
 function describe() {
   const p = beans[current], {notes} = paper(p, 8), more = p.notes.slice(notes.length);
-  info.innerHTML = `<h3>${esc(p.name)}</h3><p class="glass-origin">${[p.origin, p.process, p.variety].filter(Boolean).map(esc).join('・')}</p>
+  info.innerHTML = `<h3${[...p.name].length > 8 ? ' class="long"' : ''}>${esc(p.name)}</h3><p class="glass-origin">${[p.origin, p.process, p.variety].filter(Boolean).map(esc).join('・')}</p>
     <ul>${notes.map(n => `<li><i style="background:${n.dot}"></i>${esc(n.text)}</li>`).join('')}${more.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
-    <a class="button light" href="coffee.html?bean=${encodeURIComponent(p.id)}" data-product="${esc(p.id)}">${t('看風味與規格', '看风味与规格')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>`;
+    <a class="button light" href="coffee.html?bean=${encodeURIComponent(p.id)}" data-product="${esc(p.id)}"><span>${t('看<i>風味與</i>規格', '看<i>风味与</i>规格')}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>`;
 }
 function choose(i, {scroll = true} = {}) {
   if (i === current) return;
   picker.children[current].setAttribute('aria-pressed', 'false'); current = i; const b = picker.children[i]; b.setAttribute('aria-pressed', 'true');
   if (scroll) picker.scrollTo({left: b.offsetLeft - (picker.clientWidth - b.offsetWidth) / 2, behavior: still.matches ? 'auto' : 'smooth'});
   describe(); if (scene) scene.show(beans[i]); else flat();
+  if (!scroll) return; const box = e => e && e.offsetHeight ? e.getBoundingClientRect() : null, head = box(document.querySelector('.header')), dock = box(document.querySelector('.mobile-dock'));      // 窗的上緣被標題列遮住時，捲到看得見整扇窗，但不能把選豆列推到底部按鈕後面
+  const hidden = (head ? head.bottom : 0) + 6 - lens.getBoundingClientRect().top, spare = (dock ? dock.top : innerHeight) - b.firstChild.getBoundingClientRect().bottom - 8, up = Math.min(hidden, spare); if (up > 14) scrollBy({top: -up, behavior: still.matches ? 'auto' : 'smooth'});
 }
 beans.forEach((p, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(i === current)); b.innerHTML = `<span></span><b>${esc(p.name)}</b>`;
@@ -35,7 +39,7 @@ info.addEventListener('click', e => { const a = e.target.closest('[data-product]
 describe(); section.classList.add('ready');
 
 // 沒有 WebGL2 時：平面的窗
-function flat() { const old = view.querySelector('canvas'), c = paper(beans[current], 900).canvas; if (old) old.replaceWith(c); else view.append(c); section.classList.add('is-flat'); }
+function flat() { const c = paper(beans[current], 900).canvas; lens.replaceChildren(c); section.classList.add('is-flat'); }
 
 /* ---------- 著色器 ---------- */
 // 世界座標：窗的半徑是 1，圓心在 (0, H, 0)，牆在 z = 0，吧台在 y = 0，鏡頭在 z = EZ 往牆看
@@ -213,14 +217,14 @@ function build() {
   let alive = false, dead = false, visible = false, seen = false, raf = 0, last = 0, time = 40, m = 1, intro = 0, dirty = true, next = null, scale = 1, slow = 0, frames = 0, dragging = null, lag = 16, drawn = false, moved = 0, count = 0;
   const sunAt = {a: .62, b: .98}, hand = {x: 0, y: 0, to: 0, up: 0}, box = {w: 0, h: 0, dpr: 1, cx: 0, cy: 0, r: 0};
   function measure() {
-    const s = section.getBoundingClientRect(), v = view.getBoundingClientRect(), w = Math.round(s.width), h = Math.round(s.height), phone = w < 700, cap = phone ? 2 : 1.5;
-    box.dpr = Math.min(devicePixelRatio || 1, cap) * scale; Object.assign(box, {w, h, cx: v.left - s.left + v.width / 2, cy: v.top - s.top + v.height / 2, r: Math.min(v.width, v.height) / 2 / 1.17});
+    const s = section.getBoundingClientRect(), v = lens.getBoundingClientRect(), w = Math.round(s.width), h = Math.round(s.height), phone = w < 700, cap = phone ? 2 : 1.5;
+    box.dpr = Math.min(devicePixelRatio || 1, cap) * scale; Object.assign(box, {w, h, cx: v.left - s.left + v.width / 2, cy: v.top - s.top + v.height / 2, r: v.width / 2 / 1.17});
     const W = Math.max(1, Math.round(w * box.dpr)), T = Math.max(1, Math.round(h * box.dpr)); if (canvas.width !== W || canvas.height !== T) { canvas.width = W; canvas.height = T; }
     const a = Math.max(1, Math.ceil(W / 3.2)), b = Math.max(1, Math.ceil(T / 3.2)); if (a !== lw || b !== lh) { lw = a; lh = b; if (light) { gl.deleteTexture(light); gl.deleteFramebuffer(lightTarget); } light = texture(lw, lh, null); lightTarget = target(light); }
     dirty = true;
   }
   function use(name, w, h, k = 1) {
-    const {p, u} = prog[name]; gl.useProgram(p); gl.uniform2f(u.uR, w, h); gl.uniform2f(u.uO, box.cx * box.dpr * k, (box.h - box.cy - box.r * (H - EY)) * box.dpr * k); gl.uniform1f(u.uF, box.r * EZ * box.dpr * k); gl.uniform1f(u.uT, time); gl.uniform1f(u.uSun, 1); gl.uniform3f(u.uS, sunAt.a, sunAt.b, -1); gl.uniform3f(u.uCup, box.w < 800 ? -.40 : -.70, 0, 1.06); gl.uniform1f(u.uM, m); gl.uniform1f(u.uIntro, intro);
+    const {p, u} = prog[name]; gl.useProgram(p); gl.uniform2f(u.uR, w, h); gl.uniform2f(u.uO, box.cx * box.dpr * k, (box.h - box.cy - box.r * (H - EY)) * box.dpr * k); gl.uniform1f(u.uF, box.r * EZ * box.dpr * k); gl.uniform1f(u.uT, time); gl.uniform1f(u.uSun, 1); gl.uniform3f(u.uS, sunAt.a, sunAt.b, -1); gl.uniform3f(u.uCup, ...(box.w > 800 ? [-.70, 0, 1.06] : [-.64, 0, .82])); gl.uniform1f(u.uM, m); gl.uniform1f(u.uIntro, intro);
     gl.uniform1i(u.uW, 0); gl.uniform1i(u.uN, 1); gl.uniform1i(u.uA, 2); gl.uniform1i(u.uB, 3); gl.uniform1i(u.uL, 4); if (u.uPx) gl.uniform1f(u.uPx, 11 * box.dpr); return u;
   }
   const put = ({v, n}, mode = gl.TRIANGLES) => { gl.bindVertexArray(v); gl.drawArrays(mode, 0, n); };
@@ -258,7 +262,7 @@ function build() {
   function quit() { dead = true; canvas.remove(); scene = null; section.classList.remove('lit'); flat(); }
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); quit(); });
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; wake(); }, {rootMargin: '40px'}).observe(section);
-  const wait = new IntersectionObserver(([e]) => { if (e.isIntersecting) { seen = true; wait.disconnect(); } }, {threshold: .55}); wait.observe(view);
+  const wait = new IntersectionObserver(([e]) => { if (e.isIntersecting) { seen = true; wait.disconnect(); } }, {threshold: .55}); wait.observe(lens);
   new ResizeObserver(() => { if (!alive || dead) return; measure(); aim(0); render(); wake(); }).observe(section);      // 改變大小會清空畫布，馬上重畫才不會閃
   document.addEventListener('visibilitychange', () => { last = 0; wake(); }); still.addEventListener('change', () => { if (m < 1) finish(); wake(); });
   section.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !dragging) { const r = section.getBoundingClientRect(); hand.to = ((e.clientX - r.left) / r.width - .5) * 1.1; hand.up = -((e.clientY - r.top) / r.height - .5); wake(); } });

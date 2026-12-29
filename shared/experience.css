@@ -102,6 +102,7 @@
 }
 .saved-open .ink-icon, .keep .ink-icon { width: 24px; height: 24px; stroke-width: 3 }
 .keep[aria-pressed=true] .ink-icon, .saved-open:has(b:not(:empty)) .ink-icon { fill: var(--claret) }
+.saved-open b:empty { display: none }
 .saved-open b:not(:empty) {
   position: absolute; top: 0; right: 0; min-width: 18px; padding-inline: 3px; font: 11px/18px var(--sans);
   color: white; background: var(--claret); border-radius: 12px;
