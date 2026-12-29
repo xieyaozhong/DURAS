@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 // Visitors still receive the interactive app; crawlers also receive meaningful HTML.
 // The same core runs in admin/ when staff publish products, so both paths write identical HTML.
 const require=createRequire(import.meta.url);
-const {PAGES,renderApp,inject}=require('./prerender-core.js');
+const {pagesFor,renderApp,inject}=require('./prerender-core.js');
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const run=(scripts,globals)=>{const context=vm.createContext({...globals,URL,Date,console});for(const code of scripts)vm.runInContext(code,context)};
 const icons=fs.readFileSync(path.join(root,'shared','product-icons.js'),'utf8');
@@ -19,10 +19,11 @@ for(const region of ['tw','cn']){
   catalog:fs.readFileSync(path.join(dist,'catalog.js'),'utf8'),
   icons
  };
- for(const name of PAGES){
+ const pages=pagesFor(region);
+ for(const name of pages){
   const {html}=renderApp(sources,name,run);
   const filename=path.join(dist,name+'.html');
   fs.writeFileSync(filename,inject(fs.readFileSync(filename,'utf8'),html,filename));
  }
- console.log(region+': '+PAGES.length+' pages prerendered');
+ console.log(region+': '+pages.length+' pages prerendered');
 }

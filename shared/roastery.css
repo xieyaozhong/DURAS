@@ -349,3 +349,113 @@ body { -webkit-font-smoothing: antialiased }
   .coffee-emblem .label-art, .coffee-emblem .product-icon, .reading-links a { transition: none }
   .coffee-visual:is(:hover,:focus-visible) :is(.label-art,.product-icon) { transform: none }
 }
+
+/* 生豆代烘：照店裡那張豆單的樣子，一條直線隔出每公斤的價格 */
+[data-page="roasting"] .page-head { --still: url("collection/roast.webp") }
+.category-tabs a { display: flex; align-items: center; gap: 10px; padding: 12px 16px; font-size: 14px; min-height: 46px; color: var(--ink) }
+.category-tabs a:hover { background: #eee6d8 }
+.roast-layout { display: grid; grid-template-columns: 250px minmax(0,1fr); gap: clamp(32px, 4.4vw, 70px); align-items: start }
+.roast-side { position: sticky; top: 122px }
+.roast-fee { border-block: 1px solid var(--line); border-top: 2px solid var(--wine); padding: 18px 0 14px }
+.roast-fee h2 { font: 15px/1.6 var(--sans); letter-spacing: .04em; margin: 0 }
+.roast-fee p { font: 400 52px/1.25 var(--serif); color: var(--wine); margin: 2px 0 0; font-variant-numeric: lining-nums }
+.roast-fee span { font-size: 19px; margin-left: 9px }
+.roast-note { font-size: 14px; line-height: 1.95; color: var(--muted); margin: 18px 0 24px }
+.roast-sheet { --buy: 150px; background: #fffdf8; border: 1px solid var(--line) }
+.roast-head { display: grid; grid-template-columns: minmax(0,1fr) var(--buy); align-items: end; color: var(--wine); border-bottom: 2px solid var(--wine) }
+.roast-head h2 { font: 400 27px/1.4 var(--serif); letter-spacing: .16em; margin: 0; padding: 24px 28px 15px }
+.roast-head span { text-align: center; font-size: 15px; letter-spacing: .1em; padding-bottom: 17px }
+.roast-list, .roast-mini { list-style: none; margin: 0; padding: 0 }
+.roast-row { display: grid; grid-template-columns: minmax(0,1fr) var(--buy) }
+.roast-row + .roast-row { border-top: 1px solid var(--line) }
+.roast-bean { padding: 20px 28px 21px }
+.roast-bean h3 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 11px; font: 500 22px/1.5 var(--serif); letter-spacing: .04em; margin: 0 }
+.roast-bean h3 span { font: 14px/1.5 var(--sans); letter-spacing: .02em; color: var(--muted); white-space: nowrap }
+.roast-mark { display: inline-block; font-size: 12px; line-height: 1.6; color: #80562f; border: 1px solid #c9a779; padding: 1px 9px; margin: 6px 0 2px }
+/* 隔線放在每一項的左邊外側，換行時最左邊的那條剛好被切掉 */
+.roast-spec { display: flex; flex-wrap: wrap; column-gap: 23px; overflow: hidden; font-size: 14px; line-height: 1.8; color: var(--muted); margin: 3px 0 0 }
+.roast-spec span { position: relative }
+.roast-spec span::before { content: ""; position: absolute; left: -12px; top: 50%; width: 1px; height: 11px; margin-top: -5px; background: #cdbda9 }
+.roast-notes { font-size: 15px; line-height: 1.8; color: var(--wine); margin: 6px 0 0; text-wrap: pretty }
+.roast-buy { border-left: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; text-align: center }
+.roast-price { margin: 0; white-space: nowrap }
+.roast-price b { font: 400 25px/1.3 var(--serif); font-variant-numeric: lining-nums }
+.roast-price b.ask { font-size: 17px }
+.roast-price small { font-size: 12px; color: var(--muted); margin-left: 2px }
+.roast-buy .roast-price small { display: block; margin: -2px 0 0 }
+.roast-add { min-height: 40px; padding: 0 18px; border: 1px solid #c7b299; color: var(--wine); font-size: 13px; transition: background .2s }
+.roast-add:hover { background: #f0e7da }
+.roast-add.on { border-color: transparent; background: #e8e9dc; color: #364633 }
+.roast-out { margin: 0; font-size: 13px; line-height: 1.6; color: #6c5d53 }
+.roast-row.is-out { background: #f7f2e8 }
+.is-out .roast-bean h3, .is-out .roast-notes, .is-out .roast-price b { color: #85766a }
+.roast-empty { padding: 34px 28px; color: var(--muted) }
+.roast-how { padding-top: 0 }
+.roast-how .steps { margin-top: 0 }
+.roast-how .step > img { width: clamp(116px,13vw,176px); height: auto; margin: 0 0 14px -8px; mix-blend-mode: multiply }
+.roast-more { padding-top: 0 }
+.roast-more .green-arrival { margin-bottom: 0 }
+/* 首頁的生豆代烘：左邊是烘豆機插畫與說明，右邊先看幾款 */
+.roast-band { padding-top: 0 }
+.roast-band > .wrap { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 6vw; align-items: center }
+.roast-intro { display: grid; grid-template-columns: clamp(150px,15vw,216px) minmax(0,1fr); column-gap: 30px; align-content: center }
+.roast-intro > img { grid-row: 1 / span 5; align-self: center; width: 100%; height: auto; mix-blend-mode: multiply }
+.roast-intro h2 { font: 400 clamp(30px,3vw,44px)/1.4 var(--serif); letter-spacing: .06em; margin: 10px 0 10px }
+.roast-intro p { font-size: 15px; line-height: 1.95; color: var(--muted); margin: 0 0 22px }
+.roast-intro .button { justify-self: start }
+.roast-mini { border-top: 1px solid #cbb89f }
+.roast-mini li { border-bottom: 1px solid var(--line) }
+.roast-mini a { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 14px 4px; transition: background .2s }
+.roast-mini a:hover { background: #f1eadd }
+.roast-mini strong { display: block; font: 500 20px/1.5 var(--serif); letter-spacing: .04em }
+.roast-mini span > small { font-size: 13px; color: var(--muted) }
+.roast-mini .roast-price b { font-size: 23px }
+@media (max-width: 1120px) {
+  .roast-layout { grid-template-columns: 210px minmax(0,1fr) }
+  .roast-sheet { --buy: 134px }
+}
+@media (min-width: 801px) and (max-width: 1020px) {
+  .roast-intro { grid-template-columns: minmax(0,1fr) }
+  .roast-intro > img { grid-row: auto; width: 128px; margin: 0 0 10px -8px }
+}
+@media (max-width: 800px) {
+  .category-tabs a { justify-content: center; gap: 6px; flex: 1; white-space: nowrap; font-size: 13px; padding-inline: 6px; border: 1px solid var(--line) }
+  .roast-layout { grid-template-columns: minmax(0,1fr); gap: 26px }
+  .roast-side { position: static }
+  .roast-fee { display: flex; justify-content: space-between; align-items: baseline; padding: 11px 0 9px }
+  .roast-fee p { font-size: 36px }
+  .roast-fee span { font-size: 16px }
+  .roast-note { margin: 13px 0 18px }
+  .roast-band > .wrap { grid-template-columns: minmax(0,1fr); gap: 30px }
+}
+@media (max-width: 600px) {
+  .category-tabs:has(a) { display: grid; grid-template-columns: 1fr 1fr }
+  .roast-side .button { width: 100%; justify-content: center }
+  .roast-sheet { --buy: 102px; margin-inline: -10px }
+  .roast-head h2 { font-size: 21px; letter-spacing: .1em; padding: 17px 14px 11px }
+  .roast-head span { font-size: 14px; padding-bottom: 13px }
+  .roast-bean { padding: 16px 14px 17px }
+  .roast-bean h3 { font-size: 20px; column-gap: 8px }
+  .roast-bean h3 span { font-size: 13px }
+  .roast-spec { font-size: 13px }
+  .roast-spec { column-gap: 17px }
+  .roast-spec span::before { left: -9px }
+  .roast-notes { font-size: 14px; line-height: 1.75 }
+  .roast-buy { padding: 16px 6px; gap: 9px }
+  .roast-price b { font-size: 20px }
+  .roast-add { min-height: 44px; padding: 0 12px }
+  .roast-how .steps { gap: 30px }
+  .roast-how .step { display: grid; grid-template-columns: 104px minmax(0,1fr); column-gap: 18px }
+  .roast-how .step > img { grid-row: 1 / span 3; width: 100%; margin: 0; align-self: center }
+  .roast-how .step h3 { margin: 4px 0 }
+  .roast-how .step p { margin: 0 }
+  .roast-intro { grid-template-columns: minmax(0,1fr) 112px; column-gap: 14px }
+  .roast-intro > img { grid-column: 2; grid-row: 1 / span 2 }
+  .roast-intro p, .roast-intro .button { grid-column: 1 / -1 }
+}
+@media (max-width: 369px) {
+  .roast-sheet { --buy: 92px }
+  .roast-head h2 { font-size: 19px; letter-spacing: .04em }
+  .roast-add { padding: 0 8px }
+  .roast-price b { font-size: 18px }
+}

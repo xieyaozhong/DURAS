@@ -9,12 +9,12 @@
 <meta name="theme-color" content="#702b30">
 <title>商品後台｜DURAS</title>
 <link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
-<link rel="stylesheet" href="admin.css?v=20261229g">
+<link rel="stylesheet" href="admin.css?v=20261229h">
 <script defer src="../shared/product-icons.js"></script>
-<script defer src="../scripts/prerender-core.js"></script>
-<script defer src="login-config.js?v=20261229g"></script>
-<script defer src="picks.js?v=20261229g"></script>
-<script defer src="admin.js?v=20261229g"></script>
+<script defer src="../scripts/prerender-core.js?v=20261229h"></script>
+<script defer src="login-config.js?v=20261229h"></script>
+<script defer src="picks.js?v=20261229h"></script>
+<script defer src="admin.js?v=20261229h"></script>
 </head>
 <body>
 <header class="top">
@@ -62,6 +62,7 @@
   </div>
   <p class="list-hint" id="list-hint"></p>
 
+  <label class="fee-line" id="fee-line" hidden><span>代烘費用＋包裝費</span><input id="fee-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="洽詢"><i>元</i></label>
   <p class="status-line" id="load-status" role="status">載入商品中⋯</p>
   <ul class="product-list" id="product-list" aria-live="polite"></ul>
   <div id="deleted-list"></div>
@@ -106,7 +107,7 @@
         <legend>風味</legend>
         <div class="chips" id="chips"><input id="chip-input" maxlength="60" placeholder="打字新增，或點下面的" aria-label="新增風味" enterkeyhint="done" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="chip-add" id="chip-add" hidden>加入</button></div>
         <div class="picks two" id="note-picks" role="group" aria-label="常用風味"></div>
-        <p class="fine">前三個會顯示在商品卡片上。可以一次貼上用「、」分開的多個風味。</p>
+        <p class="fine" id="notes-hint">前三個會顯示在商品卡片上。可以一次貼上用「、」分開的多個風味。</p>
       </fieldset>
 
       <fieldset class="block">
@@ -124,7 +125,7 @@
         </div>
         <details class="more-fields" id="more-fields">
           <summary>更多欄位</summary>
-          <label class="field"><span>卡片上的英文產地</span><input id="f-origin-en" maxlength="30" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="依產地自動帶入" enterkeyhint="next"></label>
+          <label class="field" id="origin-en-field"><span>卡片上的英文產地</span><input id="f-origin-en" maxlength="30" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="依產地自動帶入" enterkeyhint="next"></label>
           <label class="field" id="series-field"><span>系列</span><input id="f-series" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
         </details>
       </fieldset>
@@ -175,6 +176,7 @@
       </details>
 
       <div class="block visible-block">
+        <label class="switch" id="stock-field" hidden><input type="checkbox" id="f-stock" checked><span class="track" aria-hidden="true"></span><span>目前有貨<small>關閉後，官網會標「目前缺貨」並排到最後</small></span></label>
         <label class="switch"><input type="checkbox" id="f-visible" checked><span class="track" aria-hidden="true"></span><span>在官網顯示這個商品<small>關閉後資料會保留，只是官網看不到</small></span></label>
       </div>
 

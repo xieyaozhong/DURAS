@@ -15,7 +15,7 @@ const ICONS = window.DURAS_ICONS || {};
 const PR = window.DURAS_PRERENDER;
 
 const REGIONS = {
-  tw: {label: '台灣站', eyebrow: 'TAIWAN · 台灣站', currency: 'NT$', cats: ['roasted', 'green', 'drip'], inquiry: '台幣價格洽詢', lang: 'zh-Hant'},
+  tw: {label: '台灣站', eyebrow: 'TAIWAN · 台灣站', currency: 'NT$', cats: ['roasted', 'roasting', 'green', 'drip'], inquiry: '台幣價格洽詢', lang: 'zh-Hant'},
   cn: {label: '大陸站', eyebrow: 'MAINLAND · 大陸站', currency: '¥', cats: ['roasted', 'drip'], inquiry: '价格咨询', lang: 'zh-Hans'}
 };
 // 商品標籤預設品牌，要和 tw/site-config.js、cn/site-config.js 的 labelBrand 一致。
@@ -24,7 +24,8 @@ const BRANDS = ['duras', 'ljh'];
 const brandOf = (region, p) => BRANDS.includes(p.labelBrand) ? p.labelBrand : DEFAULT_BRAND[region];
 const CATS = {
   roasted: {label: '精品熟豆', key: 'roasted'},
-  green: {label: '生豆代烘', key: 'green'},
+  roasting: {label: '生豆代烘', key: 'roasting', page: 'roasting', pageName: '生豆代烘頁'},   // 每公斤一個價格，可以標缺貨；官網有自己的一頁
+  green: {label: '到港生豆', key: 'green'},
   drip: {label: '精品耳掛', key: 'dripBags'}
 };
 // 與 app.js 的 originEN 相同：這些產地網站會自動顯示英文，不必另存 originEn。
@@ -35,7 +36,7 @@ const NO_PICKS = {origin: [], process: [], variety: [], notes: [], weight: {}}, 
 const PHOTO_MAX = 1400, PHOTO_QUALITY = 0.85, MAX_FILE_BYTES = 30 * 1024 * 1024;
 const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1', USER_KEY = 'duras-admin-user-v1';
 const OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1', VIEW_KEY = 'duras-admin-view-v1', DRAFT_KEY = 'duras-admin-drafts-v1';
-const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1';
+const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1', ROUTE_KEY = 'duras-admin-route-v1';
 const safeImage = s => typeof s === 'string' && /^assets\/products\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(s) && !s.includes('..') ? s : '';
 function iconPreview(key) {
   const item = ICONS[key];
@@ -43,6 +44,8 @@ function iconPreview(key) {
   return item?.svg ? `<svg viewBox="0 0 64 64" aria-hidden="true">${item.svg}</svg>` : '';
 }
 const fmt = n => Number(n).toLocaleString('zh-TW');
+const feeOf = catalog => (catalog && catalog.roastingFee && catalog.roastingFee.amount) ?? null;      // 代烘費用＋包裝費
+const feeText = n => n == null ? '洽詢' : `${fmt(n)} 元`;
 const phone = matchMedia('(max-width:640px),(max-height:500px) and (pointer:coarse)');
 // 在 LINE、微信等 App 裡打開網頁時，登入與草稿不會跟手機的瀏覽器共用，也可能不保留
 const IN_APP = /\bLine\//i.test(navigator.userAgent) ? 'line' : /FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent) ? 'other' : '';
@@ -76,7 +79,8 @@ const LOGIN_CONFIG = (() => {
   const c = window.DURAS_ADMIN_LOGIN || {};
   const clientId = typeof c.clientId === 'string' ? c.clientId.trim() : '';
   const tokenProxy = typeof c.tokenProxy === 'string' ? c.tokenProxy.trim().replace(/\/+$/, '') : '';
-  return clientId && /^https:\/\//.test(tokenProxy) ? {clientId, tokenProxy, account: typeof c.account === 'string' ? c.account.trim() : ''} : null;
+  const entrance = typeof c.entrance === 'string' ? c.entrance.trim().replace(/\/+$/, '') : '', entranceKey = typeof c.entranceKey === 'string' ? c.entranceKey.trim() : '';
+  return clientId && /^https:\/\//.test(tokenProxy) ? {clientId, tokenProxy, account: typeof c.account === 'string' ? c.account.trim() : '', ...(/^https:\/\//.test(entrance) && /^[\w-]{87}$/.test(entranceKey) ? {entrance, entranceKey} : {})} : null;
 })();
 // 要用哪個 GitHub 帳號登入。登入成功會自動記住；空字串代表使用者刻意不指定
 const cleanAccount = value => {
@@ -163,6 +167,68 @@ const state = {
   previewSources: {},
   blessings: ''
 };
+
+/* ---------- 連到登入服務的兩條路 ---------- */
+// 平常直接連 Cloudflare（tokenProxy）。大陸連不到 workers.dev，這時改走備用入口（entrance，見 render.yaml）請它轉送。
+// 備用入口是別人的主機，所以內容先用登入服務的公鑰加密再交給它：它看不到帳號密碼，也改不了內容。格式見 cloudflare/box.js
+async function sealBox(message) {
+  const curve = {name: 'ECDH', namedCurve: 'P-256'}, enc = new TextEncoder(), raw = Uint8Array.from(atob(LOGIN_CONFIG.entranceKey.replace(/-/g, '+').replace(/_/g, '/') + '='), c => c.charCodeAt(0));
+  const mine = await crypto.subtle.generateKey(curve, false, ['deriveBits']), head = new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey));
+  const secret = await crypto.subtle.deriveBits({name: 'ECDH', public: await crypto.subtle.importKey('raw', raw, curve, false, [])}, mine.privateKey, 256);
+  const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']), salt = new Uint8Array([...head, ...raw]);
+  const key = (use, can) => crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('duras-box-1 ' + use)}, base, {name: 'AES-GCM', length: 256}, false, [can]);
+  const iv = crypto.getRandomValues(new Uint8Array(12)), answer = await key('answer', 'decrypt');
+  const text = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await key('ask', 'encrypt'), enc.encode(JSON.stringify(message))));
+  return {
+    body: new Blob([new Uint8Array([1]), head, iv, text], {type: 'text/plain'}),      // text/plain：瀏覽器才不會先多問一次 OPTIONS，轉送的主機不一定會回答
+    async open(buffer) { const u8 = new Uint8Array(buffer); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: u8.subarray(0, 12)}, answer, u8.subarray(12)))); }
+  };
+}
+const ROADS = {
+  // 不管回什麼狀態，有回應就是連得到
+  async direct(path, {token, body}, options) {
+    const plain = path === '/owner/ping';
+    const res = await fetch(LOGIN_CONFIG.tokenProxy + path, {...options, method: 'POST', cache: 'no-store', headers: plain ? {} : {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: JSON.stringify(body)});
+    return {status: res.status, text: await res.text()};
+  },
+  async entrance(path, {token, body}, options) {
+    const box = await sealBox({path, token, body}), res = await fetch(LOGIN_CONFIG.entrance + '/box', {...options, method: 'POST', cache: 'no-store', body: box.body});
+    if (!res.ok) throw new Error('entrance ' + res.status);               // 還沒開通，或金鑰換過
+    return box.open(await res.arrayBuffer());
+  }
+};
+const road = {
+  now: '', at: 0, finding: null,
+  async go(name, path, message, {ms, keepalive}) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
+    try { const got = await ROADS[name](path, message, {signal: stop.signal, keepalive}); this.at = Date.now(); return got; } finally { clearTimeout(timer); }
+  },
+  // 先試直接連；1.5 秒還沒回應就兩條一起試，誰先通就用誰。上次走備用入口的裝置，一開始就兩條一起試
+  find() {
+    if (!LOGIN_CONFIG.entrance) return Promise.resolve('direct');
+    let saved = '', done = false; try { saved = localStorage.getItem(ROUTE_KEY) || ''; } catch { /* 沒有紀錄 */ }
+    const hello = name => this.go(name, '/owner/ping', {body: {}}, {ms: 15000}).then(() => { done = true; return name; });
+    const first = hello('direct'), quiet = first.then(() => {}, () => {});
+    const second = Promise.race([quiet, sleep(saved === 'entrance' ? 0 : 1500)]).then(() => done ? first : hello('entrance'));
+    return Promise.any([first, second]).then(name => { try { localStorage.setItem(ROUTE_KEY, name); } catch { /* 下次再試 */ } return name; });
+  },
+  pick() {
+    if (this.now) return Promise.resolve(this.now);
+    if (!this.finding) this.finding = this.find().then(name => (this.now = name)).finally(() => { this.finding = null; });
+    return this.finding;
+  }
+};
+// 回傳 {status, text}；兩條路都連不到時丟出 network。again：連線斷掉可不可以換條路再送一次
+async function relay(path, {token = '', body = {}, again = true, ms = 25000, keepalive = false} = {}) {
+  for (let turn = 0; ; turn++) {
+    try { return await road.go(await road.pick(), path, {token, body}, {ms, keepalive}); }
+    catch { road.now = ''; if (!again || turn) throw new ApiError(0, '連不上登入服務，請確認網路後再試一次。', 'network'); }
+  }
+}
+// 換了網路，或離開一陣子才回來（例如出國落地），重新找一次路
+const lost = () => { road.now = ''; };
+window.addEventListener('online', lost);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - road.at > 10 * 60 * 1000) lost(); });
 
 /* ---------- GitHub API ---------- */
 class ApiError extends Error {
@@ -366,6 +432,7 @@ function showSynced() {
 // 發布時若網站資料已被別人更新，把「我的變更」逐項套用到最新版本上。
 function rebaseDraft(base, mine, remote) {
   const out = clone(remote);
+  if (feeOf(base) !== feeOf(mine) && out.roastingFee) out.roastingFee.amount = feeOf(mine);
   for (const {key} of Object.values(CATS)) {
     const b = base[key] || [], m = mine[key] || [];
     if (!b.length && !m.length) continue;
@@ -400,14 +467,15 @@ function diff(region) {
       const o = beforeById.get(p.id);
       if (!o) out.push({type: 'add', label: '新增', p, cat});
       else if (!same(o, p)) {
-        const onlyVisibility = same({...o, hidden: undefined}, {...p, hidden: undefined});
-        out.push(onlyVisibility ? {type: p.hidden ? 'hide' : 'show', label: p.hidden ? '下架' : '重新上架', p, cat} : {type: 'edit', label: '修改', p, cat});
+        const only = key => same({...o, [key]: undefined}, {...p, [key]: undefined});
+        out.push(only('hidden') ? {type: p.hidden ? 'hide' : 'show', label: p.hidden ? '下架' : '重新上架', p, cat} : only('soldOut') ? {type: 'stock', label: p.soldOut ? '標為缺貨' : '恢復供應', p, cat} : {type: 'edit', label: '修改', p, cat});
       }
     }
     for (const p of before) if (!afterById.has(p.id)) out.push({type: 'delete', label: '刪除', p, cat});
     const beforeOrder = before.map(p => p.id).filter(id => afterById.has(id));
     const afterOrder = after.map(p => p.id).filter(id => beforeById.has(id));
     if (!same(beforeOrder, afterOrder)) out.push({type: 'order', label: '排序', p: null, cat});
+    if (cat === 'roasting' && feeOf(d.catalog) !== feeOf(d.draft)) out.push({type: 'fee', label: '代烘費', p: null, cat, text: `${feeText(feeOf(d.catalog))}改成 ${feeText(feeOf(d.draft))}`});
   }
   return out;
 }
@@ -454,6 +522,7 @@ function draftList(region, cat) {
 }
 // 清單上可以直接改的價格：一般商品每種包裝一格，生豆每個公斤級距一格
 function priceFields(p, cat) {
+  if (cat === 'roasting') return [{label: '每公斤', value: p.price}];
   if (cat === 'green' && Array.isArray(p.tiers) && p.tiers.length) return p.tiers.map(t => ({label: `${fmt(t.minimumKg)} 公斤`, value: t.unitPrice}));
   return (p.variants && p.variants.length ? p.variants : [{weight: p.weight, price: p.price}]).map(s => ({label: s.weight || '價格', value: s.price}));
 }
@@ -494,18 +563,20 @@ function renderList() {
   const all = listItems(), originals = listItems('catalog');
   const q = state.query.trim().toLowerCase();
   const rows = all.map((p, i) => ({p, i})).filter(({p}) => !q || [p.name, p.origin, p.process, p.variety, p.series, ...(p.notes || [])].join(' ').toLowerCase().includes(q));
-  const name = p => esc(p.name || '未命名');
+  const name = p => esc(p.name || '未命名'), roast = state.category === 'roasting', fee = $('#fee-input');
+  $('#fee-line').hidden = !roast || !!q || state.sorting;
+  if (document.activeElement !== fee) { fee.value = feeOf(d.draft) ?? ''; fee.removeAttribute('aria-invalid'); }
   list.classList.toggle('sorting', state.sorting);
   list.innerHTML = rows.length ? rows.map(({p, i}) => {
     const fields = priceFields(p, state.category), meta = [p.origin, p.process, p.variety].filter(Boolean).map(esc).join('、');
-    return `<li class="item${p.hidden ? ' is-hidden' : ''}${fields.length > 1 ? ' multi' : ''}" data-row="${esc(p.id)}">
-      <button type="button" class="item-open" data-edit="${esc(p.id)}" aria-label="編輯 ${name(p)}">${thumb(state.region, p)}<span class="item-main"><strong>${name(p)}</strong><small>${meta || '還沒有資料'}</small><span class="badges">${badges(p, originals)}</span></span></button>
+    return `<li class="item${p.hidden ? ' is-hidden' : ''}${fields.length > 1 ? ' multi' : ''}${roast ? ' roast' : ''}${roast && p.soldOut ? ' is-out' : ''}" data-row="${esc(p.id)}">
+      <button type="button" class="item-open" data-edit="${esc(p.id)}" aria-label="編輯 ${name(p)}">${roast ? '' : thumb(state.region, p)}<span class="item-main"><strong>${name(p)}</strong><small>${meta || '還沒有資料'}</small><span class="badges">${badges(p, originals)}</span></span></button>
       ${state.sorting ? `<span class="order"><button type="button" data-move="-1" data-id="${esc(p.id)}" aria-label="${name(p)} 往前移" ${i === 0 ? 'disabled' : ''}>${ARROW_UP}</button><button type="button" data-move="1" data-id="${esc(p.id)}" aria-label="${name(p)} 往後移" ${i === all.length - 1 ? 'disabled' : ''}>${ARROW_DOWN}</button><span class="grip" data-grip aria-hidden="true">${GRIP}</span></span>`
-        : `<div class="item-prices">${fields.map((f, n) => `<label><span>${esc(f.label)}</span><input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-price="${n}" data-id="${esc(p.id)}" value="${esc(f.value ?? '')}" placeholder="${state.category === 'green' ? '' : '洽詢'}" aria-label="${name(p)} ${esc(f.label)} 的價格"></label>`).join('')}</div>`}
+        : `<div class="item-prices">${fields.map((f, n) => `<label><span>${esc(f.label)}</span><input inputmode="decimal" enterkeyhint="next" autocomplete="off" data-price="${n}" data-id="${esc(p.id)}" value="${esc(f.value ?? '')}" placeholder="${state.category === 'green' ? '' : '洽詢'}" aria-label="${name(p)} ${esc(f.label)} 的價格"></label>`).join('')}</div>${roast ? `<button type="button" class="stock" data-stock="${esc(p.id)}" aria-pressed="${!p.soldOut}" aria-label="${name(p)}：${p.soldOut ? '缺貨，按一下恢復供應' : '有貨，按一下標為缺貨'}">${p.soldOut ? '缺貨' : '有貨'}</button>` : ''}`}
     </li>`;
   }).join('') : `<li class="empty">${q ? '找不到符合的商品。' : '這個分類還沒有商品，按「新增」開始上架。'}</li>`;
   const cur = REGIONS[state.region].currency;
-  $('#list-hint').textContent = !rows.length || q ? '' : state.sorting ? '按住右邊的橫線拖曳，或按箭頭移動。' : state.category === 'green' ? `每公斤未稅價（${cur}）直接改，點名稱改其他資料` : `價格（${cur}）直接改，留空就是洽詢；點名稱改其他資料`;
+  $('#list-hint').textContent = !rows.length || q ? '' : state.sorting ? '按住右邊的橫線拖曳，或按箭頭移動。' : state.category === 'green' ? `每公斤未稅價（${cur}）直接改，點名稱改其他資料` : roast ? `每公斤價格（${cur}）直接改；按「有貨」就會變成缺貨` : `價格（${cur}）直接改，留空就是洽詢；點名稱改其他資料`;
   $('#sort-mode').setAttribute('aria-pressed', String(state.sorting));
   $('#sort-mode span').textContent = state.sorting ? '排好了' : '調整順序';
   $('#sort-mode').hidden = all.length < 2 || !!q;
@@ -553,7 +624,7 @@ function renderAccount() {
   $('#login-setup-hint').hidden = connected || !!LOGIN_CONFIG;
   $('#login-switch').hidden = !LOGIN_CONFIG || !!person;
   $('#manage-owners').hidden = !!person || !state.login || !state.isAdmin;
-  $('#account-method').textContent = person ? ownerStore.remembered() ? '這台裝置會保持登入，常用就不會到期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。' : !state.login ? '用 GitHub Token 連結。' : loginStore.remembered() ? '這台裝置會保持登入，半年內開過後台就會自動續期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。';
+  $('#account-method').textContent = person ? (ownerStore.remembered() ? '這台裝置會保持登入，常用就不會到期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。') + (road.now === 'entrance' ? '目前經由備用入口連線。' : '') : !state.login ? '用 GitHub Token 連結。' : loginStore.remembered() ? '這台裝置會保持登入，半年內開過後台就會自動續期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。';
   $('#account-user').textContent = person ? `${person.name}（帳號 ${person.account}）` : '@' + state.user;
   $('#account-repo').hidden = !!person;
   const {owner, repo} = state.settings;
@@ -575,7 +646,9 @@ function renderAll() {
   try { localStorage.setItem(VIEW_KEY, JSON.stringify({region, category: state.category})); } catch { /* ignore */ }
   $$('.region-switch button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === region)));
   $('#region-eyebrow').textContent = REGIONS[region].eyebrow;
-  $('#site-link').href = `../${region}/coffee.html`;
+  const {page = 'coffee', pageName = '精品咖啡頁'} = CATS[state.category];
+  $('#site-link').href = `../${region}/${page}.html`;
+  $('#site-link .wide').textContent = `開啟官網${pageName}`;
   renderTabs();
   renderList();
   renderBar();
@@ -617,7 +690,7 @@ const editor = $('#editor');
 
 function uniqueId(region, cat) {
   const taken = new Set(Object.values(CATS).flatMap(({key}) => (state.data[region].draft[key] || []).concat(state.data[region].catalog[key] || []).map(p => p.id)));
-  const prefix = `${region}-${cat === 'green' ? 'green-' : cat === 'drip' ? 'drip-' : ''}`;
+  const prefix = `${region}-${{green: 'green-', drip: 'drip-', roasting: 'roast-'}[cat] || ''}`;
   let id = prefix + Date.now().toString(36);
   while (taken.has(id)) id = prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   return id;
@@ -629,11 +702,11 @@ function newProduct(region, cat) {
       tiers: [{unitPrice: null, minimumKg: 1}, {unitPrice: null, minimumKg: 5}, {unitPrice: null, minimumKg: 30}],
       series: null, sourceNumber: null, batch: state.data[region].catalog.greenArrivalMonth || null, currency: 'TWD', taxIncluded: false};
   }
-  return {id, name: '', variety: null, process: null, origin: null, altitude: null, weight: cat === 'drip' ? '10 入' : '半磅', price: null, notes: []};
+  return {id, name: '', variety: null, process: null, origin: null, altitude: null, weight: {drip: '10 入', roasting: '公斤'}[cat] || '半磅', price: null, notes: []};
 }
 
 function specRow(region, spec = {}) {
-  return `<div class="spec-row"><label><span>包裝</span><input data-k="weight" value="${esc(spec.weight ?? '')}" maxlength="20" placeholder="半磅、100g" autocomplete="off" autocapitalize="none" enterkeyhint="next"></label><label><span>價格（${REGIONS[region].currency}）</span><input data-k="price" inputmode="decimal" value="${esc(spec.price ?? '')}" placeholder="留空＝洽詢" autocomplete="off" enterkeyhint="next"></label><button type="button" class="remove" data-remove-row aria-label="移除這種包裝">×</button><div class="picks" data-weights role="group" aria-label="常用包裝"></div></div>`;
+  return `<div class="spec-row"><label><span>包裝</span><input data-k="weight" value="${esc(spec.weight ?? '')}" maxlength="20" placeholder="半磅、100g" autocomplete="off" autocapitalize="none" enterkeyhint="next"></label><label><span>${edit && edit.cat === 'roasting' ? '每公斤價格' : '價格'}（${REGIONS[region].currency}）</span><input data-k="price" inputmode="decimal" value="${esc(spec.price ?? '')}" placeholder="留空＝洽詢" autocomplete="off" enterkeyhint="next"></label><button type="button" class="remove" data-remove-row aria-label="移除這種包裝">×</button><div class="picks" data-weights role="group" aria-label="常用包裝"></div></div>`;
 }
 function tierRow(region, tier = {}) {
   return `<div class="spec-row"><label><span>最低公斤數</span><input data-k="minimumKg" inputmode="decimal" value="${esc(tier.minimumKg ?? '')}" placeholder="例如 1" autocomplete="off" enterkeyhint="next"></label><label><span>每公斤單價（${REGIONS[region].currency}）</span><input data-k="unitPrice" inputmode="decimal" value="${esc(tier.unitPrice ?? '')}" placeholder="未稅單價" autocomplete="off" enterkeyhint="next"></label><button type="button" class="remove" data-remove-row aria-label="移除這個級距">×</button></div>`;
@@ -761,6 +834,7 @@ function fillEditor(p) {
   $('#tier-rows').innerHTML = (Array.isArray(p.tiers) && p.tiers.length ? p.tiers : [{}]).map(t => tierRow(region, t)).join('');
   refreshRemoveButtons();
   $('#f-visible').checked = !p.hidden;
+  $('#f-stock').checked = !p.soldOut;
   $('#chip-input').value = '';
   edit.notes = Array.isArray(p.notes) ? [...p.notes] : [];
   updateOriginPlaceholder();
@@ -789,13 +863,20 @@ function openEditor(id, resume) {
   buildPicks();
   $('#editor-title').textContent = edit.isNew ? `新增${CATS[cat].label}` : '編輯商品';
   $('#editor-meta').textContent = `商品 ID：${edit.id}`;
+  const roast = cat === 'roasting';
+  editor.dataset.cat = cat;
   $('#editor-lang').hidden = region !== 'cn';
   $('#series-field').hidden = region !== 'tw';
-  $('#more-fields summary').textContent = region === 'tw' ? '更多欄位（英文產地、系列）' : '更多欄位（英文產地）';
+  $('#series-field span').textContent = roast ? '特別標示，例如 2026 COE No.1' : '系列';
+  $('#origin-en-field').hidden = roast;
+  $('#more-fields summary').textContent = roast ? '更多欄位（特別標示）' : region === 'tw' ? '更多欄位（英文產地、系列）' : '更多欄位（英文產地）';
+  $('#notes-hint').textContent = `${roast ? '豆單上會全部列出' : '前三個會顯示在商品卡片上'}。可以一次貼上用「、」分開的多個風味。`;
+  $('#image-fold').hidden = roast;
+  $('#stock-field').hidden = !roast;
   const green = cat === 'green';
   $('#spec-block').hidden = green;
   $('#tier-block').hidden = !green;
-  $('#spec-hint').textContent = `價格留空，官網會顯示「${REGIONS[region].inquiry}」。有兩種以上包裝時，第一種會顯示在卡片上。`;
+  $('#spec-hint').textContent = roast ? '價格留空，官網會顯示「價格洽詢」。' : `價格留空，官網會顯示「${REGIONS[region].inquiry}」。有兩種以上包裝時，第一種會顯示在卡片上。`;
   $('#delete-product').hidden = edit.isNew;
   $('#editor-error').hidden = true;
   $('#icon-group').value = 'all';
@@ -805,7 +886,7 @@ function openEditor(id, resume) {
   const order = listItems(), at = order.findIndex(p => p.id === edit.id);
   $('[data-step="-1"]').disabled = !order[(at < 0 ? order.length : at) - 1];
   $('[data-step="1"]').disabled = at < 0 || !order[at + 1];
-  $('#more-fields').open = !!base.originEn;
+  $('#more-fields').open = !!base.originEn || (roast && !!base.series);
   $('#image-fold').open = false;
   $('#preview-fold').open = !phone.matches;
   $('#card-preview').srcdoc = '';
@@ -841,9 +922,11 @@ function readForm(lenient) {
   setField(p, 'altitude', text('#f-altitude'));
   if (edit.region === 'tw') setField(p, 'series', text('#f-series'));
 
-  const origin = p.origin || '', typedEn = (text('#f-origin-en') || '').toUpperCase();
-  const finalEn = typedEn || (APP_ORIGIN_EN[origin] ? '' : SUGGEST_EN[origin] || '');
-  if (finalEn && finalEn !== APP_ORIGIN_EN[origin]) p.originEn = finalEn; else delete p.originEn;
+  if (edit.cat !== 'roasting') {                                          // 生豆代烘的豆單沒有英文產地
+    const origin = p.origin || '', typedEn = (text('#f-origin-en') || '').toUpperCase();
+    const finalEn = typedEn || (APP_ORIGIN_EN[origin] ? '' : SUGGEST_EN[origin] || '');
+    if (finalEn && finalEn !== APP_ORIGIN_EN[origin]) p.originEn = finalEn; else delete p.originEn;
+  }
 
   p.notes = [...edit.notes];
   const pendingNote = $('#chip-input').value.trim();
@@ -880,7 +963,9 @@ function readForm(lenient) {
     }
   }
 
-  if (edit.imageMode === 'photo') {
+  if (edit.cat === 'roasting') {                                          // 豆單上不放圖片
+    if ($('#f-stock').checked) delete p.soldOut; else p.soldOut = true;
+  } else if (edit.imageMode === 'photo') {
     if (edit.photoPath) { p.image = edit.photoPath; delete p.icon; }
     else { errors.push('請上傳一張照片，或改選「內建圖示」／「品牌標籤」。'); delete p.image; delete p.icon; }
   } else if (edit.imageMode === 'icon') {
@@ -889,7 +974,7 @@ function readForm(lenient) {
     delete p.image; delete p.icon;
   }
   // 標籤品牌：與該站預設相同時不寫入，資料保持精簡；照片模式不需要。
-  if (edit.imageMode !== 'photo' && edit.labelBrand !== DEFAULT_BRAND[edit.region]) p.labelBrand = edit.labelBrand; else delete p.labelBrand;
+  if (edit.cat !== 'roasting' && edit.imageMode !== 'photo' && edit.labelBrand !== DEFAULT_BRAND[edit.region]) p.labelBrand = edit.labelBrand; else delete p.labelBrand;
   if ($('#f-visible').checked) delete p.hidden; else p.hidden = true;
   return {product: p, errors};
 }
@@ -910,6 +995,11 @@ async function renderCardPreview() {
     const catalog = clone(state.data[region].draft);
     for (const {key} of Object.values(CATS)) catalog[key] = [];
     catalog[CATS[cat].key] = [product];
+    if (cat === 'roasting') {
+      const {html} = PR.renderApp({...sources, catalog: serializeCatalog(catalog)}, 'roasting', runScripts), list = new DOMParser().parseFromString(html, 'text/html').querySelector('#roast-list');
+      frame.srcdoc = previewDoc(region, 'roasting', `<div class="roast-sheet"><ol class="roast-list">${list.innerHTML}</ol></div>`, 'body{padding:14px}.roast-sheet{margin:0 auto;max-width:560px}');
+      return;
+    }
     const {results} = PR.renderApp({...sources, catalog: serializeCatalog(catalog)}, 'coffee', runScripts, {category: cat});
     frame.srcdoc = previewDoc(region, 'coffee', `<div class="catalog-layout"><div class="coffee-grid">${swapPending(region, results)}</div></div>`, 'body{padding:16px}.catalog-layout{display:block}.coffee-grid{display:block;max-width:330px;margin:0 auto}');
   } catch (err) {
@@ -1036,9 +1126,10 @@ async function renderPagePreview() {
   const region = state.region, category = $('#preview-category').value || 'roasted', frame = $('#page-preview');
   try {
     const sources = await previewSources(region);
-    let {html} = PR.renderApp({...sources, catalog: serializeCatalog(state.data[region].draft)}, 'coffee', runScripts, {category});
+    const page = CATS[category].page || 'coffee';
+    let {html} = PR.renderApp({...sources, catalog: serializeCatalog(state.data[region].draft)}, page, runScripts, {category});
     html = html.replace(/data-category="(\w+)" aria-pressed="(?:true|false)"/g, (m, c) => `data-category="${c}" aria-pressed="${c === category}"`);
-    frame.srcdoc = previewDoc(region, 'coffee', swapPending(region, html));
+    frame.srcdoc = previewDoc(region, page, swapPending(region, html));
   } catch (err) {
     frame.srcdoc = previewDoc(region, 'coffee', `<p style="padding:20px;font:14px sans-serif">預覽暫時無法顯示：${esc(err.message)}</p>`);
   }
@@ -1054,7 +1145,7 @@ function openPagePreview() {
 /* ---------- 發布 ---------- */
 const STEPS = ['讀取網站最新版本', '上傳商品照片', '產生網頁內容', '寫入官網'];
 function commitMessage(region, changes) {
-  const named = changes.filter(c => c.p).map(c => `${c.label}「${c.p.name}」`);
+  const named = [...changes.filter(c => c.text), ...changes.filter(c => c.p)].map(c => c.p ? `${c.label}「${c.p.name}」` : c.label + c.text);
   let summary = named.slice(0, 4).join('、') + (named.length > 4 ? `等 ${named.length} 項` : '');
   if (changes.some(c => c.type === 'order')) summary += summary ? '，調整排序' : '調整商品排序';
   return `商品後台：更新${REGIONS[region].label}${summary ? '（' + summary + '）' : ''}\n\n由 admin/ 商品後台發布：同步 ${region}/catalog.js、商品照片與預先渲染頁面。`;
@@ -1065,6 +1156,7 @@ function undoChange({type, p, cat}) {
   const i = p ? list.findIndex(x => x.id === p.id) : -1, at = p ? before.findIndex(x => x.id === p.id) : -1;
   if (type === 'add') list.splice(i, 1);
   else if (type === 'delete') list.splice(Math.min(at, list.length), 0, clone(before[at]));
+  else if (type === 'fee') d.draft.roastingFee = clone(d.catalog.roastingFee);
   else if (type === 'order') { const rank = new Map(before.map((x, n) => [x.id, n])); list.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)); }
   else list[i] = clone(before[at]);
 }
@@ -1073,7 +1165,7 @@ function openPublish() {
   if (!changes.length) { const other = state.region === 'tw' ? 'cn' : 'tw'; if (diff(other).length) showRegion(other); return; }
   if (!signedIn()) { openAccount(); toast('登入後就能發布，修改會保留'); return; }
   $('#publish-region').textContent = REGIONS[state.region].label;
-  $('#publish-changes').innerHTML = changes.map((c, i) => `<li><b>${c.label}</b><span>${c.p ? esc(c.p.name) + '，' : ''}${CATS[c.cat].label}</span><button type="button" class="text-button" data-undo="${i}" aria-label="復原：${c.label}${c.p ? ' ' + esc(c.p.name) : ''}">復原</button></li>`).join('');
+  $('#publish-changes').innerHTML = changes.map((c, i) => `<li><b>${c.label}</b><span>${c.text ? esc(c.text) : `${c.p ? esc(c.p.name) + '，' : ''}${CATS[c.cat].label}`}</span><button type="button" class="text-button" data-undo="${i}" aria-label="復原：${c.label}${c.p ? ' ' + esc(c.p.name) : ''}">復原</button></li>`).join('');
   $('#publish-review').hidden = false;
   $('#publish-steps').hidden = true;
   $('#publish-result').hidden = true;
@@ -1083,7 +1175,7 @@ function openPublish() {
 }
 
 async function publishOnce(region, step) {
-  const d = state.data[region], PAGES = state.owner ? PR.PAGES.filter(name => name === 'index' || name === 'coffee') : PR.PAGES;      // 業主只能動有商品的頁面，其他頁面本來就不會變
+  const d = state.data[region], all = PR.pagesFor ? PR.pagesFor(region) : PR.PAGES.filter(name => name !== 'roasting' || region === 'tw'), PAGES = state.owner ? all.filter(name => ['index', 'coffee', 'roasting'].includes(name)) : all;      // 業主只能動有商品的頁面，其他頁面本來就不會變
   step(0);
   if (!state.branch) state.branch = (await gh('')).default_branch;
   const ref = await gh(`/git/ref/heads/${encPath(state.branch)}`);
@@ -1143,7 +1235,7 @@ async function publishOnce(region, step) {
 }
 
 async function runPublish() {
-  const region = state.region;
+  const region = state.region, touched = new Set(diff(region).map(c => c.cat)), {page = 'coffee', pageName = '精品咖啡頁'} = touched.size === 1 ? CATS[[...touched][0]] : {};      // 只改一個分類時，直接開那一頁
   $('#publish-confirm').disabled = true;
   $('#publish-review').hidden = true;
   const stepsEl = $('#publish-steps');
@@ -1163,8 +1255,8 @@ async function runPublish() {
       d.draft = clone(result.finalDraft);
       for (const key of result.uploaded) { const p = state.pending.get(key); if (p) p.published = true; }
       renderAll();
-      const site = new URL(`../${region}/coffee.html`, location.href).href;
-      resultEl.innerHTML = `<div class="result ok"><p><strong>${state.owner ? '已經送出。' : '已同步到 GitHub。'}</strong>${result.merged ? '發布前也一併合併了其他人剛剛的更新。' : ''}</p><p class="live" id="live-status">官網部署中，通常 1 分鐘內完成⋯</p><a class="button wide" href="${esc(site)}" target="_blank" rel="noopener">開啟官網精品咖啡頁 ${NE}</a></div>`;
+      const site = new URL(`../${region}/${page}.html`, location.href).href;
+      resultEl.innerHTML = `<div class="result ok"><p><strong>${state.owner ? '已經送出。' : '已同步到 GitHub。'}</strong>${result.merged ? '發布前也一併合併了其他人剛剛的更新。' : ''}</p><p class="live" id="live-status">官網部署中，通常 1 分鐘內完成⋯</p><a class="button wide" href="${esc(site)}" target="_blank" rel="noopener">開啟官網${pageName} ${NE}</a></div>`;
       resultEl.hidden = false;
       waitForLive(region, result.catalogText, $('#live-status'));
       return;
@@ -1252,15 +1344,10 @@ function loginError(code) {
   return messages[code] || `GitHub 登入失敗${code ? '（' + code + '）' : ''}，請再試一次。`;
 }
 async function callLoginProxy(path, body) {
-  let res;
-  try {
-    res = await fetch(LOGIN_CONFIG.tokenProxy + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store', keepalive: true});
-  } catch {
-    throw new ApiError(0, '無法連到登入中繼，請確認網路後再試一次。', 'network');
-  }
+  const res = await relay(path, {body, again: false, keepalive: true});      // 授權碼和續期碼都只能用一次，不自動重送
   let data = {};
-  try { data = await res.json(); } catch { /* 非 JSON */ }
-  if (!res.ok || !data.access_token) throw new ApiError(res.status || 400, loginError(data.error), data.error || 'exchange_failed');
+  try { data = JSON.parse(res.text); } catch { /* 非 JSON */ }
+  if (res.status !== 200 || !data.access_token) throw new ApiError(res.status, loginError(data.error), data.error || 'exchange_failed');
   return data;
 }
 // GitHub 的續期碼用過一次就失效，所以同一時間只讓一個分頁換新，換之前先看別的分頁是不是剛換好。
@@ -1400,7 +1487,6 @@ function deskError(code, data) {
   if (code === 'refused') return `內容沒有通過檢查：${data.why || '有不能用的內容'}。`;
   if (code === 'other_account') return `GitHub 目前登入的是 @${data.login}，跟後台的 @${state.user} 不同。請先在 GitHub 換回 @${state.user}，再試一次。`;
   return {
-    network: '連不上登入服務，請確認網路後再試一次。',
     wrong_login: '帳號或密碼不對。',
     signed_out: '登入已到期，請重新登入。',
     invite_used: '這條設定連結已經用過或過期了。設定過的話，直接用帳號密碼登入；還沒有的話，請網站管理者再傳一次。',
@@ -1423,23 +1509,22 @@ function deskError(code, data) {
   }[code] || `登入服務沒有回應${code ? '（' + code + '）' : ''}，請稍後再試。`;
 }
 async function deskFetch(path, body, token) {
-  let res;
-  try { res = await fetch(`${LOGIN_CONFIG.tokenProxy}/owner/${path}`, {method: 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: JSON.stringify(body), cache: 'no-store'}); }
-  catch { throw new ApiError(0, deskError('network'), 'network'); }
-  if (res.ok) return res;
-  let data = {}; try { data = await res.json(); } catch { /* 非 JSON */ }
+  // 設定密碼和發布不自動重送，免得做兩次；照片大，多等一下
+  const res = await relay('/owner/' + path, {token, body, again: path !== 'setup' && path !== 'publish', ms: path === 'photo' || path === 'publish' ? 90000 : 25000});
+  if (res.status >= 200 && res.status < 300) return res.text;
+  let data = {}; try { data = JSON.parse(res.text); } catch { /* 非 JSON */ }
   const err = new ApiError(res.status, deskError(data.error, data), data.error || '');
   if (data.error === 'signed_out' && state.owner && token === state.owner.token) { forget(); state.expired = true; renderAccount(); }
   throw err;
 }
-const desk = async (path, body, token = state.owner ? state.owner.token : '') => (await deskFetch(path, body, token)).json();
+const desk = async (path, body, token = state.owner ? state.owner.token : '') => JSON.parse(await deskFetch(path, body, token));
 // 讀官網目前的檔案。登入中繼剛好在更新時會斷一下，再試一次就好
 async function deskRead(path, {method = 'GET', raw = false} = {}) {
   if (method !== 'GET') throw new ApiError(400, deskError('refused', {}), 'refused');
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await deskFetch('read', {path, raw}, state.owner.token);
-      return raw ? res.text() : res.json();
+      const text = await deskFetch('read', {path, raw}, state.owner.token);
+      return raw ? text : JSON.parse(text);
     } catch (err) {
       if (attempt >= 2 || !state.owner || (err.status && err.status < 500)) throw err;
       await sleep(700 * (attempt + 1));
@@ -1552,7 +1637,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229g'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229h'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }
@@ -1616,6 +1701,15 @@ document.addEventListener('click', event => {
     return;
   }
   if (el.dataset.edit) { openEditor(el.dataset.edit); return; }
+  if (el.dataset.stock) {
+    const p = draftList(state.region, 'roasting').find(x => x.id === el.dataset.stock);
+    if (!p) return;
+    if (p.soldOut) delete p.soldOut; else p.soldOut = true;
+    renderAll();
+    const again = $(`[data-stock="${CSS.escape(p.id)}"]`);
+    if (again) again.focus({preventScroll: true});
+    return;
+  }
   if (el.dataset.move) {
     const list = draftList(state.region, state.category), i = list.findIndex(p => p.id === el.dataset.id), j = i + Number(el.dataset.move);
     if (i >= 0 && j >= 0 && j < list.length) {
@@ -1733,13 +1827,23 @@ $('#preview-fold').addEventListener('toggle', renderCardPreview);
 $('#editor-form').addEventListener('change', event => {
   if (event.target.name === 'imageMode' && edit) { edit.imageMode = event.target.value; renderImagePanels(); schedulePreview(); }
   if (event.target.name === 'labelBrand' && edit && BRANDS.includes(event.target.value)) { edit.labelBrand = event.target.value; renderImagePanels(); schedulePreview(); }
-  if (event.target.id === 'f-visible') schedulePreview();
+  if (event.target.id === 'f-visible' || event.target.id === 'f-stock') schedulePreview();
 });
 $('#photo-input').addEventListener('change', event => {
   const file = event.target.files && event.target.files[0];
   event.target.value = '';
   choosePhoto(file);
 });
+$('#fee-input').addEventListener('input', event => {
+  const d = state.data[state.region], n = parseNumber(event.target.value), bad = Number.isNaN(n);
+  event.target.setAttribute('aria-invalid', String(bad));
+  if (bad || !d) return;
+  d.draft.roastingFee = {...(d.draft.roastingFee || {currency: 'TWD', billingUnit: null, note: '代烘費用＋包裝費'}), amount: n};
+  renderBar();
+});
+$('#fee-input').addEventListener('focus', event => setTimeout(() => event.target.select(), 0));
+$('#fee-input').addEventListener('keydown', event => { if (event.key === 'Enter') event.target.blur(); });
+$('#fee-input').addEventListener('blur', event => { if (event.target.getAttribute('aria-invalid') === 'true') toast('代烘費只能填數字，已改回原本的'); const d = state.data[state.region]; if (d) event.target.value = feeOf(d.draft) ?? ''; event.target.removeAttribute('aria-invalid'); });
 $('#search').addEventListener('input', event => { state.query = event.target.value; state.sorting = false; renderList(); });
 $('#search').addEventListener('keydown', event => { if (event.key === 'Enter') event.target.blur(); });
 
@@ -1916,6 +2020,7 @@ function checkLogin() {
   renderAccount();
   const resume = drafts.editing;
   if (resume && REGIONS[resume.region]) { state.region = resume.region; state.category = resume.cat; }
+  if (LOGIN_CONFIG && (state.owner || invite || state.door === 'owner')) road.pick().catch(() => {});      // 先找好路，登入時才不用等
   if (state.owner) checkOwner();
   else if (state.token) checkLogin().then(message => {
     if (state.linking) { finishLink(); return; }

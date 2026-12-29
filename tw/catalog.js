@@ -572,11 +572,207 @@ window.DURAS_CATALOG = {
       "taxIncluded": false
     }
   ],
+  "roasting": [
+    {
+      "id": "tw-roast-hope",
+      "name": "希望莊園",
+      "variety": "貝娜蒂娜",
+      "process": "蜜處理",
+      "origin": "薩爾瓦多",
+      "altitude": "1700m",
+      "weight": "公斤",
+      "price": 3200,
+      "notes": [
+        "花香",
+        "檸檬卡士達",
+        "櫻桃",
+        "桃子",
+        "甜橙",
+        "果酸優雅細緻"
+      ],
+      "series": "2026 COE No.1"
+    },
+    {
+      "id": "tw-roast-edward",
+      "name": "愛德華",
+      "variety": "藝伎",
+      "process": "水洗",
+      "origin": "巴拿馬",
+      "altitude": "1600–1900m",
+      "weight": "公斤",
+      "price": 1200,
+      "notes": [
+        "檸檬",
+        "萊姆",
+        "梅子",
+        "白葡萄",
+        "香草",
+        "蜂蜜",
+        "風味平衡細緻"
+      ]
+    },
+    {
+      "id": "tw-roast-amber-garden",
+      "name": "琥珀花園",
+      "variety": "藝伎",
+      "process": "日曬",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1700m",
+      "weight": "公斤",
+      "price": 900,
+      "notes": [
+        "白花",
+        "佛手柑",
+        "楊桃",
+        "莓果",
+        "柑橘"
+      ],
+      "soldOut": true
+    },
+    {
+      "id": "tw-roast-huakui",
+      "name": "花魁谷",
+      "variety": "原生種",
+      "process": "日曬",
+      "origin": "衣索比亞",
+      "altitude": "2300–2400m",
+      "weight": "公斤",
+      "price": 660,
+      "notes": [
+        "花香",
+        "山竹",
+        "佛手柑",
+        "藍莓",
+        "果汁感"
+      ]
+    },
+    {
+      "id": "tw-roast-kafeiya",
+      "name": "卡菲婭",
+      "variety": "藝伎",
+      "process": "水洗",
+      "origin": "衣索比亞",
+      "altitude": "1800–2000m",
+      "weight": "公斤",
+      "price": 650,
+      "notes": [
+        "檸檬",
+        "白柚",
+        "花茶香",
+        "紅糖",
+        "酸值細緻"
+      ]
+    },
+    {
+      "id": "tw-roast-huabeiguona",
+      "name": "花貝果娜",
+      "variety": "原生種",
+      "process": "水洗",
+      "origin": "衣索比亞",
+      "altitude": "2000–2200m",
+      "weight": "公斤",
+      "price": 550,
+      "notes": [
+        "茉莉花",
+        "杏桃",
+        "檸檬卡士達",
+        "橘子醬",
+        "可可",
+        "清爽的果酸"
+      ]
+    },
+    {
+      "id": "tw-roast-rose-gesha",
+      "name": "玫瑰寶貝藝伎",
+      "variety": null,
+      "process": "水洗",
+      "origin": "瓜地馬拉",
+      "altitude": "1400–1600m",
+      "weight": "公斤",
+      "price": 560,
+      "notes": [
+        "覆盆子",
+        "巧克力",
+        "柑橘酸甜",
+        "莓果",
+        "明亮的酸值"
+      ],
+      "soldOut": true
+    },
+    {
+      "id": "tw-roast-morning-dew",
+      "name": "晨露莊園",
+      "variety": "鐵皮卡",
+      "process": "水洗",
+      "origin": "瓜地馬拉",
+      "altitude": "1500–1700m",
+      "weight": "公斤",
+      "price": 600,
+      "notes": [
+        "巧克力",
+        "堅果",
+        "漿果",
+        "李子",
+        "白花香"
+      ],
+      "soldOut": true
+    },
+    {
+      "id": "tw-roast-pink-bourbon",
+      "name": "粉紅波旁",
+      "variety": null,
+      "process": "水洗",
+      "origin": "瓜地馬拉",
+      "altitude": "1500–1700m",
+      "weight": "公斤",
+      "price": 550,
+      "notes": [
+        "月桂香",
+        "黑莓",
+        "青葡萄",
+        "水蜜桃香氣",
+        "楓糖甜"
+      ],
+      "soldOut": true
+    },
+    {
+      "id": "tw-roast-mozart",
+      "name": "莫札特",
+      "variety": "卡杜拉",
+      "process": "葡萄乾蜜處理",
+      "origin": "哥斯大黎加",
+      "altitude": "1800–1900m",
+      "weight": "公斤",
+      "price": 700,
+      "notes": [
+        "紫葡萄及莓果汁的酸甜口感",
+        "瓜類甜味",
+        "酒釀發酵香氣"
+      ]
+    },
+    {
+      "id": "tw-roast-toraja",
+      "name": "蘇拉威西拖拿加班賽",
+      "variety": "S-795",
+      "process": "水洗",
+      "origin": "印尼",
+      "altitude": "1600–2100m",
+      "weight": "公斤",
+      "price": 700,
+      "notes": [
+        "莓果",
+        "楓糖甜",
+        "柑橘甜酸",
+        "花香",
+        "body 醇厚香氣飽滿"
+      ]
+    }
+  ],
   "roastingFee": {
-    "amount": null,
+    "amount": 300,
     "currency": "TWD",
     "billingUnit": null,
-    "note": "本期豆單未載代烘與包裝費；烘後重量、計費方式及交期請洽詢。"
+    "note": "代烘費用＋包裝費"
   },
   "greenArrivalMonth": "2026-11",
   "greenShippingThreshold": 3000,

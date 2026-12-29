@@ -1,9 +1,9 @@
-// 業主發布前的內容檢查。業主的帳號只能改商品資料、商品照片，以及由商品資料產生的兩個頁面；
+// 業主發布前的內容檢查。業主的帳號只能改商品資料、代烘費、商品照片，以及由商品資料產生的頁面；
 // 就算密碼外洩，也不能把程式碼、外部連結或其他檔案放進官網。
 // 不認得的寫法一律退回，寧可擋錯也不放行。
 
-export const REGIONS = ['tw', 'cn'], PAGES = ['index', 'coffee'];
-const LISTS = ['roasted', 'green', 'dripBags'];
+export const REGIONS = ['tw', 'cn'], PAGES = ['index', 'coffee', 'roasting'];
+const LISTS = ['roasted', 'roasting', 'green', 'dripBags'];
 export const PHOTO = /^assets\/products\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,118}\.(?:jpe?g|png|webp)$/i;
 const LABEL = {name: '名稱', variety: '品種', process: '處理法', origin: '產地', originEn: '英文產地', altitude: '海拔', weight: '包裝', price: '價格', notes: '風味', variants: '包裝與價格', tiers: '級距價格', series: '系列', image: '照片'};
 const refuse = why => { throw new Error(why); };
@@ -11,11 +11,12 @@ const refuse = why => { throw new Error(why); };
 /* ---------- catalog.js：只能是資料 ---------- */
 const serialize = catalog => 'window.DURAS_CATALOG = ' + JSON.stringify(catalog, null, 2) + ';\n';
 const loose = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-const FIELDS = new Set(['id', 'name', 'variety', 'process', 'origin', 'originEn', 'altitude', 'weight', 'price', 'notes', 'variants', 'tiers', 'series', 'sourceNumber', 'batch', 'currency', 'taxIncluded', 'image', 'icon', 'labelBrand', 'hidden']);
+const FIELDS = new Set(['id', 'name', 'variety', 'process', 'origin', 'originEn', 'altitude', 'weight', 'price', 'notes', 'variants', 'tiers', 'series', 'sourceNumber', 'batch', 'currency', 'taxIncluded', 'image', 'icon', 'labelBrand', 'hidden', 'soldOut']);
 const PARTS = {variants: ['weight', 'price'], tiers: ['unitPrice', 'minimumKg']}, NUMBERS = ['price', 'unitPrice', 'minimumKg'];
 const text = (v, max = 120) => typeof v === 'string' && v.length <= max && !/[<>\u0000-\u001f\u007f\u2028\u2029]/.test(v);
 
 function checkValue(key, v) {
+  if (key === 'hidden' || key === 'soldOut') return typeof v === 'boolean';
   if (v === null || (typeof v === 'boolean' && !NUMBERS.includes(key))) return true;
   if (NUMBERS.includes(key)) return typeof v === 'number' && v >= 0 && v < 1e9;
   if (key === 'id') return typeof v === 'string' && /^[\w-]{1,80}$/.test(v);
@@ -33,7 +34,12 @@ export function checkCatalog(next, now) {
   if (Object.keys(data).sort().join() !== Object.keys(old).sort().join()) refuse('catalog 的欄位不同');
   const seen = new Set();
   for (const [key, value] of Object.entries(data)) {
-    if (!LISTS.includes(key)) { if (JSON.stringify(value) !== JSON.stringify(old[key])) refuse('改到商品以外的設定：' + key); continue; }
+    if (!LISTS.includes(key)) {
+      if (JSON.stringify(value) === JSON.stringify(old[key])) continue;
+      const plain = v => JSON.stringify({...v, amount: 0});                 // 代烘費只能改金額
+      if (key === 'roastingFee' && value && typeof value === 'object' && !Array.isArray(value) && 'amount' in value && checkValue('price', value.amount) && plain(value) === plain(old[key])) continue;
+      refuse('改到商品以外的設定：' + key);
+    }
     if (!Array.isArray(value) || value.length > 300) refuse('商品清單格式不對');
     for (const p of value) {
       if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.id !== 'string' || !Array.isArray(p.notes) || seen.has(p.id)) refuse('商品格式不對');

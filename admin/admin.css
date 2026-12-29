@@ -427,3 +427,18 @@ svg.ico-warn{width:1.05em;height:1.05em;vertical-align:-.15em;stroke-width:1.35;
 #icon-grid button { justify-content:center }
 @media (hover:hover) { #icon-grid button[aria-checked=false]:hover { background:#f9f4ec; border-color:var(--wine) } }
 #icon-grid .library-art, .thumb .library-art { width:44px; height:44px; object-fit:contain; mix-blend-mode:multiply }
+
+/* 生豆代烘：代烘費、有貨／缺貨 */
+.fee-line{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:9px 12px 9px 14px;background:#f1ebdf;border:1px solid var(--line);border-radius:8px;font-size:15px}.fee-line[hidden]{display:none}
+.fee-line span{flex:1;min-width:0}.fee-line i{font-style:normal;color:var(--muted)}
+.fee-line input{width:92px;min-height:44px;padding:6px 10px;border:1px solid var(--field);border-radius:6px;background:#fff;font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+.fee-line input:focus{border-color:var(--wine);outline:none;box-shadow:0 0 0 3px #70273022}.fee-line input[aria-invalid=true]{border-color:var(--danger)}
+.item.roast{padding-left:14px}.item.roast .item-open{min-height:52px}.item.roast .item-prices{align-self:flex-end}
+.stock{flex-shrink:0;align-self:flex-end;width:58px;min-height:44px;padding:0;border:1px solid #9fb196;border-radius:6px;background:#edf2e8;color:#3d5836;font-size:14px}
+.stock[aria-pressed=false]{border-color:#d3b3ad;background:#f7e9e5;color:var(--danger)}
+.item.roast.is-out .item-main,.item.roast.is-out .item-prices{opacity:.6}
+@media (hover:none){.stock:active{opacity:.7}}
+#editor[data-cat=roasting] #add-spec,#editor[data-cat=roasting] #spec-rows label:first-child,#editor[data-cat=roasting] #spec-rows [data-weights]{display:none}
+#editor[data-cat=roasting] .spec-row{grid-template-columns:minmax(0,1fr)}#editor[data-cat=roasting] .chip.top3{background:#f2e9e2}#editor[data-cat=roasting] #card-preview{height:270px}
+.visible-block .switch+.switch{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.visible-block .switch[hidden]{display:none}.visible-block .switch[hidden]+.switch{margin-top:0;padding-top:0;border-top:0}
+@media (max-width:640px){.item.roast{padding:8px 10px 8px 12px}.item.roast .item-prices label{width:82px}.stock{width:52px}}

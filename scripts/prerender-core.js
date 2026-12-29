@@ -7,7 +7,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const PAGES = ['index', 'coffee', 'story', 'journal', 'connect', 'contact', 'privacy'];
+  const PAGES = ['index', 'coffee', 'roasting', 'story', 'journal', 'connect', 'contact', 'privacy'];
+  // 只有某一站有的頁面
+  const ONLY = {roasting: ['tw']};
+  const pagesFor = region => PAGES.filter(name => !ONLY[name] || ONLY[name].includes(region));
 
   function templateParts(app) {
     const start = app.indexOf("document.querySelector('#app').innerHTML=");
@@ -68,5 +71,5 @@
     return fresh.replace('<div id="app"></div>', () => `<div id="app">${html}</div>`);
   }
 
-  return {PAGES, renderApp, inject};
+  return {PAGES, pagesFor, renderApp, inject};
 });

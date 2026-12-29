@@ -47,7 +47,8 @@ export const QR = {
 export const DOCS = [
   {id: 'cn-roasted', region: 'cn', name: '大陸熟豆', cat: 'roasted'},
   {id: 'tw-roasted', region: 'tw', name: '台灣熟豆', cat: 'roasted'},
-  {id: 'tw-green', region: 'tw', name: '台灣生豆', cat: 'green'},
+  {id: 'tw-roasting', region: 'tw', name: '生豆代烘', cat: 'roasting'},
+  {id: 'tw-green', region: 'tw', name: '到港生豆', cat: 'green'},
   {id: 'blank', region: 'tw', name: '空白', cat: null}
 ];
 const grab = (text, name) => JSON.parse(text.slice(text.indexOf('{', text.indexOf(name + ' =')), text.lastIndexOf('}') + 1));
@@ -71,6 +72,11 @@ export function beansFrom(catalog, cat) {
     items: list.map(p => newItem({no: str(p.sourceNumber), name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin), notes: (p.notes || []).join(sep),
       prices: [1, 5, 30].map(kg => str((p.tiers || []).find(t => t.minimumKg === kg)?.unitPrice ?? (kg === 1 ? p.price : '')))}))
   };
+  // 缺貨的也帶進來，但先關掉不顯示；到貨時打開就好
+  if (cat === 'roasting') return {
+    columns: ['公斤'], fee: catalog.roastingFee && catalog.roastingFee.amount,
+    items: list.map(p => newItem({on: !p.soldOut, name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin) + (p.series ? `（${p.series}）` : ''), notes: (p.notes || []).join(sep), prices: [str(p.price), '', '']}))
+  };
   const unit = mode(list.map(p => str(p.weight)).filter(Boolean)) || '半磅';
   return {
     columns: [unit],
@@ -85,17 +91,17 @@ const yearMonth = s => (str(s).match(/\d{4}\s*年\s*\d{1,2}\s*月/) || [''])[0];
 export async function docFromSite(docId, fresh) {
   const meta = DOCS.find(d => d.id === docId), {region, cat} = meta;
   if (!cat) return blankDoc();
-  const {catalog, site} = await siteData(region, fresh), cn = region === 'cn', green = cat === 'green', b = beansFrom(catalog, cat);
+  const {catalog, site} = await siteData(region, fresh), cn = region === 'cn', green = cat === 'green', roast = cat === 'roasting', b = beansFrom(catalog, cat);
   const ym = yearMonth(green ? catalog.greenHeading : catalog.roastedHeading), priced = b.items.some(i => i.prices[0]);
   const ship = catalog.shipping || {};
   return {
     v: 1, id: docId, region, stamp: stampOf(b, catalog),
     title: cn ? '龙津壕' : '獨樂思',
-    headline: ym + (cn ? '到港（展场价）' : green ? '到港（展場價）' : '熟豆單'),
-    tagline: cn ? '绽放庄园珍藏系列　曾获 2019 年 COE 第二名' : '綻放莊園珍藏系列　曾獲 2019 年 COE 第二名',
+    headline: roast ? '生豆代烘' : ym + (cn ? '到港（展场价）' : green ? '到港（展場價）' : '熟豆單'),
+    tagline: roast ? '' : cn ? '绽放庄园珍藏系列　曾获 2019 年 COE 第二名' : '綻放莊園珍藏系列　曾獲 2019 年 COE 第二名',
     columns: b.columns, currency: cn ? '¥' : 'NT$', items: b.items,
-    extras: green ? [] : (catalog.dripBags || []).filter(p => !p.hidden).map(p => ({id: uid(), name: p.name, spec: str(p.weight), price: str(p.price)})),
-    note: green ? `NT$${(catalog.greenShippingThreshold || 0).toLocaleString('en-US')} 以上免運　以上報價皆為未稅價` : cn ? str(ship.sourceText) : priced ? '' : '台幣售價與運費請洽詢',
+    extras: green || roast ? [] : (catalog.dripBags || []).filter(p => !p.hidden).map(p => ({id: uid(), name: p.name, spec: str(p.weight), price: str(p.price)})),
+    note: roast ? b.fee == null ? '' : `代烘費用＋包裝費：${Number(b.fee).toLocaleString('en-US')} 元` : green ? `NT$${(catalog.greenShippingThreshold || 0).toLocaleString('en-US')} 以上免運　以上報價皆為未稅價` : cn ? str(ship.sourceText) : priced ? '' : '台幣售價與運費請洽詢',
     contact: [site.company, [site.contactPerson, site.phone].filter(Boolean).join('　'), site.address].filter(Boolean).join('\n'),
     qr: cn ? 'wechat' : 'line', qrUrl: '', qrLabel: QR[cn ? 'wechat' : 'line'].label[region]
   };
@@ -107,7 +113,7 @@ export function blankDoc() {
 }
 // 用來判斷官網商品在豆單建立後有沒有更新
 export function stampOf(b, catalog) {
-  const s = JSON.stringify([b.columns, b.items.map(({id, ...r}) => r), (catalog.dripBags || []).map(p => [p.name, p.weight, p.price, p.hidden])]);
+  const s = JSON.stringify([b.columns, b.items.map(({id, ...r}) => r), (catalog.dripBags || []).map(p => [p.name, p.weight, p.price, p.hidden]), ...('fee' in b ? [b.fee] : [])]);
   let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
   return h.toString(36);
 }

@@ -1,10 +1,10 @@
 // 豆單產生器：操作介面。
 // 內容取自官網商品資料，修改只存在這個瀏覽器（localStorage；自己上傳的 Logo 在 IndexedDB），不會改到官網。
-import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20261229g';
-import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20261229g';
-import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, siteStamp, newItem, newSection, uid, parseMenu} from './data.js?v=20261229g';
-import {FORMS} from './logo.js?v=20261229g';
-import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20261229g';
+import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20261229h';
+import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20261229h';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, siteStamp, newItem, newSection, uid, parseMenu} from './data.js?v=20261229h';
+import {FORMS} from './logo.js?v=20261229h';
+import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20261229h';
 
 const VERSION = new URL(import.meta.url).search;      // 圖片跟著程式的版本號更新
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -279,7 +279,7 @@ function made(m) {
 const catalogs = {};
 function choices(field, now = '') {
   const {doc} = entry(), base = (window.DURAS_PICKS || {})[doc.region] || {}, count = new Map(), add = v => v && count.set(v, (count.get(v) || 0) + 1), split = v => String(v || '').split(/[、,，]/).map(s => s.trim());
-  const c = catalogs[doc.region]; if (c) for (const k of ['roasted', 'green', 'dripBags']) for (const p of c[k] || []) field === 'notes' ? (p.notes || []).forEach(add) : add(p[field]);
+  const c = catalogs[doc.region]; if (c) for (const k of ['roasted', 'roasting', 'green', 'dripBags']) for (const p of c[k] || []) field === 'notes' ? (p.notes || []).forEach(add) : add(p[field]);
   for (const i of doc.items) if (i.type !== 'section' && i[field] !== now) field === 'notes' ? split(i.notes).forEach(add) : add(i[field]);
   const used = [...count].sort((a, b) => b[1] - a[1]).map(([v]) => v).filter(v => field === 'notes' ? v.length > 1 && v.length < 9 : v.length <= 12), list = [...new Set([...used, ...(field === 'tag' ? base.weight ? base.weight.roasted : [] : base[field] || [])])];
   return field === 'notes' ? list.slice(0, 60) : [...new Set([...(list.includes(now) ? [now] : []), ...list])].slice(0, 24);
@@ -347,7 +347,7 @@ function draw() {
   mark();
 }
 const spot = () => narrow.matches ? scrollY : panel.scrollTop, setSpot = y => narrow.matches ? scrollTo(0, y) : panel.scrollTo(0, y);
-function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'font' && !samples) import('./samples.js?v=20261229g').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
+function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'font' && !samples) import('./samples.js?v=20261229h').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
 function openItem(id) { if (!ui.view) ui.keep = ui.tab === 'content' ? spot() : 0; ui.tab = 'content'; ui.view = {name: 'item', id}; draw(); setSpot(0); }
 function back() { ui.view = null; draw(); setSpot(ui.keep); mark(); }
 
@@ -383,7 +383,7 @@ async function output(kind) {
   if (ui.busy) return; ui.busy = kind; if (ui.made) ui.made.urls.forEach(u => URL.revokeObjectURL(u)); ui.made = null; draw();
   try {
     const out = await ready(), name = fileName(); await new Promise(r => setTimeout(r, 30)); let files, note;
-    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20261229g'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
+    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20261229h'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
     else {
       files = []; let w, h;
       for (let i = 0; i < out.pages.length; i++) { const p = out.pages[i], z = out.long ? Math.min(2, Math.sqrt(15.5e6 / (p.w * p.h)), 16000 / p.h) : 2480 / 2100, c = await toCanvas(p, z); w = c.width; h = c.height; files.push(new File([await pngOf(c)], `${name}${out.pages.length > 1 ? ` ${i + 1}` : ''}.png`, {type: 'image/png'})); c.width = c.height = 0; }

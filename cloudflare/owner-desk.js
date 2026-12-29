@@ -3,7 +3,7 @@
 // - 網站管理者（儲存庫擁有者，或有 admin 權限的 GitHub 帳號）在後台新增業主，得到一條只能用一次的設定連結。
 //   業主打開連結，自己設定帳號密碼；管理者看不到密碼。
 // - 發布時由這裡代寫 GitHub，用的是管理者授權給這支程式的連線。業主的瀏覽器拿不到 GitHub 權杖。
-// - 每次發布都先檢查內容（owner-check.js）：只收商品資料、商品照片與兩個商品頁面。
+// - 每次發布都先檢查內容（owner-check.js）：只收商品資料、代烘費、商品照片與商品頁面。
 //
 // 資料放在 Durable Object（wrangler deploy 會自動建立，不必在 Cloudflare 手動設定）：
 //   link             代寫用的 GitHub 權杖，以 Client secret 衍生的金鑰加密
@@ -11,6 +11,7 @@
 //   session:<雜湊>   登入中的裝置。只存雜湊，拿到資料庫也無法冒用
 //   strike:<誰>      猜錯密碼的次數（同一個網路、同一個帳號各算各的）
 //   photo:<sha>      剛上傳、等著發布的照片
+//   lock             加密信封（box.js）用的一對鑰匙，第一次用到時產生
 //
 // 端點（POST、JSON；需要登入的帶 Authorization: Bearer <登入碼>）：
 //   /owner/login     {account, password, stay}         → {token, name, account, until}
@@ -22,9 +23,13 @@
 //   /owner/photo     登入中 {data}                     → {sha}
 //   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove} → {sha}
 //   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove, …}
+//   /owner/ping      試試看連不連得到
+//   /owner/key       → {key} 加密信封用的公鑰
+//   /box             加密信封：裡面是上面任何一個，或 /token、/refresh
 
 import {DurableObject} from 'cloudflare:workers';
-import {exchange} from './github-token.js';
+import {exchange, signIn} from './github-token.js';
+import {newLock, loadLock, openBox} from './box.js';
 import {REGIONS, PAGES, PHOTO, checkCatalog, checkPage, isPhoto} from './owner-check.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -61,31 +66,62 @@ export function weakPassword(p, account = '') {
 }
 
 export class OwnerDesk extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.db = ctx.storage; this.renewing = null; this.bosses = new Map(); }
+  constructor(ctx, env) { super(ctx, env); this.db = ctx.storage; this.renewing = null; this.bosses = new Map(); this.seen = new Set(); this.rush = {at: 0, n: 0}; }
 
   async fetch(request) {
-    const reply = (status, body) => Response.json(body, {status, headers: {'Cache-Control': 'no-store'}});
+    const path = new URL(request.url).pathname.replace(/\/+$/, ''), ip = request.headers.get('CF-Connecting-IP') || '';
+    if (path === '/box') return this.box(request, ip);
+    let out;
     try {
-      const path = new URL(request.url).pathname.replace(/^\/owner\//, '').replace(/\/+$/, ''), bearer = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
-      const body = await take(request, path === 'photo' || path === 'publish' ? BODY_MAX : 20000);
-      let input; try { input = JSON.parse(body); } catch { throw new Refuse(400, 'bad_json'); }
-      if (!input || typeof input !== 'object') throw new Refuse(400, 'bad_json');
-      if (path === 'login') return reply(200, await this.login(input, request.headers.get('CF-Connecting-IP') || ''));
-      if (path === 'invite') { const o = await this.invited(input.token); return reply(200, {name: o.name, account: o.account || ''}); }
-      if (path === 'setup') return reply(200, await this.setup(input));
-      if (path === 'admin') return reply(200, await this.admin(input, bearer));
-      const me = await this.who(bearer);
-      if (path === 'me') return reply(200, {name: me.owner.name, account: me.owner.account, until: me.until});
-      if (path === 'logout') { await this.db.delete(me.key); return reply(200, {}); }
-      if (path === 'read') return await this.read(input);
-      if (path === 'photo') return reply(200, await this.photo(input));
-      if (path === 'publish') return reply(200, await this.publish(input, me.owner));
-      throw new Refuse(404, 'not_found');
-    } catch (err) {
-      if (err instanceof Refuse) return reply(err.status, {error: err.code, ...err.more});
-      console.error(err && err.stack || err);
-      return reply(500, {error: 'server_error'});
-    }
+      const input = parse(await new Blob(await take(request, limit(path))).text());
+      out = await this.run(path, input, (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim(), ip);
+    } catch (err) { out = failed(err); }
+    return new Response(out.text ?? JSON.stringify(out.data), {status: out.status, headers: {'Content-Type': out.type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
+  }
+  // 回傳 {status, data} 或 {status, text, type}
+  async run(url, input, bearer, ip, passed = '') {
+    const ok = data => ({status: 200, data}), path = url.replace(/^\/owner\//, '');
+    if (path === 'ping') return ok({ok: true});
+    if (path === 'key') return ok({key: (await this.lock()).pub});
+    if (path === 'login') return ok(await this.login(input, ip, passed));
+    if (path === 'invite') { const o = await this.invited(input.token); return ok({name: o.name, account: o.account || ''}); }
+    if (path === 'setup') return ok(await this.setup(input));
+    if (path === 'admin') return ok(await this.admin(input, bearer));
+    const me = await this.who(bearer);
+    if (path === 'me') return ok({name: me.owner.name, account: me.owner.account, until: me.until});
+    if (path === 'logout') { await this.db.delete(me.key); return ok({}); }
+    if (path === 'read') return this.read(input);
+    if (path === 'photo') return ok(await this.photo(input));
+    if (path === 'publish') return ok(await this.publish(input, me.owner));
+    throw new Refuse(404, 'not_found');
+  }
+
+  /* ---------- 加密信封（大陸的入口） ---------- */
+  lock() {
+    if (!this.opening) this.opening = (async () => {
+      let saved = await this.db.get('lock');
+      if (!saved) { saved = await newLock(); await this.db.put('lock', saved); }
+      return loadLock(saved);
+    })().catch(err => { this.opening = null; throw err; });
+    return this.opening;
+  }
+  async box(request, ip) {
+    let box;
+    try {
+      box = await openBox(new Uint8Array(await new Blob(await take(request, BODY_MAX + 4096)).arrayBuffer()), await this.lock());
+      if (this.seen.has(box.id)) throw new Refuse(409, 'seen');               // 同一包不收兩次
+      if (this.seen.size >= 5000) this.seen.clear();
+      this.seen.add(box.id);
+    } catch (err) { return Response.json({error: err instanceof Refuse ? err.code : 'bad_box'}, {status: err instanceof Refuse ? err.status : 400, headers: {'Cache-Control': 'no-store'}}); }
+    let out;
+    try {
+      const {path, token, body} = box.message || {}, url = typeof path === 'string' ? path : '';
+      if (!body || typeof body !== 'object' || JSON.stringify(body).length > limit(url)) throw new Refuse(400, 'bad_request');
+      if (url === '/token' || url === '/refresh') { const {status, ...data} = await signIn(this.env, url, body); out = {status, data}; }
+      else if (url.startsWith('/owner/')) out = await this.run(url, body, typeof token === 'string' ? token : '', ip, 'box ' + (request.headers.get('X-Forwarded-For') || ''));
+      else throw new Refuse(404, 'not_found');
+    } catch (err) { out = failed(err); }
+    return new Response(await box.reply(JSON.stringify({status: out.status, text: out.text ?? JSON.stringify(out.data)})), {headers: {'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
   }
 
   /* ---------- 業主登入 ---------- */
@@ -99,8 +135,11 @@ export class OwnerDesk extends DurableObject {
     s.n++; s.at = now; s.until = s.n >= free ? now + Math.min(cap, 30 * SECOND * 2 ** Math.min(10, s.n - free)) : 0;
     await this.db.put('strike:' + key, s);
   }
-  async login({account, password, stay}, ip) {
-    const name = cleanAccount(account), word = cleanPassword(password), net = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;      // IPv6 同一戶會換號碼，只看前半
+  // passed：從加密信封來的。這時看到的 IP 是轉送的主機，大家共用，所以改用「它回報的來源＋帳號」分開算，免得業主互相影響；
+  // 來源可以假造，因此另外限制全部加起來每分鐘的次數。真正擋住亂猜的是下面每個帳號的次數
+  async login({account, password, stay}, ip, passed) {
+    const name = cleanAccount(account), word = cleanPassword(password), net = passed ? `${ip} ${passed} ${name}` : ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;      // IPv6 同一戶會換號碼，只看前半
+    if (passed) { const now = Date.now(); if (now - this.rush.at > MINUTE) this.rush = {at: now, n: 0}; if (++this.rush.n > 60) throw new Refuse(429, 'slow_down', {wait: 60}); }
     const owner = name ? (await this.owners()).find(o => o.account === name && o.hash) : null, here = 'ip:' + (await digest(net)).slice(0, 16), all = 'to:' + (owner ? owner.id : 'nobody');
     await this.attempt(here, 6, HOUR); await this.attempt(all, 40, 5 * MINUTE);      // 帳號被別人亂猜時，業主自己最多等 5 分鐘
     const hash = await stretch(word, owner ? owner.salt : NOBODY);          // 沒有這個帳號也算一次，看不出帳號存不存在
@@ -252,7 +291,7 @@ export class OwnerDesk extends DurableObject {
     const branch = this.env.GITHUB_BRANCH || 'main';
     if (typeof path !== 'string' || path.includes('..') || !(path === '' || path === '/git/ref/heads/' + branch || /^\/git\/commits\/[0-9a-f]{40}$/.test(path) || /^\/git\/trees\/[0-9a-f]{40}\?recursive=1$/.test(path) || /^\/contents\/(?:tw|cn|shared)\/[\w./-]+(?:\?ref=[\w.-]+)?$/.test(path))) throw new Refuse(400, 'bad_request');
     const res = await this.github(path, {raw: !!raw});
-    return new Response(res.body, {status: res.status, headers: {'Content-Type': res.headers.get('Content-Type') || 'text/plain', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
+    return {status: res.status, text: await res.text(), type: res.headers.get('Content-Type') || 'text/plain'};
   }
   async photo({data}) {
     let b; try { b = unb64(data); } catch { throw new Refuse(400, 'bad_photo'); }
@@ -299,12 +338,23 @@ export class OwnerDesk extends DurableObject {
   }
 }
 
+const limit = path => path === '/owner/photo' || path === '/owner/publish' ? BODY_MAX : 20000;
+function parse(text) {
+  let input; try { input = JSON.parse(text); } catch { throw new Refuse(400, 'bad_json'); }
+  if (!input || typeof input !== 'object') throw new Refuse(400, 'bad_json');
+  return input;
+}
+function failed(err) {
+  if (err instanceof Refuse) return {status: err.status, data: {error: err.code, ...err.more}};
+  console.error(err && err.stack || err);
+  return {status: 500, data: {error: 'server_error'}};
+}
 // 讀請求內容，超過上限就不讀了
 async function take(request, max) {
   const parts = []; let size = 0;
   if (Number(request.headers.get('Content-Length') || 0) > max) throw new Refuse(413, 'too_big');
   for await (const part of request.body || []) { size += part.length; if (size > max) throw new Refuse(413, 'too_big'); parts.push(part); }
-  return new Blob(parts).text();
+  return parts;
 }
 async function call(path, {method = 'GET', body, raw, auth}) {
   try {
