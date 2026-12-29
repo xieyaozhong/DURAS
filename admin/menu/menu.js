@@ -2,7 +2,7 @@
 // 內容取自官網商品資料，修改只存在這個瀏覽器（localStorage；自己上傳的 Logo 在 IndexedDB），不會改到官網。
 import {Type, toSVG, toCanvas, loadImage} from './engine.js';
 import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js';
-import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteStamp, newItem, newSection, uid, parseMenu} from './data.js';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, siteStamp, newItem, newSection, uid, parseMenu} from './data.js';
 import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build} from './templates.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -166,7 +166,7 @@ function openHit(hit) {
 const pressed = v => ` aria-pressed="${!!v}"`;
 const chip = (pick, text, on) => `<button type="button" class="chip" data-pick="${esc(pick)}"${pressed(on)}>${esc(text)}</button>`;
 const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([pick, text, on]) => `<button type="button" data-pick="${pick}"${pressed(on)}>${text}</button>`).join('')}</div>`;
-const input = (set, label, value, more = '') => `<label class="field"><span>${label}</span><input type="text" data-set="${set}" value="${esc(value)}" autocomplete="off" ${more}></label>`;
+const input = (set, label, value, more = '') => `<label class="field"><span>${label}</span><input type="text" data-set="${set}" value="${esc(value)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" ${more}></label>`;
 const area = (set, label, value, rows = 2, more = '') => `<label class="field"><span>${label}</span><textarea data-set="${set}" rows="${rows}" ${more}>${esc(value)}</textarea></label>`;
 const range = (set, label, v, min, max) => `<label class="range"><span>${label}</span><input type="range" data-set="${set}" min="${min}" max="${max}" step="0.02" value="${v}"><output>${Math.round(v * 100)}%</output></label>`;
 const summary = i => [i.variety, i.process, i.origin, i.tag].filter(Boolean).join('、') || i.notes || '還沒有資料';
@@ -241,6 +241,37 @@ function made(m) {
     <div class="btns">${share ? `<button type="button" class="btn" data-act="share">${ICON.share}${m.kind === 'pdf' ? '分享或存到檔案' : '分享或存到相簿'}</button>` : ''}${m.files.map((f, i) => `<a class="btn${share ? ' quiet' : ''}" href="${m.urls[i]}" download="${esc(f.name)}">${ICON.down}下載${one ? '' : `第 ${i + 1} 張`}</a>`).join('')}</div>${m.kind === 'png' && matchMedia('(pointer:coarse)').matches ? '<p class="fine">也可以長按下面的圖片直接儲存。</p>' : ''}${m.kind === 'png' ? `<div class="shots">${m.urls.map((u, i) => `<img src="${u}" alt="豆單第 ${i + 1} 頁">`).join('')}</div>` : ''}</div>`;
 }
 
+/* 點選輸入：先列官網與這份豆單用過的，再接常用清單（admin/picks.js） */
+const catalogs = {};
+function choices(field, now = '') {
+  const {doc} = entry(), base = (window.DURAS_PICKS || {})[doc.region] || {}, count = new Map(), add = v => v && count.set(v, (count.get(v) || 0) + 1), split = v => String(v || '').split(/[、,，]/).map(s => s.trim());
+  const c = catalogs[doc.region]; if (c) for (const k of ['roasted', 'green', 'dripBags']) for (const p of c[k] || []) field === 'notes' ? (p.notes || []).forEach(add) : add(p[field]);
+  for (const i of doc.items) if (i.type !== 'section' && i[field] !== now) field === 'notes' ? split(i.notes).forEach(add) : add(i[field]);
+  const used = [...count].sort((a, b) => b[1] - a[1]).map(([v]) => v).filter(v => field === 'notes' ? v.length > 1 && v.length < 9 : v.length <= 12), list = [...new Set([...used, ...(field === 'tag' ? base.weight ? base.weight.roasted : [] : base[field] || [])])];
+  return field === 'notes' ? list.slice(0, 60) : [...new Set([...(list.includes(now) ? [now] : []), ...list])].slice(0, 24);
+}
+const picks = (id, field, now) => { const on = field === 'notes' ? String(now).split('、') : [now]; return `<div class="picks${field === 'notes' ? ' two' : ''}" data-for="item.${id}.${field}" role="group" aria-label="常用選項">${choices(field, now).map(v => `<button type="button" data-fill="${esc(v)}"${pressed(on.includes(v))}>${esc(v)}</button>`).join('')}</div>`; };
+function fillPick(b) {
+  const box = b.closest('.picks'), f = $(`[data-set="${box.dataset.for}"]`, panel), v = b.dataset.fill, many = box.classList.contains('two');
+  if (many) { const l = f.value.split(/\s*[、,，;；\n]+\s*/).filter(Boolean); f.value = (l.includes(v) ? l.filter(x => x !== v) : [...l, v]).join('、'); } else f.value = f.value.trim() === v ? '' : v;
+  f.dispatchEvent(new Event('input', {bubbles: true}));
+}
+function markPicks(f) {
+  const box = $(`[data-for="${f.dataset.set}"]`, panel); if (!box) return; const on = box.classList.contains('two') ? f.value.split(/\s*[、,，;；\n]+\s*/) : [f.value.trim()];
+  for (const b of box.children) b.setAttribute('aria-pressed', on.includes(b.dataset.fill));
+}
+// 海拔拆成兩個數字，用數字鍵盤就能打；原本不是這種寫法的維持文字欄
+const ALTITUDE = /^\s*(\d{3,4})\s*(?:[–—\-~～至到]\s*(\d{3,4}))?\s*(?:m|公尺|米)?\s*$/i;
+function altitude(k, v) {
+  const m = v ? v.match(ALTITUDE) : []; if (!m) return input(k + 'altitude', '海拔', v);
+  const box = (n, x, hint) => `<input type="text" inputmode="numeric" maxlength="4" data-alt="${n}" value="${esc(x || '')}" placeholder="${hint}" aria-label="海拔${n ? '最高' : '最低'}" autocomplete="off" enterkeyhint="next">`;
+  return `<div class="field"><span>海拔（公尺）</span><div class="alt">${box(0, m[1], '1450')}<i aria-hidden="true">到</i>${box(1, m[2], '1750')}</div><input type="hidden" data-set="${k}altitude" value="${esc(v)}"></div>`;
+}
+function readAltitude(t) {
+  const [a, b] = $$('[data-alt]', panel).map(x => x.value.normalize('NFKC').replace(/\D/g, '')), f = $('[data-set$=".altitude"]', panel);
+  f.value = a && b ? `${a}–${b}m` : a || b ? `${a || b}m` : ''; f.dispatchEvent(new Event('input', {bubbles: true})); if (t.dataset.alt === '0' && t.value.length === 4) $('[data-alt="1"]', panel).focus();
+}
+
 /* 下一層：單一品項、貼上文字 */
 const VIEWS = {
   item(v) {
@@ -248,10 +279,10 @@ const VIEWS = {
     const head = `<div class="view-head"><button type="button" class="link" data-act="back">${ICON.back}品項</button><h2 id="view-title">${esc(i.name || '未命名')}</h2><button type="button" class="step" data-act="step" data-n="-1" aria-label="上一款"${n ? '' : ' disabled'}>${ICON.prev}</button><button type="button" class="step" data-act="step" data-n="1" aria-label="下一款"${n < doc.items.length - 1 ? '' : ' disabled'}>${ICON.next}</button></div>`;
     const tail = `<section class="sec"><div class="btns" style="margin-top:0"><button type="button" class="btn quiet" data-act="move" data-n="-1"${n ? '' : ' disabled'}>往上移</button><button type="button" class="btn quiet" data-act="move" data-n="1"${n < doc.items.length - 1 ? '' : ' disabled'}>往下移</button><button type="button" class="btn quiet" data-act="copy">複製一份</button><button type="button" class="btn quiet" data-act="show" data-id="${i.id}">${i.on ? '從豆單隱藏' : '顯示在豆單上'}</button><button type="button" class="btn warn" data-act="del">刪除</button></div></section>`;
     if (sec) return `${head}<section class="sec">${input(k + 'name', '分類標題', i.name)}<p class="fine">底下的品項會歸在這個標題，直到下一個標題。</p></section>${tail}`;
-    const cols = doc.columns.map((c, j) => `<label class="field"><span>${esc(c || '價格')}</span><input type="text" inputmode="decimal" data-set="${k}price.${j}" value="${esc(i.prices[j])}" placeholder="洽詢" autocomplete="off"></label>`).join('');
-    return `${head}<section class="sec">${input(k + 'name', '品名', i.name)}<div class="${doc.columns.length === 3 ? 'trio' : 'pair'}">${cols}${doc.columns.length === 1 ? input(k + 'no', '編號', i.no) : ''}</div>${doc.columns.length > 1 ? input(k + 'no', '編號', i.no) : ''}${area(k + 'notes', '風味，用頓號分開', i.notes)}</section>
-      <section class="sec"><div class="pair">${input(k + 'variety', '品種', i.variety)}${input(k + 'process', '處理法', i.process)}${input(k + 'altitude', '海拔', i.altitude)}${input(k + 'origin', '產地', i.origin)}</div></section>
-      <section class="sec"><h2>包裝</h2>${input(k + 'tag', '這款的包裝和其他款不同時', i.tag, 'placeholder="例如 100g"')}${input(k + 'extra', '另一種包裝與價格', i.extra, 'placeholder="例如 一磅 150"')}</section>
+    const cols = doc.columns.map((c, j) => `<label class="field"><span>${esc(c || '價格')}</span><input type="text" inputmode="decimal" data-set="${k}price.${j}" value="${esc(i.prices[j])}" placeholder="洽詢" autocomplete="off" enterkeyhint="next"></label>`).join('');
+    return `${head}<section class="sec">${input(k + 'name', '品名', i.name)}<div class="${doc.columns.length === 3 ? 'trio' : 'pair'}">${cols}${doc.columns.length === 1 ? input(k + 'no', '編號', i.no) : ''}</div>${doc.columns.length > 1 ? input(k + 'no', '編號', i.no) : ''}${area(k + 'notes', '風味，用頓號分開，也可以點下面的', i.notes)}${picks(i.id, 'notes', i.notes)}</section>
+      <section class="sec">${input(k + 'origin', '產地', i.origin)}${picks(i.id, 'origin', i.origin)}${input(k + 'process', '處理法', i.process)}${picks(i.id, 'process', i.process)}${input(k + 'variety', '品種', i.variety)}${picks(i.id, 'variety', i.variety)}${altitude(k, i.altitude)}</section>
+      <section class="sec"><h2>包裝</h2>${input(k + 'tag', '這款的包裝和其他款不同時', i.tag, 'placeholder="例如 100g"')}${picks(i.id, 'tag', i.tag)}${input(k + 'extra', '另一種包裝與價格', i.extra, 'placeholder="例如 一磅 150"')}</section>
       ${st.template === 'atlas' ? `<section class="sec"><h2>插畫</h2><div class="arts"><button type="button" class="opt" data-pick="art:"${pressed(!ARTS[i.art])}><span class="auto">自動</span>依風味</button>${Object.entries(ARTS).map(([a, t]) => `<button type="button" class="opt" data-pick="art:${a}"${pressed(i.art === a)}><img src="art/${a}.webp" alt="" decoding="sync">${t}</button>`).join('')}</div></section>` : ''}${tail}`;
   },
   paste(v) {
@@ -292,6 +323,7 @@ async function openDoc(id) {
     catch { if (store.cur !== id) return; box.innerHTML = '<p class="stage-note">讀不到官網資料，請檢查網路</p>'; panel.innerHTML = `<section class="sec"><h2>要做哪一份豆單</h2><div class="chips">${DOCS.map(d => chip('doc:' + d.id, d.name, d.id === id)).join('')}</div><div class="notice bad"><p>讀不到官網的商品資料。連上網路後再試一次，或先用「空白」豆單。</p><div class="btns"><button type="button" class="btn" data-pick="doc:${id}">再試一次</button></div></div></section>`; return; }
   }
   const e = entry(); persist(); draw(); setSpot(0); render();
+  siteData(e.doc.region).then(d => { catalogs[e.doc.region] = d.catalog; }).catch(() => {});
   if (id !== 'blank') siteStamp(id).then(s => { ui.news[id] = !!s && !!e.doc.stamp && s !== e.doc.stamp; if (ui.news[id] && store.cur === id && ui.tab === 'content' && !ui.view) draw(); }).catch(() => {});
 }
 async function fromSite(all) {
@@ -353,7 +385,8 @@ function apply({doc, st}, path, v) {
 }
 panel.addEventListener('input', e => {
   const t = e.target; if (t.id === 'paste') { ui.view.text = t.value; clearTimeout(later); later = setTimeout(() => { const r = parseMenu(t.value), n = r.items.length; $('#found').innerHTML = t.value.trim() ? found(r, n, [r.headline && '標題', r.extras.length && `${r.extras.length} 項耳掛`, r.ship && '免運條件'].filter(Boolean)) : ''; }, 160); return; }
-  const k = t.dataset.set; if (!k) return;
+  if (t.dataset.alt) { e.stopPropagation(); readAltitude(t); return; }
+  const k = t.dataset.set; if (!k) return; markPicks(t);
   const h = past[store.cur] ||= [], now = Date.now(); if (k !== lastKey || now - lastAt > 1500 || !h.length) { h.push(JSON.stringify(entry())); if (h.length > 80) h.shift(); } lastKey = k; lastAt = now; future[store.cur] = []; ui.made = null;
   apply(entry(), k, t.value); persist(); tools(); if (t.type === 'range') t.nextElementSibling.value = Math.round(t.value * 100) + '%'; if (k.endsWith('.name') && $('#view-title')) $('#view-title').textContent = t.value || '未命名'; renderSoon();
 });
@@ -404,6 +437,7 @@ function zoomTo(d) { const b = $('#zoom-body'), n = Math.max(0, Math.min(LEVELS.
 function openZoom() { if (!last) return; const b = $('#zoom-body'); ui.zoom = 1; b.classList.toggle('is-dark', last.dark); fill(b, 'zoom-page', last.pages); $('#zoom').showModal(); zoomTo(0); b.scrollTop = b.scrollLeft = 0; }
 
 document.addEventListener('click', e => {
+  const fill = e.target.closest('[data-fill]'); if (fill) return fillPick(fill);
   const b = e.target.closest('[data-act],[data-pick],[data-tab]');
   if (b && !b.disabled) { if (b.dataset.tab) return go(b.dataset.tab); if (b.dataset.pick) { const p = b.dataset.pick, n = p.indexOf(':'); return PICK[p.slice(0, n)](p.slice(n + 1)); } return ACT[b.dataset.act] && ACT[b.dataset.act](b); }
   const g = e.target.closest('[data-hit]'), zoomed = e.target.closest('#zoom-body');
@@ -417,6 +451,7 @@ const isText = t => t && t.matches && t.matches('input[type=text],input[type=url
 panel.addEventListener('focusin', e => { if (narrow.matches && isText(e.target)) document.body.classList.add('typing'); });
 panel.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) document.body.classList.remove('typing'); }, 150));
 panel.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing && e.target.matches('.field input')) { e.preventDefault(); const l = $$('.field input:not([type=hidden])', panel), n = l[l.indexOf(e.target) + 1]; if (n) n.focus(); else e.target.blur(); return; }
   if (e.key === 'Enter' && e.target.matches('.prices input')) { const l = $$('.prices input', panel), n = l[l.indexOf(e.target) + 1]; e.preventDefault(); if (n) { n.focus(); n.select(); } else e.target.blur(); }
   const g = e.target.closest('[data-grip]'); if (g && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const id = g.closest('li').dataset.id, d = e.key === 'ArrowUp' ? -1 : 1; change('sort', ({doc}) => { const l = doc.items, n = l.findIndex(i => i.id === id); if (l[n + d]) [l[n], l[n + d]] = [l[n + d], l[n]]; }); const n = $(`[data-id="${id}"] [data-grip]`, panel); if (n) n.focus(); }
 });
