@@ -452,10 +452,14 @@ panel.addEventListener('focusin', e => { if (narrow.matches && isText(e.target))
 panel.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) document.body.classList.remove('typing'); }, 150));
 panel.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.isComposing && e.target.matches('.field input')) { e.preventDefault(); const l = $$('.field input:not([type=hidden])', panel), n = l[l.indexOf(e.target) + 1]; if (n) n.focus(); else e.target.blur(); return; }
-  if (e.key === 'Enter' && e.target.matches('.prices input')) { const l = $$('.prices input', panel), n = l[l.indexOf(e.target) + 1]; e.preventDefault(); if (n) { n.focus(); n.select(); } else e.target.blur(); }
+  if (e.key === 'Enter' && e.target.matches('.prices input')) { const l = $$('.prices input', panel), n = l[l.indexOf(e.target) + 1]; e.preventDefault(); if (n) n.focus(); else e.target.blur(); }
   const g = e.target.closest('[data-grip]'); if (g && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const id = g.closest('li').dataset.id, d = e.key === 'ArrowUp' ? -1 : 1; change('sort', ({doc}) => { const l = doc.items, n = l.findIndex(i => i.id === id); if (l[n + d]) [l[n], l[n + d]] = [l[n + d], l[n]]; }); const n = $(`[data-id="${id}"] [data-grip]`, panel); if (n) n.focus(); }
 });
-panel.addEventListener('focusin', e => { if (e.target.matches('.prices input')) setTimeout(() => document.activeElement === e.target && e.target.select(), 0); });
+// 點進價格就全選，直接打新的；一開始打字就不再選，手機慢半拍時才不會把剛打的數字蓋掉
+let fresh = null; const selectFresh = el => { if (fresh === el && document.activeElement === el) el.select(); };
+panel.addEventListener('focusin', e => { const el = e.target; if (!el.matches('.prices input')) return; fresh = el; el.select(); setTimeout(() => selectFresh(el), 0); });
+panel.addEventListener('click', e => selectFresh(e.target));
+panel.addEventListener('input', () => { fresh = null; }, true);
 
 /* 拖曳排序 */
 panel.addEventListener('pointerdown', e => {
