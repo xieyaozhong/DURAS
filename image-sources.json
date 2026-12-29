@@ -357,5 +357,12 @@
     "width": 1942,
     "height": 809,
     "usage": "烘焙時刻情境示意，非實拍。"
+  },
+  {
+    "file": "shared/living/roast-plate.webp",
+    "source": "由 shared/collection/roast.webp 修圖，移除空中的豆子",
+    "width": 577,
+    "height": 293,
+    "usage": "首頁動態效果的背景，非實拍。"
   }
 ]

@@ -1,0 +1,57 @@
+/* 風味玻璃窗（shared/flavor-window.js）。場景畫在 .glass-stage，窗的位置由 .glass-view 決定。 */
+.glass-section { position: relative; isolation: isolate; overflow: hidden; color: #fff6e6; background: radial-gradient(circle at 68% 34%,#4a2e17,#26160c 24%,#150c07 46%) #150c07 }
+.glass-stage { position: absolute; inset: 0; z-index: -1 }
+.glass-stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease }
+.glass-section.lit .glass-stage canvas { opacity: 1 }
+.glass-stage::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg,#150b06d9,#150b0666 34%,transparent 54%), linear-gradient(0deg,#120904f2 4%,#12090466 17%,transparent 30%), linear-gradient(180deg,#150c07b3,transparent 12%);
+}
+.glass-layout {
+  display: grid; grid-template: "copy view" auto "bean view" 1fr "pick pick" auto / minmax(0,.82fr) minmax(0,1.18fr);
+  min-height: clamp(660px,92svh,900px); padding-block: clamp(48px,6.4vh,84px) 26px;
+}
+.glass-copy { grid-area: copy }
+.glass-copy .eyebrow { color: #eac292 }
+.glass-copy h2 { font: 400 clamp(34px,3.7vw,60px)/1.42 var(--serif); letter-spacing: .06em; margin: 14px 0 16px }
+.glass-copy p { max-width: 25em; margin: 0; font-size: 15px; line-height: 1.95; letter-spacing: .04em; color: #f0dfca }
+.glass-touch { display: none }
+.glass-view { grid-area: view; height: clamp(330px,51svh,500px); margin-top: calc(-1*clamp(8px,2.4vh,34px)); touch-action: pan-y }
+.glass-view canvas { display: block; width: min(100%,460px); height: auto; margin: 12px auto 0; border-radius: 50%; box-shadow: 0 0 90px #e9b56d3d }
+.glass-bean { grid-area: bean; align-self: end; padding-block: 34px 30px }
+.glass-bean h3 { font: 500 clamp(25px,2.1vw,34px)/1.4 var(--serif); letter-spacing: .05em; margin: 0 }
+.glass-bean .glass-origin { margin: 4px 0 14px; font-size: 14px; letter-spacing: .06em; color: #e3c9a6 }
+.glass-bean ul { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 0 0 24px; padding: 0; max-width: 28em }
+.glass-bean li { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.6 }
+.glass-bean i { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px #150c07, 0 0 9px #ffdca866 }
+.glass-picker { grid-area: pick; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; margin-inline: -8px; padding: 6px 0 }
+.glass-picker::-webkit-scrollbar { display: none }
+.glass-picker button {
+  flex: 1 0 92px; display: grid; justify-items: center; align-content: start; gap: 9px; padding: 8px 4px 10px; min-width: 0;
+  background: none; border: 0; color: #e6d3bb; font: 13px/1.5 var(--sans); letter-spacing: .03em; cursor: pointer; border-radius: 4px;
+}
+.glass-picker span { width: 60px; height: 60px; border-radius: 50%; background: #2a180e; box-shadow: 0 0 0 1px #8b633a; transition: box-shadow .25s, transform .35s }
+.glass-picker canvas { display: block; width: 100%; height: 100%; opacity: .72; transition: opacity .25s }
+.glass-picker b { font-weight: 400 }
+.glass-picker button:hover canvas, .glass-picker [aria-pressed=true] canvas { opacity: 1 }
+.glass-picker button:hover span { transform: rotate(-9deg) }
+.glass-picker [aria-pressed=true] { color: #fff6e6 }
+.glass-picker [aria-pressed=true] span { box-shadow: 0 0 0 2px #150c07, 0 0 0 3.5px #ecc48b, 0 0 26px #ffcf8a6b }
+.glass-picker button:focus-visible { outline: 2px solid #ffe2b4; outline-offset: -2px }
+.glass-picker:empty { min-height: 126px }
+@media (max-width: 800px) {
+  .glass-stage::after { background: linear-gradient(180deg,#150b06cc,#150b0600 25%), linear-gradient(0deg,#120904f5 12%,#120904b8 30%,transparent 46%) }
+  .glass-section { background-image: radial-gradient(circle at 50% 38%,#4a2e17,#26160c 22%,#150c07 44%) }
+  .glass-layout { grid-template: "copy" auto "view" auto "bean" auto "pick" auto / minmax(0,1fr); min-height: 0; padding-block: 40px 14px }
+  .glass-copy h2 { font-size: clamp(30px,8.4vw,44px); margin: 9px 0 10px }
+  .glass-copy h2 br { display: none }
+  .glass-copy p { font-size: 14px; line-height: 1.85 }
+  .glass-view { height: min(88vw,520px); margin: 6px 0 0 }
+  .glass-bean { padding-block: 96px 18px }
+  .glass-bean ul { margin-bottom: 18px; gap: 4px 16px; min-height: 49px; align-content: start }
+  .glass-bean li { font-size: 14px }
+  .glass-picker { margin-inline: -20px; padding-inline: 14px; gap: 2px }
+  .glass-picker button { flex: 0 0 88px; font-size: 12px }
+}
+@media (hover: none) { .glass-section.lit .glass-touch { display: inline } }
+@media (prefers-reduced-motion: reduce) { .glass-stage canvas, .glass-picker * { transition: none } }
