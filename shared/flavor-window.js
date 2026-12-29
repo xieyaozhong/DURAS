@@ -57,7 +57,6 @@ const MESH = `gl_Position = vec4((uO.x * w + uF * P.x) / uR.x * 2. - w, (uO.y * 
 const FLIGHT = `uniform float uM, uIntro;
 float progress(vec2 c) { float d = .5 * (atan(c.x, -c.y) / 6.2831853 + .5) + .5 * length(c), q = clamp(uM * 1.62 - .62 * d, 0., 1.); return mix(q, .5 + .5 * q, uIntro); }`;
 // 同一片玻璃的三個頂點數值都一樣，不用 flat：Windows 和 iPhone 的底層要額外轉換 flat，拼窗時會慢好幾倍
-// 每片玻璃的三個頂點數值都一樣，不必宣告成 flat：Windows 和 iPhone 的底層要額外轉換，拼窗時會慢好幾倍
 const SHADERS = {
   // 窗現在的樣子：舊玻璃、新玻璃，或是空的（看得到外面的山）
   state: [`#version 300 es
