@@ -64,29 +64,45 @@
 
 ### 業主帳號（不需要 GitHub）
 
-業主用自己的帳號密碼登入後台，更新商品、價格和照片並發布到官網，不需要 GitHub 帳號，也看不到網站管理者的 GitHub。
+業主用 Google 帳號或自己的帳號密碼登入後台，更新商品、價格和照片並發布到官網，不需要 GitHub 帳號，也看不到網站管理者的 GitHub。
 
-1. 網站管理者用 GitHub 登入後台，按右上角的帳號 →「業主帳號」，填業主的稱呼，按「產生設定連結」。第一次會到 GitHub 確認一次身分，並試寫一次確認權限；GitHub App 沒裝好的話，當場會說明怎麼處理。
-2. 把連結傳給業主（7 天內有效，只能用一次）。業主打開後自己設定帳號密碼，管理者看不到密碼。
-3. 之後業主打開 <https://duras-login.onrender.com>（台灣、大陸都打得開），用帳號密碼登入即可；官網上的後台 <https://xieyaozhong.github.io/DURAS/admin/> 也是同一組帳號密碼。
+1. 網站管理者用 GitHub 登入後台，按右上角的帳號 →「業主帳號」，填業主的稱呼、選登入期限，按「產生設定連結」。第一次會到 GitHub 確認一次身分，並試寫一次確認權限；GitHub App 沒裝好的話，當場會說明怎麼處理。
+2. 把連結傳給業主（只能用一次，有效期限可選 7 天到一年）。業主打開後按 Google 登入，或自己設定帳號密碼，管理者看不到密碼。常去大陸的話兩種都設，Google 在大陸連不到。
+3. 之後業主打開 <https://duras-login.onrender.com>（台灣、大陸都打得開）登入即可；官網上的後台 <https://xieyaozhong.github.io/DURAS/admin/> 也是同一個帳號。
 
-- **忘記密碼、換人**：同一頁按「重設密碼」產生新的連結；按「移除」後，那個帳號立刻不能登入，正在使用的裝置也會登出。
+- **登入期限**：登入一次可以用 7 天、30 天、90 天、半年或一年（預設一年），從登入那天算起。在「業主帳號」頁隨時可以改，已經登入的裝置會跟著改。
+- **忘記密碼、換手機、換人**：同一頁按「重設登入」產生新的連結，重新設定後原本的登入方式會失效；按「移除」後，那個帳號立刻不能登入，正在使用的裝置也會登出。手機遺失時先按「重設登入」並重新設定，或直接「移除」。
 - **業主能改什麼**：兩站的商品資料、商品照片、生豆代烘費，以及由商品資料產生的首頁、精品咖啡與生豆代烘頁。登入中繼每次都會檢查內容，夾帶程式碼、外部連結，或改到其他檔案都會退回。
 - **猜密碼**：同一個網路連錯 6 次後要等 30 秒，之後每次加倍，最多一小時；同一個帳號被連續猜錯 40 次以上時，每次最多等 5 分鐘。
 - **發布用的連線**：業主發布時，由登入中繼用網站管理者授權的 GitHub 連線代寫，提交紀錄會註明是業主發布的。中繼每週自動續期；萬一斷線，「業主帳號」頁會出現「重新連結」。GitHub App 的 Client secret 換新後，也要重新連結一次。
 
 帳號資料存在 Cloudflare 的 Durable Object（`cloudflare/owner-desk.js`），密碼只存雜湊，部署時自動建立，不必另外設定。
 
+iPhone 的瀏覽器如果連續 7 天沒打開網站，會清掉網頁自己存的登入資料。所以從 <https://duras-login.onrender.com> 登入時，登入中繼另外設定一個只有伺服器讀得到的 cookie，資料被清掉時用它找回登入，才能保持到期限。從官網上的後台登入沒有這個 cookie。
+
+### 用 Google 登入（業主）
+
+需要一個 Google 的用戶端 ID，只要設定一次。沒有填的時候，後台不會出現 Google 登入，業主用帳號密碼。
+
+1. 用任何一個 Google 帳號打開 <https://console.cloud.google.com/auth/clients>，建立或選擇一個專案。第一次會先問應用程式名稱（例如 `DURAS 商品後台`）、支援 Email，目標對象選「外部」。
+2. 建立用戶端，類型選「網頁應用程式」，在「已授權的 JavaScript 來源」加入這兩個網址（結尾沒有斜線）：`https://duras-login.onrender.com`、`https://xieyaozhong.github.io`。不必填重新導向 URI。
+3. 把用戶端 ID（結尾是 `.apps.googleusercontent.com`）同時填進 `admin/login-config.js` 的 `google` 和 `wrangler.toml` 的 `GOOGLE_CLIENT_ID`，兩個必須一樣。它不是機密；用戶端密鑰（Client secret）用不到，不要放進儲存庫。
+
+- 後台只拿業主的 Email 和 Google 給每個帳號的固定代號，用來認人；不會讀取信箱、雲端硬碟等資料。這種用法不必送 Google 審查，應用程式停在「測試中」也能用。
+- 只有打開過設定連結、在那裡按了 Google 登入的帳號能進後台，其他 Google 帳號會被擋下。
+- 登入中繼（`cloudflare/google-id.js`）用 Google 的公鑰核對簽名、用戶端 ID、期限與一次性的亂數，權杖不會保存。
+- **大陸連不到 Google**（2026 年 12 月從大陸 12 個點測，全部連不到 accounts.google.com）。在台灣用 Google 登入後，到大陸仍然保持登入；要在大陸重新登入時，用帳號密碼。
+
 ### 大陸的備用入口
 
 登入中繼的網址（workers.dev）在大陸連不到，後台所在的 github.io 也偶爾打不開。所以在 Render 開一個免費的靜態網站 `duras-login` 負責轉送，業主從 <https://duras-login.onrender.com> 進後台，台灣、大陸都能用，不需要 VPN；帳號密碼跟官網上的後台相同。「業主帳號」產生的設定連結也會用這個網址，還沒開通或暫時連不上時才用官網上的。
 
-2026 年 12 月從大陸各地的電信、聯通、移動寬頻與手機網路實測的連線成功次數：workers.dev 0／18、github.io 後台 76／86、duras-login.onrender.com 118／119。大陸的網路狀況會變，之後若連不上，先重新測這三個網址。
+2026 年 12 月從大陸各地的電信、聯通、移動寬頻與手機網路實測的連線成功次數：workers.dev 0／18、github.io 後台 76／86、duras-login.onrender.com 116／117。大陸的網路狀況會變，之後若連不上，先重新測這三個網址。
 
 **開通（只要一次）**：打開 <https://render.com/deploy?repo=https://github.com/xieyaozhong/DURAS>，登入 Render，填一個名稱後按 Deploy Blueprint。設定都在 `render.yaml`，沒有付費項目。改過 `render.yaml` 而 Render 沒有自動更新時，到 Render 的 Blueprints 按 Manual Sync。
 
-- **`/DURAS/`**：代送官網上的同一份網頁，內容不必另外更新。GitHub 只認官網上的網址，所以這裡只提供業主的帳號密碼登入，網站管理者仍到官網上的後台登入。
-- **`/box`**：後台連不到登入中繼時自動改走這裡（從官網上的後台打開也一樣）。帳號密碼、登入憑證與要發布的內容，都先在瀏覽器裡用登入中繼的公鑰加密（`cloudflare/box.js`），經過的主機只看得到密文；內容被竄改或重送時，中繼會拒收。
+- **`/DURAS/`**：代送官網上的同一份網頁，內容不必另外更新。GitHub 只認官網上的網址，所以這裡只提供業主登入，網站管理者仍到官網上的後台登入。
+- **`/box`**：後台連不到登入中繼時自動改走這裡（從官網上的後台打開也一樣）。帳號密碼、登入憑證與要發布的內容，都先在瀏覽器裡用登入中繼的公鑰加密（`cloudflare/box.js`），經過的主機只看得到密文；內容被竄改或重送時，中繼會拒收。例外是上面說的登入 cookie：從這個網址登入時會經過 Render。
 - **公鑰**：`admin/login-config.js` 的 `entranceKey`。私鑰由中繼自己產生，存在 Durable Object，不會離開 Cloudflare。重建過 Durable Object 的話公鑰會換新，在能連到中繼的地方執行 `curl https://duras-github-login.handsomeboy784.workers.dev/owner/key -H 'Origin: https://xieyaozhong.github.io' -d '{}'` 取得新的值填回去。
 - **不要刪除 Render 上的 `duras-login`**：從這個網址打開後台時，網頁由 Render 代送，等於和 GitHub Pages 一樣要信任主機商。刪除後名稱可能被別人註冊，放上假的登入頁。真的要停用，先請業主改用官網上的後台，把 `entrance` 清空，並從 `wrangler.toml` 的 `ALLOWED_ORIGIN` 移除這個網址。
 
@@ -95,7 +111,7 @@
 設定一次後，工作人員在後台按「用 GitHub 登入」，用平常的 GitHub 帳號授權即可發布，不必貼 Token。只有對本儲存庫有寫入權限的帳號能發布。
 
 - **保持登入**：GitHub 給的登入每 8 小時到期，後台會自動續期，半年內開過就不用重新登入。網路不穩或 GitHub 暫時連不上時不會登出，同時開好幾個分頁也沒關係。Safari 會清掉連續 7 天沒打開的網站資料，那時要再登入一次。共用的電腦，登入前取消勾選「在這台裝置保持登入」，關掉分頁就會清除。
-- **登入視窗**：新裝置會先顯示業主的帳號密碼登入，網站管理者切到「網站管理者」；用 GitHub 登入過的裝置會記住。
+- **登入視窗**：新裝置會先顯示業主登入，網站管理者切到「網站管理者」；用 GitHub 登入過的裝置會記住。
 - **指定帳號**：登入按鈕預設用 `admin/login-config.js` 的 `account`（只是 GitHub 帳號名稱，不是密碼）。每台裝置可以在「換別的帳號」輸入其他帳號，之後都會記住；也可以把 `https://xieyaozhong.github.io/DURAS/admin/?account=帳號名稱` 傳給工作人員，打開就會設定好。
 - **從 LINE 打開**：LINE 內建的瀏覽器不會保留登入，後台會提醒並提供「用瀏覽器打開」。
 
@@ -187,10 +203,11 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與商品後台共用，兩邊輸出一致 |
 | `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
 | `admin/menu/` | 豆單產生器 |
-| `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、登入中繼網址、預設帳號、後台網址，以及大陸的備用入口 |
+| `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、Google 的用戶端 ID、登入中繼網址、預設帳號、後台網址，以及大陸的備用入口 |
 | `admin/picks.js` | 商品後台與豆單產生器點選輸入的常用選項 |
 | `cloudflare/github-login-worker.js`、`cloudflare/github-token.js` | 登入中繼（部署在 Cloudflare Workers）：GitHub 登入的權杖交換 |
-| `cloudflare/owner-desk.js`、`cloudflare/owner-check.js` | 業主帳號：帳號密碼登入、代為發布、發布前的內容檢查 |
+| `cloudflare/owner-desk.js`、`cloudflare/owner-check.js` | 業主帳號：登入、登入期限、代為發布、發布前的內容檢查 |
+| `cloudflare/google-id.js` | 核對 Google 登入的身分證明 |
 | `cloudflare/box.js` | 經過備用入口時的加密與解密 |
 | `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
 | `render.yaml`、`cloudflare/entrance/` | Render 部署設定：大陸的備用入口 |
