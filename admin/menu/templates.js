@@ -1,8 +1,8 @@
 // 豆單產生器：六種版型。每個版型都支援 A4 與手機長圖、單一價格與三段級距價格。
-import {Page, mix, luma, roundRect, ellipse} from './engine.js?v=20261229d';
-import {ART, inks, drawArt, formOf, ornament, frame} from './logo.js?v=20261229d';
-import {PALETTES, PAPERS, LABELS, LOGOS, QR} from './data.js?v=20261229d';
-import qrcode from './vendor/qrcode.js?v=20261229d';
+import {Page, mix, luma, roundRect, ellipse} from './engine.js?v=20261229e';
+import {ART, inks, drawArt, formOf, ornament, frame} from './logo.js?v=20261229e';
+import {PALETTES, PAPERS, LABELS, LOGOS, QR} from './data.js?v=20261229e';
+import qrcode from './vendor/qrcode.js?v=20261229e';
 
 export const FORMATS = {a4: {name: 'A4 列印', W: 2100, H: 2970}, long: {name: '手機長圖', W: 1080, H: 0}};
 

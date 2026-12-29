@@ -26,7 +26,7 @@ export const LOGOS = [
   {id: 'plaque-duras-ornate', name: '獨樂思 典藏', for: 'tw', w: 1000, h: 981},
   {id: 'mark-duras', name: 'DURAS 橢圓', for: 'tw', vector: true},
   {id: 'plaque-ljh', name: '龙津壕 牌匾', for: 'cn', w: 960, h: 833},
-  {id: 'mark-ljh', name: 'L.J.H DURAS 橢圓', for: 'cn', vector: true}
+  {id: 'mark-ljh', name: 'L.J.H 橢圓', for: 'cn', vector: true}
 ];
 for (const l of LOGOS) if (!l.vector) { l.src = `logos/${l.id}.webp`; l.thumb = `logos/thumb/${l.id}.webp`; }
 
