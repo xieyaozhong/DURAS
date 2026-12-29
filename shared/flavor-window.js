@@ -56,12 +56,14 @@ const MESH = `gl_Position = vec4((uO.x * w + uF * P.x) / uR.x * 2. - w, (uO.y * 
 // 每一片玻璃的進度 0 → 1：從窗上離開、在空中繞一圈、落進新的窗。第一次出現時從空中開始
 const FLIGHT = `uniform float uM, uIntro;
 float progress(vec2 c) { float d = .5 * (atan(c.x, -c.y) / 6.2831853 + .5) + .5 * length(c), q = clamp(uM * 1.62 - .62 * d, 0., 1.); return mix(q, .5 + .5 * q, uIntro); }`;
+// 同一片玻璃的三個頂點數值都一樣，不用 flat：Windows 和 iPhone 的底層要額外轉換 flat，拼窗時會慢好幾倍
+// 每片玻璃的三個頂點數值都一樣，不必宣告成 flat：Windows 和 iPhone 的底層要額外轉換，拼窗時會慢好幾倍
 const SHADERS = {
   // 窗現在的樣子：舊玻璃、新玻璃，或是空的（看得到外面的山）
   state: [`#version 300 es
-precision highp float; in vec3 a; in vec4 b; in vec2 c; ${FLIGHT} out vec2 p; flat out float q; void main() { p = a.xy; q = progress(c); if (b.w < 0.) q = -1.; gl_Position = vec4(a.xy, 0., 1.); }`,
+precision highp float; in vec3 a; in vec4 b; in vec2 c; ${FLIGHT} out vec2 p; out float q; void main() { p = a.xy; q = progress(c); if (b.w < 0.) q = -1.; gl_Position = vec4(a.xy, 0., 1.); }`,
   `#version 300 es
-precision highp float; in vec2 p; flat in float q; uniform sampler2D uA, uB; out vec4 o;
+precision highp float; in vec2 p; in float q; uniform sampler2D uA, uB; out vec4 o;
 float hill(float x, float k, float s) { return sin(x * k + s) * .5 + sin(x * k * 2.3 + s * 1.7) * .25 + sin(x * k * 5.1 + s * .6) * .08; }
 void main() {
   if (q < -.5) { float y = p.y; vec3 c = mix(vec3(.98, .96, .92), vec3(1., .90, .76), smoothstep(.8, -.2, y));
@@ -113,7 +115,7 @@ void main() {
     c *= smoothstep(0., .10, P.z) * .45 + .55; }
   float gr = ign(gl_FragCoord.xy); o = vec4(film(c) + (gr - .5) / 160., 1.); }`],
   // 杯子、盤子、咖啡
-  cup: [HEAD + `in vec3 a; in vec4 b; out vec3 P; out vec3 N; flat out float m; void main() { P = a + uCup; N = b.xyz; m = b.w; float w = EZ - P.z; ${MESH} }`, HEAD + `in vec3 P; in vec3 N; flat in float m; out vec4 o; void main() {
+  cup: [HEAD + `in vec3 a; in vec4 b; out vec3 P; out vec3 N; out float m; void main() { P = a + uCup; N = b.xyz; m = b.w; float w = EZ - P.z; ${MESH} }`, HEAD + `in vec3 P; in vec3 N; in float m; out vec4 o; void main() {
   vec3 V = normalize(P - vec3(0., EY, EZ)), n = normalize(N), S = normalize(uS); if (m > .5 && dot(n, V) > 0.) n = -n; vec3 av = textureLod(uW, vec2(.5), 9.).rgb; av = av * av * WARM * uSun; vec3 q = P - uCup; float r = length(q.xz), an = atan(q.z, q.x); vec3 c;
   vec3 W = vec3(0., H, 0.) - P; float w2 = dot(W, W); W /= sqrt(w2);
   if (m > 1.5) {                                                                                             // 咖啡：映出整扇窗
@@ -131,13 +133,13 @@ void main() {
     c += av * pow(max(0., dot(R, W)), 30.) * .5; }
   o = vec4(film(c), 1.); }`],
   // 飛在空中的玻璃片
-  shard: [HEAD + FLIGHT + `in vec3 a; in vec4 b; in vec2 c; out vec3 P; out vec3 N; out vec3 G; flat out float side;
+  shard: [HEAD + FLIGHT + `in vec3 a; in vec4 b; in vec2 c; out vec3 P; out vec3 N; out vec3 G; out float side;
 vec3 turn(vec3 v, vec3 k, float t) { float C = cos(t), D = sin(t); return v * C + cross(k, v) * D + k * dot(k, v) * (1. - C); }
 void main() { float q = progress(c), s = b.w; G = vec3(a.xy, q); side = 1. - abs(b.z); if (s < 0. || q < .012 || q > .988) { gl_Position = vec4(9.); P = N = vec3(0.); return; }
   vec3 z = fract(s * vec3(17.13, 91.7, 43.3)), k = normalize(z - .5 + vec3(.02, .3, .01)); float w = smoothstep(0., .47, q) * smoothstep(1., .53, q), e = smoothstep(0., 1., q);
   float th = atan(c.y, c.x) + e * (5.2 - 1.9 * z.x) + uIntro * uT * .10 * (1. - smoothstep(.5, .7, q)), R = .75 + 1.55 * sqrt(z.x); vec3 O = vec3(R * cos(th) * .95, H + .25 + (z.y - .5) * 1.9 + .22 * sin(th * 2. + z.z * 6.), 1.35 + R * .55 * sin(th)); O.y = max(O.y, .34);
   float t = 6.2831853 * floor(1. + z.z * 2.999) * e + uIntro * uT * .35 * (1. - smoothstep(.5, .72, q)) * (z.y - .5); P = mix(vec3(c.x, H + c.y, .02), O, w) + turn(vec3(a.xy - c, a.z), k, t) * (1. + .35 * w); N = turn(b.xyz, k, t); float w1 = EZ - P.z; { float w = w1; ${MESH} } }`,
-  HEAD + `in vec3 P; in vec3 N; in vec3 G; flat in float side; uniform sampler2D uA, uB; out vec4 o; void main() { vec3 V = normalize(P - vec3(0., EY, EZ)), n = normalize(N), S = normalize(uS); if (dot(n, V) > 0.) n = -n; vec2 u = G.xy * .5 + .5; vec3 g = G.z < .5 ? texture(uA, u).rgb : texture(uB, u).rgb; g *= g;
+  HEAD + `in vec3 P; in vec3 N; in vec3 G; in float side; uniform sampler2D uA, uB; out vec4 o; void main() { vec3 V = normalize(P - vec3(0., EY, EZ)), n = normalize(N), S = normalize(uS); if (dot(n, V) > 0.) n = -n; vec2 u = G.xy * .5 + .5; vec3 g = G.z < .5 ? texture(uA, u).rgb : texture(uB, u).rgb; g *= g;
   vec3 L = sun(P, 4.); float lit = clamp(max(L.r, max(L.g, L.b)) * 1.3, 0., 1.), tr = abs(dot(n, S)); vec3 R = reflect(V, n); float d = R.z < 0. ? P.z / -R.z : 9.; vec2 ru = P.xy + R.xy * d - vec2(0., H); float re = R.z < 0. ? smoothstep(1.5, .5, length(ru)) : 0.;
   vec3 c = g * (.52 + .9 * pow(max(0., dot(V, S)), 3.) + 3.4 * tr * lit) * uSun * WARM + vec3(1., .9, .74) * (pow(max(0., dot(R, S)), 18.) * 2.2 + re * .16 * (.3 + .7 * pow(1. - max(0., -dot(V, n)), 3.)) + pow(max(0., dot(R, normalize(vec3(-.5, .7, .6)))), 40.) * .35) + vec3(.012, .010, .010);
   if (side > .5) c = mix(g, vec3(.62, .80, .68), .62) * (.30 + 1.5 * lit + .5 * re) * uSun + vec3(1., .95, .84) * pow(max(0., dot(R, S)), 9.) * 1.4;
@@ -271,7 +273,7 @@ function build() {
 }
 
 /* ---------- 快捲到的時候才準備 ---------- */
-const medals = () => { let i = 0; const one = () => { if (i >= beans.length) return; picker.children[i].firstChild.append(paper(beans[i], 176).canvas); i++; (window.requestIdleCallback || setTimeout)(one); }; one(); };
+const medals = () => { let i = 0; const one = () => { if (i >= beans.length) return; picker.children[i].firstChild.append(paper(beans[i], 176).canvas); i++; if (window.requestIdleCallback) requestIdleCallback(one, {timeout: 150}); else setTimeout(one, 60); }; one(); };
 const ready = () => { medals(); try { scene = build(); } catch (err) { console.error(err); scene = null; } if (!scene) flat(); };
 const calm = fn => { const idle = () => window.requestIdleCallback ? requestIdleCallback(fn, {timeout: 1200}) : setTimeout(fn, 150); if (document.readyState === 'complete') idle(); else addEventListener('load', idle, {once: true}); };      // 等頁面載入完再準備，不拖慢第一個畫面
 if ('IntersectionObserver' in window) { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); calm(ready); } }, {rootMargin: '700px 0px'}); o.observe(section); } else calm(ready);
