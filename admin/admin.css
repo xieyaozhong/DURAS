@@ -200,6 +200,39 @@ dialog::backdrop{background:#1b1410a6;backdrop-filter:blur(3px)}
 .check input{width:18px;height:18px;accent-color:var(--wine)}
 .form-error{background:#fbeceb;border:1px solid #e6b4ae;color:var(--danger);padding:10px 12px;border-radius:6px;font-size:14px;margin:12px 0}
 
+/* 業主帳號 */
+.segmented.two{grid-template-columns:repeat(2,1fr);margin-bottom:18px}
+.secret{position:relative}
+.secret input{padding-right:64px}
+.secret button{position:absolute;right:4px;top:4px;height:38px;padding:0 12px;font-size:14px;color:var(--wine)}
+#owner-login .login-button,#setup-form .login-button{margin:6px 0 12px}
+#setup-hello{margin-top:0}
+.notice-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:10px 12px;border:1px solid #ead7ae;border-radius:6px;background:#fff6e5;font-size:14px;line-height:1.6}
+.notice-line[hidden]{display:none}
+.notice-line p{margin:0}
+.row-link{display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);text-align:left}
+.row-link[hidden]{display:none}
+.row-link span{flex:1;min-width:0}
+.row-link b{display:block;font-weight:600;font-size:15px}
+.row-link small{display:block;font-size:13px;line-height:1.55;color:var(--muted)}
+.row-link svg{width:18px;height:18px;color:var(--muted)}
+.owner-list{margin:0 0 18px;padding:0;list-style:none;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.owner-list li{display:flex;align-items:center;gap:14px;padding:10px 14px}
+.owner-list li+li{border-top:1px solid var(--line)}
+.owner-list div{flex:1;min-width:0}
+.owner-list b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.owner-list small{display:block;font-size:13px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+.owner-list .text-button{flex-shrink:0;min-height:44px}
+.text-button.warn{color:var(--danger)}
+.text-button.inline{min-height:32px;padding:0 4px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+#owner-add .button{margin-top:2px}
+.invite-card{margin:0 0 18px;padding:14px 16px 16px;border:1px solid #cfdccf;border-radius:8px;background:#f3f8f1}
+.invite-card h3{margin:0;font:normal 18px/1.45 var(--serif)}
+.invite-card .fine{margin-top:4px}
+.qr{text-align:center}
+.qr svg path{stroke:none}
+.qr svg{display:block;width:172px;height:172px;margin:14px auto 0;border-radius:6px}
+
 /* Image picker */
 .segmented{display:grid;grid-template-columns:repeat(3,1fr);background:#efe8dc;border-radius:8px;padding:3px;margin-bottom:14px}
 .segmented label{position:relative}
@@ -251,7 +284,7 @@ dialog::backdrop{background:#1b1410a6;backdrop-filter:blur(3px)}
 .switch input:focus-visible+.track{outline:2px solid var(--wine);outline-offset:2px}
 
 /* Account & publish */
-.connected-as{font-size:16px;margin:0 0 4px}
+.connected-as{font-size:16px;margin:0 0 4px;overflow-wrap:anywhere}
 .login-button{margin:14px 0 12px;font-size:16px;min-height:50px}
 #login-section>p:first-child{margin-top:0}
 .howto{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
@@ -295,7 +328,7 @@ body.no-bar{--bar:64px}
   .top{position:static}
   .top-inner{padding:8px 14px 10px;gap:8px}
   .brand strong{font-size:18px}
-  .account-chip{max-width:190px;min-height:40px;padding:6px 12px;font-size:14px}
+  .account-chip{max-width:min(190px,48vw);min-height:40px;padding:6px 12px;font-size:14px}
   .region-switch{order:3;width:100%}
   .region-switch button{flex:1;min-height:40px;font-size:15px}
   .wrap{padding:0 14px}

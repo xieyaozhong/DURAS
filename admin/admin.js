@@ -35,6 +35,7 @@ const NO_PICKS = {origin: [], process: [], variety: [], notes: [], weight: {}}, 
 const PHOTO_MAX = 1400, PHOTO_QUALITY = 0.85, MAX_FILE_BYTES = 30 * 1024 * 1024;
 const SETTINGS_KEY = 'duras-admin-settings-v1', TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1', USER_KEY = 'duras-admin-user-v1';
 const OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1', VIEW_KEY = 'duras-admin-view-v1', DRAFT_KEY = 'duras-admin-drafts-v1';
+const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1';
 const safeImage = s => typeof s === 'string' && /^assets\/products\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(s) && !s.includes('..') ? s : '';
 const iconSvg = key => ICONS[key] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ICONS[key].svg}</svg>` : '';
 const fmt = n => Number(n).toLocaleString('zh-TW');
@@ -119,16 +120,35 @@ const loginStore = {
   getUser() { try { return JSON.parse(localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY) || 'null') || {}; } catch { return {}; } },
   setUser(info) { try { (this.remembered() ? localStorage : sessionStorage).setItem(USER_KEY, JSON.stringify(info)); } catch { /* ignore */ } }
 };
-const savedLogin = LOGIN_CONFIG ? loginStore.get() : null, savedUser = savedLogin ? loginStore.getUser() : {};
+// 業主用帳號密碼登入時，這台裝置只存登入碼，不存密碼
+const ownerStore = {
+  get() {
+    for (const box of [() => localStorage, () => sessionStorage]) try { const saved = JSON.parse(box().getItem(OWNER_KEY) || 'null'); if (saved && saved.token && saved.until > Date.now()) return saved; } catch { /* 試下一個 */ }
+    return null;
+  },
+  set(owner, stay) { try { const text = JSON.stringify(owner); sessionStorage.setItem(OWNER_KEY, text); if (stay) localStorage.setItem(OWNER_KEY, text); else localStorage.removeItem(OWNER_KEY); } catch { /* 只保留在記憶體中 */ } },
+  clear() { try { sessionStorage.removeItem(OWNER_KEY); localStorage.removeItem(OWNER_KEY); } catch { /* ignore */ } },
+  remembered() { try { return !!localStorage.getItem(OWNER_KEY); } catch { return false; } }
+};
+// 登入視窗先開哪一邊：這台裝置上次用的；用過 GitHub 登入的裝置是網站管理者，其他都當業主
+const doorStore = {
+  get() { if (!LOGIN_CONFIG) return 'github'; try { return localStorage.getItem(DOOR_KEY) || (localStorage.getItem(ACCOUNT_KEY) === null ? 'owner' : 'github'); } catch { return 'owner'; } },
+  set(door) { state.door = door; try { localStorage.setItem(DOOR_KEY, door); } catch { /* 只在這次有效 */ } }
+};
+const savedOwner = LOGIN_CONFIG ? ownerStore.get() : null;
+const savedLogin = LOGIN_CONFIG && !savedOwner ? loginStore.get() : null, savedUser = savedLogin ? loginStore.getUser() : {};
 
 const state = {
   settings: loadSettings(),
   login: savedLogin,               // {accessToken, refreshToken, expiresAt, refreshExpiresAt, at}；用 Token 連結時為 null
-  token: savedLogin ? savedLogin.accessToken : tokenStore.get(),
+  token: savedLogin ? savedLogin.accessToken : savedOwner ? '' : tokenStore.get(),
+  owner: savedOwner,               // 業主登入：{token, name, account, until}；用 GitHub 時為 null
+  door: doorStore.get(),
   account: accountStore.get(),
   user: savedUser.user || '',
   branch: savedUser.branch || '',
   canPush: savedUser.canPush ?? null,
+  isAdmin: !!savedUser.isAdmin,    // 可以管理業主帳號
   expired: false,                  // 登入真的到期（不是網路問題），要請使用者再登入一次
   region: 'tw',
   category: 'roasted',
@@ -156,6 +176,7 @@ function explain(res, data) {
   return `GitHub 回應錯誤 ${res.status}${msg ? '：' + msg : ''}`;
 }
 async function gh(path, options = {}, retried = false) {
+  if (state.owner) return deskRead(path, options);
   const {method = 'GET', body, raw = false} = options;
   // GitHub App 的登入權杖約 8 小時到期，到期前自動換新。
   if (!retried && state.login && dueSoon(state.login)) {
@@ -186,6 +207,7 @@ async function gh(path, options = {}, retried = false) {
   if (raw) return res.text();
   return res.status === 204 ? null : res.json();
 }
+const signedIn = () => !!(state.owner || (state.token && state.user));
 const readFile = (path, ref) => gh(`/contents/${encPath(path)}${ref ? '?ref=' + encodeURIComponent(ref) : ''}`, {raw: true});
 
 /* ---------- catalog.js ---------- */
@@ -504,26 +526,32 @@ function renderBar() {
 
 const accountLabel = account => account.includes('@') ? account : '@' + account;
 function renderAccount() {
-  const connected = !!(state.token && state.user), login = LOGIN_CONFIG ? state.account ? `用 ${accountLabel(state.account)} 登入` : '用 GitHub 登入' : '連結 GitHub';
+  const person = state.owner, connected = signedIn(), byGitHub = !LOGIN_CONFIG || state.door === 'github', login = !byGitHub ? '登入' : LOGIN_CONFIG ? state.account ? `用 ${accountLabel(state.account)} 登入` : '用 GitHub 登入' : '連結 GitHub';
   $('#account-button').classList.toggle('connected', connected);
-  $('#account-label').textContent = connected ? '@' + state.user : '登入';
+  $('#account-label').textContent = person ? person.name : connected ? '@' + state.user : '登入';
   $('#connect-notice').hidden = connected;
   $('#connect-notice').classList.toggle('long', !!IN_APP || state.expired);
   $('#notice-title').textContent = IN_APP ? '請用手機的瀏覽器打開' : state.expired ? '登入已到期' : '登入後才能發布';
   $('#notice-text').textContent = IN_APP ? `你正在 ${IN_APP === 'line' ? 'LINE' : 'App'} 裡面開後台，登入和修改不會被記住。` : state.expired ? '再登入一次就能接著用，修改都還在。' : '不登入也可以先改，修改會留在這台裝置。';
   $('#notice-connect').textContent = IN_APP ? IN_APP === 'line' ? '用瀏覽器打開' : '複製網址' : login;
-  $('#notice-switch').hidden = !!IN_APP || !LOGIN_CONFIG || !state.account;
+  $('#notice-switch').hidden = !!IN_APP || !byGitHub || !LOGIN_CONFIG || !state.account;
   $('#account-title').textContent = connected ? '帳號' : LOGIN_CONFIG ? '登入' : '連結 GitHub';
   $('#account-connected').hidden = !connected;
-  $('#login-section').hidden = connected || !LOGIN_CONFIG;
+  $('#door').hidden = connected || !LOGIN_CONFIG;
+  $$('#door input').forEach(el => { el.checked = el.value === state.door; });
+  $('#owner-login').hidden = connected || byGitHub;
+  $('#login-section').hidden = connected || !LOGIN_CONFIG || !byGitHub;
+  $('#advanced').hidden = !byGitHub || !!person;
   $('#login-account').value = state.account;
   renderLoginButton();
-  $('#token-area').hidden = connected || (!!LOGIN_CONFIG && !state.showTokenForm);
+  $('#token-area').hidden = connected || !byGitHub || (!!LOGIN_CONFIG && !state.showTokenForm);
   $('#show-token').hidden = !!state.showTokenForm;
   $('#login-setup-hint').hidden = connected || !!LOGIN_CONFIG;
-  $('#login-switch').hidden = !LOGIN_CONFIG;
-  $('#account-method').textContent = !state.login ? '用 GitHub Token 連結。' : loginStore.remembered() ? '這台裝置會保持登入，半年內開過後台就會自動續期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。';
-  $('#account-user').textContent = '@' + state.user;
+  $('#login-switch').hidden = !LOGIN_CONFIG || !!person;
+  $('#manage-owners').hidden = !!person || !state.login || !state.isAdmin;
+  $('#account-method').textContent = person ? ownerStore.remembered() ? '這台裝置會保持登入，常用就不會到期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。' : !state.login ? '用 GitHub Token 連結。' : loginStore.remembered() ? '這台裝置會保持登入，半年內開過後台就會自動續期。iPhone 的 Safari 如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。' : '沒有勾選保持登入，關掉這個分頁就會登出。';
+  $('#account-user').textContent = person ? `${person.name}（帳號 ${person.account}）` : '@' + state.user;
+  $('#account-repo').hidden = !!person;
   const {owner, repo} = state.settings;
   $('#account-repo').textContent = `儲存庫：${owner}/${repo}（${state.branch || '預設分支'}）`;
   if (state.canPush === false) $('#account-repo').insertAdjacentHTML('beforeend', '　' + WARN_ICON + '這個帳號沒有寫入權限');
@@ -535,7 +563,7 @@ function renderAccount() {
 
 function renderLoginButton() {
   const typed = $('#login-account').value.trim(), account = cleanAccount(typed);
-  $('.login-button').textContent = account ? `用 ${accountLabel(account)} 登入` : '用 GitHub 登入';
+  $('#login-section .login-button').textContent = account ? `用 ${accountLabel(account)} 登入` : '用 GitHub 登入';
 }
 
 function renderAll() {
@@ -1024,7 +1052,7 @@ function undoChange({type, p, cat}) {
 function openPublish() {
   const changes = diff(state.region);
   if (!changes.length) { const other = state.region === 'tw' ? 'cn' : 'tw'; if (diff(other).length) showRegion(other); return; }
-  if (!state.token || !state.user) { openAccount(); toast('登入後就能發布，修改會保留'); return; }
+  if (!signedIn()) { openAccount(); toast('登入後就能發布，修改會保留'); return; }
   $('#publish-region').textContent = REGIONS[state.region].label;
   $('#publish-changes').innerHTML = changes.map((c, i) => `<li><b>${c.label}</b><span>${c.p ? esc(c.p.name) + '，' : ''}${CATS[c.cat].label}</span><button type="button" class="text-button" data-undo="${i}" aria-label="復原：${c.label}${c.p ? ' ' + esc(c.p.name) : ''}">復原</button></li>`).join('');
   $('#publish-review').hidden = false;
@@ -1036,7 +1064,7 @@ function openPublish() {
 }
 
 async function publishOnce(region, step) {
-  const d = state.data[region];
+  const d = state.data[region], PAGES = state.owner ? PR.PAGES.filter(name => name === 'index' || name === 'coffee') : PR.PAGES;      // 業主只能動有商品的頁面，其他頁面本來就不會變
   step(0);
   if (!state.branch) state.branch = (await gh('')).default_branch;
   const ref = await gh(`/git/ref/heads/${encPath(state.branch)}`);
@@ -1050,7 +1078,7 @@ async function publishOnce(region, step) {
   const catalogText = serializeCatalog(finalDraft);
   const [app, siteConfig, icons, ...pages] = await Promise.all([
     read(`${region}/app.js`), read(`${region}/site-config.js`), read('shared/product-icons.js').catch(() => ''),
-    ...PR.PAGES.map(name => read(`${region}/${name}.html`))
+    ...PAGES.map(name => read(`${region}/${name}.html`))
   ]);
   const files = await gh(`/git/trees/${commit.tree.sha}?recursive=1`);
   const existing = new Set(files.tree.filter(x => x.type === 'blob').map(x => x.path));
@@ -1063,7 +1091,7 @@ async function publishOnce(region, step) {
     if (existing.has(full)) continue;
     const pending = state.pending.get(full);
     if (!pending) continue;
-    const blob = await gh('/git/blobs', {method: 'POST', body: {content: await toBase64(pending.blob), encoding: 'base64'}});
+    const data = await toBase64(pending.blob), blob = state.owner ? await desk('photo', {data}) : await gh('/git/blobs', {method: 'POST', body: {content: data, encoding: 'base64'}});
     entries.push({path: full, mode: '100644', type: 'blob', sha: blob.sha});
     uploaded.push(full);
   }
@@ -1076,13 +1104,14 @@ async function publishOnce(region, step) {
   step(2);
   entries.push({path: `${region}/catalog.js`, mode: '100644', type: 'blob', content: catalogText});
   const sources = {app, siteConfig, icons, catalog: catalogText};
-  PR.PAGES.forEach((name, i) => {
+  PAGES.forEach((name, i) => {
     const {html} = PR.renderApp(sources, name, runScripts);
     const out = PR.inject(pages[i], html, `${region}/${name}.html`);
     if (out !== pages[i]) entries.push({path: `${region}/${name}.html`, mode: '100644', type: 'blob', content: out});
   });
 
   step(3);
+  if (state.owner) return {catalogText, finalDraft, merged, uploaded, commit: await deskPublish(region, head, entries, commitMessage(region, diff(region)).split('\n')[0], catalogText)};
   const tree = await gh('/git/trees', {method: 'POST', body: {base_tree: commit.tree.sha, tree: entries}});
   const created = await gh('/git/commits', {method: 'POST', body: {message: commitMessage(region, diff(region)), tree: tree.sha, parents: [head]}});
   try {
@@ -1116,7 +1145,7 @@ async function runPublish() {
       for (const key of result.uploaded) { const p = state.pending.get(key); if (p) p.published = true; }
       renderAll();
       const site = new URL(`../${region}/coffee.html`, location.href).href;
-      resultEl.innerHTML = `<div class="result ok"><p><strong>已同步到 GitHub。</strong>${result.merged ? '發布前也一併合併了其他人剛剛的更新。' : ''}</p><p class="live" id="live-status">官網部署中，通常 1 分鐘內完成⋯</p><a class="button wide" href="${esc(site)}" target="_blank" rel="noopener">開啟官網精品咖啡頁 ${NE}</a></div>`;
+      resultEl.innerHTML = `<div class="result ok"><p><strong>${state.owner ? '已經送出。' : '已同步到 GitHub。'}</strong>${result.merged ? '發布前也一併合併了其他人剛剛的更新。' : ''}</p><p class="live" id="live-status">官網部署中，通常 1 分鐘內完成⋯</p><a class="button wide" href="${esc(site)}" target="_blank" rel="noopener">開啟官網精品咖啡頁 ${NE}</a></div>`;
       resultEl.hidden = false;
       waitForLive(region, result.catalogText, $('#live-status'));
       return;
@@ -1163,9 +1192,11 @@ function openAccount(message) {
 function forget() {
   tokenStore.clear();
   loginStore.clear();
-  state.token = ''; state.user = ''; state.login = null; state.canPush = null;
+  ownerStore.clear();
+  state.token = ''; state.user = ''; state.login = null; state.canPush = null; state.isAdmin = false; state.owner = null;
 }
 function signOut() {
+  if (state.owner) desk('logout', {}).catch(() => { /* 離線時只清掉這台裝置的 */ });
   forget();
   state.expired = false;
   renderAccount();
@@ -1263,6 +1294,7 @@ function refreshLogin(used = state.login && state.login.accessToken) {
 // 在別的分頁登入、登出或換新時，這個分頁跟著更新
 window.addEventListener('storage', event => {
   if (event.key === DRAFT_KEY) { drafts.sync().then(changed => { if (changed) showSynced(); }); return; }
+  if (event.key === OWNER_KEY && LOGIN_CONFIG) { const owner = ownerStore.get(); if (event.newValue && owner) useOwner(owner); else if (!event.newValue && state.owner) forget(); renderAccount(); return; }
   if (event.key !== LOGIN_KEY || !LOGIN_CONFIG) return;
   const saved = loginStore.get();
   if (saved && event.newValue) { if (!state.login || (saved.at || 0) >= (state.login.at || 0)) useLogin(saved); if (!state.user) checkLogin(); }
@@ -1271,9 +1303,10 @@ window.addEventListener('storage', event => {
 });
 
 let leavingForLogin = false;
-async function startLogin({pick = false} = {}) {
+// link：替業主帳號連結 GitHub，回來後接著產生設定連結（name 是業主的稱呼）
+async function startLogin({pick = false, link = null} = {}) {
   if (!LOGIN_CONFIG) { openAccount(); return; }
-  const ticket = {state: randomState(), remember: $('#login-remember').checked, at: Date.now()};
+  const ticket = {state: randomState(), remember: $('#login-remember').checked, at: Date.now(), ...(link ? {link} : {})};
   if (!oauthTicket.save(ticket)) { openAccount('這個瀏覽器不允許暫存登入狀態（可能是無痕模式），請改用一般視窗。'); return; }
   const changed = Object.keys(REGIONS).some(region => diff(region).length);
   if (!(await drafts.save()) && changed && !confirm('這個瀏覽器不能暫存草稿，登入回來後，還沒發布的修改會不見。要繼續登入嗎？')) return;
@@ -1281,25 +1314,27 @@ async function startLogin({pick = false} = {}) {
   url.searchParams.set('client_id', LOGIN_CONFIG.clientId);
   url.searchParams.set('redirect_uri', adminUrl());
   url.searchParams.set('state', ticket.state);
-  if (pick) url.searchParams.set('prompt', 'select_account');          // GitHub 會列出帳號讓使用者選
+  if (link) url.searchParams.set('login', state.user);
+  else if (pick) url.searchParams.set('prompt', 'select_account');          // GitHub 會列出帳號讓使用者選
   else if (state.account) url.searchParams.set('login', state.account);  // 指定帳號：登入頁會先填好，已登入別的帳號時會請使用者切換
   leavingForLogin = true;
   location.assign(url.href);
 }
 async function handleLoginCallback() {
   const params = new URLSearchParams(location.search);
-  if (params.has('account')) { const account = cleanAccount(params.get('account')); if (account) setAccount(account); }
+  if (params.has('account')) { const account = cleanAccount(params.get('account')); if (account) { setAccount(account); doorStore.set('github'); } }
   if (!params.has('code') && !params.has('error')) return null;
   const ticket = oauthTicket.take();
   history.replaceState(null, '', adminUrl() + location.hash);
   if (params.get('error')) return loginError(params.get('error'));
   if (!LOGIN_CONFIG) return null;
   if (!ticket || params.get('state') !== ticket.state) return '登入驗證沒有對上，請再登入一次。';
+  if (ticket.link) { state.linking = {code: params.get('code'), name: ticket.link.name || '', id: ticket.link.id || ''}; return null; }
   try {
     const data = await callLoginProxy('/token', {code: params.get('code'), redirect_uri: adminUrl()});
     forget();
     useLogin(loginFromResponse(data));
-    loginStore.set(state.login, ticket.remember !== false);
+    loginStore.set(state.login, ticket.remember !== false); doorStore.set('github');
     if (ticket.remember !== false && !/firefox/i.test(navigator.userAgent) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     return '';
   } catch (err) {
@@ -1322,10 +1357,11 @@ async function connect(token, remember) {
   state.user = user.login;
   state.branch = state.settings.branch || repo.default_branch;
   state.canPush = repo.permissions ? !!repo.permissions.push : null;
+  state.isAdmin = !!(repo.permissions && repo.permissions.admin) || user.login.toLowerCase() === state.settings.owner.toLowerCase();
   state.expired = false;
   if (token !== undefined) tokenStore.set(token, remember);
   else if (state.login) {
-    loginStore.setUser({user: state.user, branch: state.branch, canPush: state.canPush});
+    loginStore.setUser({user: state.user, branch: state.branch, canPush: state.canPush, isAdmin: state.isAdmin});
     setAccount(state.user);
   }
   // 剛貼上 Token 時，沒有草稿的地區改讀儲存庫最新版本（用 GitHub 登入時，頁面重新載入就已經是最新的）。
@@ -1334,6 +1370,215 @@ async function connect(token, remember) {
       try { await loadRegion(region, {force: true}); } catch { /* 保留原資料 */ }
     }
   }
+}
+
+/* ---------- 業主帳號 ---------- */
+// 業主的登入、讀取與發布都經過登入中繼（cloudflare/owner-desk.js），瀏覽器拿不到 GitHub 權杖。
+function deskError(code, data) {
+  const own = !!state.owner || !state.isAdmin;
+  if (code === 'slow_down') return `試太多次了，請等 ${data.wait > 90 ? Math.ceil(data.wait / 60) + ' 分鐘' : Math.max(1, data.wait || 30) + ' 秒'}再試。忘記密碼的話，請網站管理者傳一條新的設定連結給你。`;
+  if (code === 'weak_password') return {short: '密碼至少要 8 個字。', mix: '密碼要有英文字母，再加上數字或符號。', common: '這個密碼太常見，容易被猜到，請換一個。', account: '密碼不要跟帳號太像。'}[data.why] || '請換一個密碼。';
+  if (code === 'refused') return `內容沒有通過檢查：${data.why || '有不能用的內容'}。`;
+  if (code === 'other_account') return `GitHub 目前登入的是 @${data.login}，跟後台的 @${state.user} 不同。請先在 GitHub 換回 @${state.user}，再試一次。`;
+  return {
+    network: '連不上登入服務，請確認網路後再試一次。',
+    wrong_login: '帳號或密碼不對。',
+    signed_out: '登入已到期，請重新登入。',
+    invite_used: '這條設定連結已經用過或過期了。設定過的話，直接用帳號密碼登入；還沒有的話，請網站管理者再傳一次。',
+    bad_account: '帳號請用 2 到 40 個字，可以是英文、數字、中文或 Email，中間不要空格。',
+    account_taken: '這個帳號已經有人用了，請換一個。',
+    bad_name: '請填業主的稱呼。',
+    too_many: '業主帳號最多 20 個，請先移除不用的。',
+    admin_only: '只有網站管理者可以管理業主帳號，請用有管理權限的 GitHub 帳號登入。',
+    not_linked: own ? '發布用的連線還沒設定好，請告訴網站管理者。你的修改都還在這台裝置。' : '還沒連結 GitHub。',
+    link_broken: own ? '發布用的連線斷了，請網站管理者到「業主帳號」重新連結一次。你的修改都還在這台裝置。' : 'GitHub 連線斷了，請重新連結。',
+    no_push: '這個 GitHub 帳號沒有寫入官網的權限。',
+    github_unavailable: 'GitHub 暫時沒有回應，請稍後再試。',
+    github_refused: own ? '官網不接受這次寫入，請告訴網站管理者。你的修改都還在這台裝置。' : 'GitHub 不接受這次寫入，請確認 GitHub App 還裝在這個儲存庫，且 Contents 權限是「Read and write」。',
+    outdated: '網站在發布期間剛好被其他人更新，請再發布一次。',
+    too_big: '檔案太大了，請換小一點的照片。',
+    bad_photo: '這張照片的格式不能用，請換成 JPG 或 PNG。',
+    not_found: '登入服務正在更新，請一分鐘後再試。',
+    server_error: '登入服務暫時出錯，請一分鐘後再試。',
+    bad_verification_code: '授權碼已失效，請再試一次。'
+  }[code] || `登入服務沒有回應${code ? '（' + code + '）' : ''}，請稍後再試。`;
+}
+async function deskFetch(path, body, token) {
+  let res;
+  try { res = await fetch(`${LOGIN_CONFIG.tokenProxy}/owner/${path}`, {method: 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: JSON.stringify(body), cache: 'no-store'}); }
+  catch { throw new ApiError(0, deskError('network'), 'network'); }
+  if (res.ok) return res;
+  let data = {}; try { data = await res.json(); } catch { /* 非 JSON */ }
+  const err = new ApiError(res.status, deskError(data.error, data), data.error || '');
+  if (data.error === 'signed_out' && state.owner && token === state.owner.token) { forget(); state.expired = true; renderAccount(); }
+  throw err;
+}
+const desk = async (path, body, token = state.owner ? state.owner.token : '') => (await deskFetch(path, body, token)).json();
+// 讀官網目前的檔案。登入中繼剛好在更新時會斷一下，再試一次就好
+async function deskRead(path, {method = 'GET', raw = false} = {}) {
+  if (method !== 'GET') throw new ApiError(400, deskError('refused', {}), 'refused');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await deskFetch('read', {path, raw}, state.owner.token);
+      return raw ? res.text() : res.json();
+    } catch (err) {
+      if (attempt >= 2 || !state.owner || (err.status && err.status < 500)) throw err;
+      await sleep(700 * (attempt + 1));
+    }
+  }
+}
+async function deskPublish(region, head, entries, summary, catalogText) {
+  const job = {region, base: head, summary, catalog: catalogText, pages: {}, photos: [], remove: []}, inside = path => path.slice(region.length + 1);
+  for (const e of entries) {
+    const path = inside(e.path);
+    if (e.sha === null) job.remove.push(path);
+    else if (e.sha) job.photos.push({path, sha: e.sha});
+    else if (path !== 'catalog.js') job.pages[path.replace(/\.html$/, '')] = e.content;
+  }
+  try { return await desk('publish', job); }
+  catch (err) {
+    if (err.code === 'outdated') err.retryable = true;
+    // 送出後斷線：看一下官網是不是其實已經寫進去了
+    if (!err.status || err.status >= 500) { const now = await readFile(`${region}/catalog.js`).catch(() => ''); if (now === catalogText) return {}; }
+    throw err;
+  }
+}
+
+function useOwner(owner) {
+  tokenStore.clear(); loginStore.clear();
+  Object.assign(state, {token: '', user: '', login: null, canPush: null, isAdmin: false, branch: '', expired: false, unsure: false, owner});
+}
+function ownerIn(data, stay) {
+  useOwner({token: data.token, name: data.name, account: data.account, until: data.until});
+  ownerStore.set(state.owner, stay); doorStore.set('owner');
+  if (stay && !/firefox/i.test(navigator.userAgent) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  renderAccount(); if (state.data[state.region]) renderBar();
+}
+// 在背景確認登入，順便延長期限。連不上時保留登入
+function checkOwner() {
+  const mine = state.owner;
+  return desk('me', {}).then(data => {
+    if (state.owner !== mine) return;
+    state.owner = {...mine, name: data.name, account: data.account, until: data.until};
+    ownerStore.set(state.owner, ownerStore.remembered()); renderAccount();
+  }).catch(() => { /* 到期已經處理；其他情況下次再確認 */ });
+}
+const busy = async (button, text, fn) => { const label = button.textContent; button.disabled = true; button.textContent = text; try { return await fn(); } finally { button.disabled = false; button.textContent = label; } };
+const complain = (el, message) => { el.textContent = message; el.hidden = !message; if (message) el.scrollIntoView({block: 'nearest'}); };
+const hidePassword = id => { const input = $('#' + id), peek = $(`[data-peek="${id}"]`); input.value = ''; input.type = 'password'; peek.textContent = '顯示'; peek.setAttribute('aria-pressed', 'false'); };
+
+$$('#door input').forEach(el => el.addEventListener('change', () => { state.door = el.value; $('#account-error').hidden = true; renderAccount(); }));
+$('#owner-login').addEventListener('submit', async event => {
+  event.preventDefault();
+  const account = $('#owner-account').value.trim(), password = $('#owner-password').value, stay = $('#owner-stay').checked, error = $('#account-error');
+  if (!account || !password) { complain(error, account ? '請輸入密碼。' : '請輸入帳號。'); $(account ? '#owner-password' : '#owner-account').focus(); return; }
+  complain(error, '');
+  try {
+    ownerIn(await busy($('#owner-submit'), '登入中⋯', () => desk('login', {account, password, stay}, '')), stay);
+    hidePassword('owner-password'); $('#account-dialog').close(); toast(`已登入，${state.owner.name}`);
+  } catch (err) { complain(error, err.message); if (err.code === 'wrong_login') $('#owner-password').select(); }
+});
+
+/* 業主打開設定連結 */
+async function openSetup(invite) {
+  let who;
+  try { who = await desk('invite', {token: invite}, ''); }
+  catch (err) { if (state.owner) return; state.door = 'owner'; openAccount(err.message); return; }
+  state.invite = invite;
+  $('#setup-title').textContent = who.account ? '重設密碼' : '設定登入帳號';
+  $('#setup-hello').textContent = who.account ? `${who.name}，你好。設定新密碼後，其他裝置會登出。` : `${who.name}，你好。設定好帳號密碼，就能在這裡更新官網的商品、價格和照片。`;
+  const mine = state.login || state.token ? `這台裝置登入的是 @${state.user || state.account}。這條連結是給${who.name}用的，在這裡設定會改成用${who.name}的帳號登入。` : '';
+  complain($('#setup-warn'), mine); complain($('#setup-error'), '');
+  $('#setup-account').value = who.account; hidePassword('setup-password');
+  if ($('#account-dialog').open) $('#account-dialog').close();
+  $('#setup-dialog').showModal();
+}
+$('#setup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const account = $('#setup-account').value.trim(), password = $('#setup-password').value, stay = $('#setup-stay').checked, error = $('#setup-error');
+  if (!account || !password) { complain(error, account ? '請輸入密碼。' : '請輸入帳號。'); $(account ? '#setup-password' : '#setup-account').focus(); return; }
+  complain(error, '');
+  try {
+    ownerIn(await busy($('#setup-submit'), '設定中⋯', () => desk('setup', {token: state.invite, account, password, stay}, '')), stay);
+    state.invite = ''; hidePassword('setup-password'); $('#setup-dialog').close(); toast(`設定好了，歡迎${state.owner.name}`);
+  } catch (err) { complain(error, err.message); if (['bad_account', 'account_taken'].includes(err.code)) $('#setup-account').focus(); else if (err.code === 'weak_password') $('#setup-password').focus(); }
+});
+for (const [from, to] of [['#owner-account', '#owner-password'], ['#setup-account', '#setup-password']]) $(from).addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); $(to).focus(); } });
+
+/* 網站管理者：新增、重設、移除業主 */
+async function deskAdmin(body) {
+  if (state.login && dueSoon(state.login)) await refreshLogin(state.login.accessToken).catch(() => {});
+  try { return await desk('admin', body, state.token); }
+  catch (err) { if (err.status !== 401 || !state.login) throw err; await refreshLogin(state.token); return desk('admin', body, state.token); }
+}
+const day = t => new Date(t).toLocaleDateString('zh-TW', {month: 'numeric', day: 'numeric'});
+const inviteUrl = token => `${adminUrl()}?openExternalBrowser=1#invite=${token}`;      // LINE 看到這個參數會用手機的瀏覽器打開
+function renderOwners(info, {error = '', invite = null} = {}) {
+  const box = $('#owners-body');
+  if (!info) { box.innerHTML = error ? `<p class="form-error" role="alert">${esc(error)}</p><button type="button" class="button outline wide" data-owner="reload">再試一次</button>` : '<p class="fine">讀取中⋯</p>'; return; }
+  state.owners = info;
+  const {link, owners} = info, down = link && !link.ok;
+  const row = o => {
+    const facts = o.ready ? [`帳號 ${esc(o.account)}`, o.lastLogin ? `${day(o.lastLogin)} 登入過` : '', o.lastPublish ? `${day(o.lastPublish)} 發布過` : '還沒發布過', o.inviteUntil > Date.now() ? '已產生重設連結' : ''] : [o.inviteUntil > Date.now() ? `還沒設定，連結到 ${day(o.inviteUntil)} 有效` : '還沒設定，連結過期了'];
+    return `<li><div><b>${esc(o.name)}</b><small>${facts.filter(Boolean).join('，')}</small></div><button type="button" class="text-button" data-owner="reset" data-id="${esc(o.id)}">${o.ready ? '重設密碼' : '重傳連結'}</button><button type="button" class="text-button warn" data-owner="remove" data-id="${esc(o.id)}">移除</button></li>`;
+  };
+  box.innerHTML = `${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
+    ${invite ? `<section class="invite-card" id="invite-card"><h3>把這條連結傳給${esc(invite.name)}</h3><p class="fine">${esc(invite.name)}點開後，自己設定帳號和密碼就能登入。7 天內有效，只能用一次，你不會看到密碼。</p><div class="qr" id="invite-qr" aria-hidden="true"></div><div class="row-buttons">${navigator.share ? '<button type="button" class="button" data-owner="share">傳給業主</button>' : ''}<button type="button" class="button${navigator.share ? ' outline' : ''}" data-owner="copy">複製連結</button></div></section>` : ''}
+    ${down ? '<div class="notice-line"><p>發布用的 GitHub 連線斷了，業主暫時不能發布。</p><button type="button" class="button small" data-owner="relink">重新連結</button></div>' : ''}
+    ${owners.length ? `<ul class="owner-list">${owners.map(row).join('')}</ul>` : ''}
+    <form id="owner-add" novalidate><label class="field"><span>${owners.length ? '再新增一位，怎麼稱呼' : '怎麼稱呼業主'}</span><input id="owner-name" maxlength="20" placeholder="例如 王小姐" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><button type="submit" class="button wide${invite ? ' outline' : ''}" id="owner-create">產生設定連結</button></form>
+    <p class="fine">業主只能更新商品、價格和照片，並發布到官網；改不到網站的程式、公司資料，也看不到你的 GitHub。${link ? '' : '第一次會先到 GitHub 確認是你本人，之後就不用了。'}</p>
+    ${link ? `<p class="fine">發布時用 @${esc(link.login)} 的 GitHub 連線寫入。<button type="button" class="text-button inline" data-owner="unlink">停用業主發布</button></p>` : ''}`;
+  if (invite) drawQr(inviteUrl(invite.token));
+}
+async function drawQr(text) {
+  try {
+    const {default: qrcode} = await import('./menu/vendor/qrcode.js?v=20261229f'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
+  } catch { /* 沒有 QR Code 也能傳連結 */ }
+}
+async function openOwners() {
+  if (!$('#owners-dialog').open) $('#owners-dialog').showModal();
+  state.sharing = null; renderOwners(null);
+  try { renderOwners(await deskAdmin({action: 'list'})); } catch (err) { renderOwners(null, {error: err.message}); }
+}
+function showInvite(info) { state.sharing = info.invite; renderOwners(info, {invite: info.invite}); $('#invite-card').scrollIntoView({block: 'start'}); }
+// 從 GitHub 回來：存好連線，接著做原本要做的事
+async function finishLink() {
+  const {code, name, id} = state.linking; state.linking = null;
+  if (!state.user) return;
+  $('#owners-dialog').showModal(); renderOwners(null);
+  try {
+    let info = await deskAdmin({action: 'link', code, redirect_uri: adminUrl()});
+    if (name || id) { info = await deskAdmin(id ? {action: 'reset', id} : {action: 'invite', name}); showInvite(info); return; }
+    renderOwners(info); toast('已重新連結，業主可以發布了');
+  } catch (err) { const info = await deskAdmin({action: 'list'}).catch(() => null); renderOwners(info, {error: err.message}); }
+}
+$('#owners-body').addEventListener('submit', async event => {
+  event.preventDefault();
+  const name = $('#owner-name').value.trim(); if (!name) { $('#owner-name').focus(); return; }
+  if (!state.owners.link) { await busy($('#owner-create'), '前往 GitHub⋯', () => startLogin({link: {name}})); return; }
+  try { showInvite(await busy($('#owner-create'), '產生中⋯', () => deskAdmin({action: 'invite', name}))); }
+  catch (err) { renderOwners(state.owners, {error: err.message, invite: state.sharing}); const input = $('#owner-name'); if (input) input.value = name; }
+});
+async function ownerAction(action, id, button) {
+  const who = ((state.owners && state.owners.owners) || []).find(o => o.id === id), invite = state.sharing;
+  if (action === 'reload') { openOwners(); return; }
+  if (action === 'relink') { startLogin({link: {}}); return; }
+  if (action === 'share' || action === 'copy') {
+    const url = inviteUrl(invite.token), text = `${invite.name}你好，這是 DURAS 官網後台的設定連結。點開後設定自己的帳號和密碼，就能更新商品、價格和照片（7 天內有效，只能用一次）：\n${url}`;
+    if (action === 'share') { try { await navigator.share({text}); return; } catch (err) { if (err.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(action === 'share' ? text : url); toast('連結已複製，貼給業主就可以'); } catch { prompt('複製這條連結傳給業主', url); }
+    return;
+  }
+  if (action === 'remove' && !confirm(`移除「${who.name}」？移除後就不能登入，正在使用的裝置也會登出。已經發布的內容不受影響。`)) return;
+  if (action === 'reset' && who.ready && !confirm(`產生「${who.name}」的重設連結？設定新密碼之前，原本的密碼還能用。`)) return;
+  if (action === 'unlink' && !confirm('停用後，業主仍可登入修改，但不能發布。之後重新連結就能恢復。確定停用？')) return;
+  try {
+    const info = await busy(button, '處理中⋯', () => deskAdmin({action, id}));
+    if (info.invite) showInvite(info); else { state.sharing = null; renderOwners(info); toast(action === 'remove' ? `已移除「${who.name}」` : '已停用業主發布'); }
+  } catch (err) { renderOwners(state.owners, {error: err.message, invite}); }
 }
 
 /* ---------- 事件 ---------- */
@@ -1371,7 +1616,9 @@ document.addEventListener('click', event => {
   }
   if (el.id === 'notice-connect' && IN_APP) { openOutside(); return; }
   if (el.hasAttribute('data-login')) { loginFromForm(); return; }
-  if (el.id === 'notice-connect') { if (LOGIN_CONFIG) startLogin(); else openAccount(); return; }
+  if (el.id === 'notice-connect') { if (LOGIN_CONFIG && state.door === 'github') startLogin(); else openAccount(); return; }
+  if (el.dataset.peek) { const input = $('#' + el.dataset.peek), show = input.type === 'password'; input.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', String(show)); el.textContent = show ? '隱藏' : '顯示'; return; }
+  if (el.dataset.owner) { ownerAction(el.dataset.owner, el.dataset.id, el); return; }
   if (el.hasAttribute('data-open-account') || el.id === 'account-button') { openAccount(); return; }
   if (el.hasAttribute('data-close')) {
     const dialog = el.closest('dialog');
@@ -1396,6 +1643,7 @@ document.addEventListener('click', event => {
     case 'sort-mode': state.sorting = !state.sorting; renderList(); break;
     case 'chip-add': addChips($('#chip-input').value); $('#chip-input').value = ''; renderNotePicks(); break;
     case 'login-pick': case 'login-switch': startLogin({pick: true}); break;
+    case 'manage-owners': $('#account-dialog').close(); openOwners(); break;
     case 'discard-all': {
       const n = diff(state.region).length;
       if (!confirm(`放棄${REGIONS[state.region].label}還沒發布的 ${n} 項修改？這個動作不能復原。`)) return;
@@ -1638,7 +1886,8 @@ function checkLogin() {
 }
 (async function start() {
   if (!PR) { setStatus('缺少 scripts/prerender-core.js，後台無法運作。', true); return; }
-  if (/openExternalBrowser/.test(location.search)) history.replaceState(null, '', adminUrl());
+  const invite = LOGIN_CONFIG ? (location.hash.match(/^#invite=([\w-]{43})$/) || [])[1] : '';
+  if (invite || /openExternalBrowser/.test(location.search)) history.replaceState(null, '', adminUrl());
   try { const view = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); if (view && REGIONS[view.region]) { state.region = view.region; if (CATS[view.category]) state.category = view.category; } } catch { /* 用預設分類 */ }
   renderAccount();
   fetch('../our-story/assets/blessings.js', {cache: 'no-cache'}).then(r => r.ok ? r.text() : '').then(text => { state.blessings = text; }).catch(() => {});
@@ -1647,7 +1896,9 @@ function checkLogin() {
   renderAccount();
   const resume = drafts.editing;
   if (resume && REGIONS[resume.region]) { state.region = resume.region; state.category = resume.cat; }
-  if (state.token) checkLogin().then(message => {
+  if (state.owner) checkOwner();
+  else if (state.token) checkLogin().then(message => {
+    if (state.linking) { finishLink(); return; }
     if (loginMessage !== '' || message || !state.user) return;
     if (state.canPush === false) openAccount(`@${state.user} 沒有這個網站的寫入權限，不能發布。請換別的帳號。`); else toast(`已登入：@${state.user}`);
   });
@@ -1656,6 +1907,6 @@ function checkLogin() {
   if (drafts.saved[other]) loadRegion(other).then(renderBar).catch(() => {});
   if (resume && state.data[state.region]) { openEditor(resume.id, resume); drafts.ownEditing = true; toast('接著編輯上次還沒存好的商品'); }
   else if (drafts.restored && diff(state.region).length) toast(`已還原 ${diff(state.region).length} 項還沒發布的修改`);
-  if (loginMessage) openAccount(loginMessage);
+  if (invite) openSetup(invite); else if (loginMessage) openAccount(loginMessage);
 })();
 })();
