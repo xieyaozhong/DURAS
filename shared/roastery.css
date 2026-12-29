@@ -247,3 +247,6 @@ body { -webkit-font-smoothing: antialiased }
   .pour-over .text-link { gap: 4px }
   .flavor-layout h2 { font-size: 23px }
 }
+/* 大陸品牌 L.J.H DURAS 龙津壕 的商品標籤（商品或 site-config.js 的 labelBrand 為 ljh） */
+.coffee-emblem.brand-ljh { border-top-color: #c8240a }
+.coffee-emblem .brand-logo { display: block; width: 72%; max-width: 108px; height: auto; min-height: 0; margin: 0 auto 2px; flex-shrink: 0 }

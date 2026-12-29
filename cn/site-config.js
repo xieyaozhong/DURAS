@@ -1,8 +1,10 @@
+// labelBrand：商品標籤預設印哪個品牌（duras＝DURAS 獨樂思・台灣，ljh＝L.J.H DURAS 龙津壕・大陆）；單一商品可在後台另選。
 // 官方平台設定：填入完整 https 網址；沒有帳號時保留 null。
 // socialPosts 格式：{platform, title, summary, url}；只放品牌已確認的內容。
 window.DURAS_SITE = {
   "region": "cn",
   "brand": "L.J.H DURAS 龙津壕",
+  "labelBrand": "ljh",
   "company": "龙津壕（厦门）国际贸易有限公司",
   "phone": "+86 180 5987 2089",
   "phoneDial": "+8618059872089",
