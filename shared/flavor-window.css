@@ -39,6 +39,7 @@
 .glass-picker [aria-pressed=true] span { box-shadow: 0 0 0 2px #150c07, 0 0 0 3.5px #ecc48b, 0 0 26px #ffcf8a6b }
 .glass-picker button:focus-visible { outline: 2px solid #ffe2b4; outline-offset: -2px }
 .glass-picker:empty { min-height: 126px }
+@media (min-width: 801px) and (max-width: 1180px) { .glass-picker { margin-right: -38px; padding-right: 30px } .glass-picker button { flex-basis: 96px } }
 @media (max-width: 800px) {
   .glass-stage::after { background: linear-gradient(180deg,#150b06cc,#150b0600 25%), linear-gradient(0deg,#120904f5 12%,#120904b8 30%,transparent 46%) }
   .glass-section { background-image: radial-gradient(circle at 50% 38%,#4a2e17,#26160c 22%,#150c07 44%) }
