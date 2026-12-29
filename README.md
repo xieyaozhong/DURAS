@@ -92,6 +92,33 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 
 後台在既有欄位外會使用：`image`（`assets/products/` 下的照片路徑）、`icon`（`shared/product-icons.js` 的鍵名）、`hidden: true`（下架，資料保留但網站不顯示、不計數）、`originEn`（產地不在內建對照表時，卡片顯示的英文產地）。新商品 ID 由後台產生，建立後不再變更，詢價清單與品牌故事卡片都以 ID 連結；刪除或下架品牌故事遊戲連到的商品時，後台會提醒。
 
+## 豆單產生器
+
+[開啟豆單產生器](https://xieyaozhong.github.io/DURAS/admin/menu/)（商品後台也有入口，手機、電腦皆可）。把官網商品排成 A4 或手機長圖的豆單，輸出圖片、PDF 或直接列印。
+
+- **內容**：大陸熟豆、台灣熟豆、台灣生豆各一份，品項與價格取自兩站的 `catalog.js`，也可以從空白開始，或把 Pages、Excel、LINE 的豆單文字整份貼上。可改價、排序、隱藏、加分類標題、最多三欄價格。
+- **版型**：展場表格、酒標典藏、夜焙燙金、直書雅集、風味圖鑑、規格總表，各有六種配色與四種紙色。
+- **Logo**：內建獨樂思、龙津壕共七款，也可以上傳其他圖片（自動去白底）。
+- **字體**：標題、內文、英文數字分開選，繁簡中文共 11 款、西文 8 款。
+- **輸出**：PNG（A4 為 300 dpi、長圖寬 2160 px）、PDF（文字轉外框的向量檔，可交印刷店）、列印。
+
+所有修改只存在使用者的瀏覽器，不會寫回官網，也不需要登入 GitHub。官網商品更新後，再打開時會提示帶入最新品項。
+
+| 檔案（`admin/menu/`） | 用途 |
+|---|---|
+| `menu.js`、`menu.css`、`index.html` | 操作介面 |
+| `templates.js` | 六種版型、自動縮放與分頁 |
+| `engine.js`、`pdf.js` | 排版引擎；同一份繪圖指令輸出 SVG 預覽、PNG 與 PDF |
+| `data.js` | 配色、Logo 清單、QR Code、官網商品轉換、貼上文字的解析 |
+| `fonts.js`、`cover.js`、`samples.js` | 字體清單與載入、各字體收字範圍、字體樣張 |
+| `logos/`、`marks.js` | Logo 圖片（另有 `thumb/` 小圖）與橢圓標誌的向量外框 |
+| `art/`、`thumbs/` | 風味插畫（`shared/` 插畫的去背版）、版型縮圖 |
+| `vendor/` | woff2 解壓縮與 QR Code 產生器（MIT，見 `vendor/LICENSES.txt`） |
+
+新增內建 Logo：把去背的 WebP 放進 `logos/`，寬 300 px 的小圖放進 `logos/thumb/`，再到 `data.js` 的 `LOGOS` 加一筆（`w`、`h` 填圖片像素）。`獨樂思 金框` 取自品牌提供的截圖，右下角原本被按鈕遮住，以左下角鏡像補上；拿到原檔後直接換掉 `card-duras.webp` 即可。
+
+字體皆為 SIL Open Font License，可商用與印刷。只向 Google Fonts 要求豆單上出現的字，每套約 70 KB；連不上時改用 jsDelivr，再不行就用裝置內建字體並提示。QR Code 的微信連結取自官網公開的名片，請不要換成收款碼。
+
 ## 維護
 
 網站是純 HTML、CSS 與 JavaScript，無需安裝套件。
@@ -108,6 +135,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `scripts/prerender.mjs` | 更新 HTML 的靜態內容，方便搜尋引擎讀取 |
 | `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與商品後台共用，兩邊輸出一致 |
 | `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
+| `admin/menu/` | 豆單產生器 |
 | `admin/login-config.js` | 「用 GitHub 登入」的 Client ID 與登入中繼網址 |
 | `cloudflare/github-login-worker.js` | GitHub 登入中繼（部署在 Cloudflare Workers） |
 | `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
