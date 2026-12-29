@@ -1,4 +1,12 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>DURAS 後台連線入口</title>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>DURAS 商品後台</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#faf7f0;color:#35221a;font:16px/1.9 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}main{max-width:340px;padding:32px 24px;text-align:center}strong{font:400 30px/1.4 Georgia,serif;letter-spacing:.14em}a{display:inline-block;margin-top:14px;padding:11px 24px;background:#742e2d;color:#fff;text-decoration:none}</style></head>
-<body><main><strong>DURAS</strong><p>這裡只負責轉送商品後台的登入連線，沒有其他內容。</p><a href="https://xieyaozhong.github.io/DURAS/admin/">打開商品後台</a></main></body></html>
+<body><main><strong>DURAS</strong><p id="say">正在打開商品後台⋯</p><a id="go" href="https://xieyaozhong.github.io/DURAS/admin/">打開商品後台</a></main>
+<script>
+// 業主的登入網址。後台網頁由這個網站代送（render.yaml 的 /DURAS/*），大陸也打得開；代送還沒設定好時，按鈕連到官網上的後台
+(function () {
+  var page = '/DURAS/admin/', go = document.getElementById('go');
+  fetch(page, {method: 'HEAD', cache: 'no-store'}).then(function (res) { if (!res.ok) throw 0; go.href = page + location.search + location.hash; location.replace(go.href); })
+    .catch(function () { document.getElementById('say').textContent = '請按下面的按鈕打開。'; });
+})();
+</script></body></html>

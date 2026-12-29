@@ -8,7 +8,8 @@ workers_dev = true
 keep_vars = true
 
 [vars]
-ALLOWED_ORIGIN = "https://xieyaozhong.github.io"
+# 後台會從這兩個網址打開：官網，和大陸的備用入口（render.yaml）
+ALLOWED_ORIGIN = "https://xieyaozhong.github.io,https://duras-login.onrender.com"
 GITHUB_CLIENT_ID = "Iv23limQrPWp3ozAubsi"
 GITHUB_REPO = "xieyaozhong/DURAS"
 GITHUB_BRANCH = "main"

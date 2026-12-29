@@ -64,7 +64,7 @@
 
 1. 網站管理者用 GitHub 登入後台，按右上角的帳號 →「業主帳號」，填業主的稱呼，按「產生設定連結」。第一次會到 GitHub 確認一次身分，並試寫一次確認權限；GitHub App 沒裝好的話，當場會說明怎麼處理。
 2. 把連結傳給業主（7 天內有效，只能用一次）。業主打開後自己設定帳號密碼，管理者看不到密碼。
-3. 之後業主打開 <https://xieyaozhong.github.io/DURAS/admin/>，用帳號密碼登入即可。
+3. 之後業主打開 <https://duras-login.onrender.com>（台灣、大陸都打得開），用帳號密碼登入即可；官網上的後台 <https://xieyaozhong.github.io/DURAS/admin/> 也是同一組帳號密碼。
 
 - **忘記密碼、換人**：同一頁按「重設密碼」產生新的連結；按「移除」後，那個帳號立刻不能登入，正在使用的裝置也會登出。
 - **業主能改什麼**：兩站的商品資料、商品照片、生豆代烘費，以及由商品資料產生的首頁、精品咖啡與生豆代烘頁。登入中繼每次都會檢查內容，夾帶程式碼、外部連結，或改到其他檔案都會退回。
@@ -75,15 +75,16 @@
 
 ### 大陸的備用入口
 
-登入中繼的網址（workers.dev）在大陸連不到，後台本身（github.io）連得到。所以另外在 Render 開一個免費的轉送入口 `https://duras-login.onrender.com`，後台連不到登入中繼時會自動改走這裡，業主在台灣或大陸都打開同一個後台網址、用同一組帳號密碼，不用自己切換，也不需要 VPN。
+登入中繼的網址（workers.dev）在大陸連不到，後台所在的 github.io 也偶爾打不開。所以在 Render 開一個免費的靜態網站 `duras-login` 負責轉送，業主從 <https://duras-login.onrender.com> 進後台，台灣、大陸都能用，不需要 VPN；帳號密碼跟官網上的後台相同。「業主帳號」產生的設定連結也會用這個網址，還沒開通或暫時連不上時才用官網上的。
 
-2026 年 12 月從大陸各地的電信、聯通、移動寬頻與手機網路實測：workers.dev 0／18、github.io 後台 18／18、onrender.com 32／32 連線成功。大陸的網路狀況會變，之後若連不上，先重新測這三個網址。
+2026 年 12 月從大陸各地的電信、聯通、移動寬頻與手機網路實測的連線成功次數：workers.dev 0／18、github.io 後台 76／86、duras-login.onrender.com 118／119。大陸的網路狀況會變，之後若連不上，先重新測這三個網址。
 
-**開通（只要一次）**：打開 <https://render.com/deploy?repo=https://github.com/xieyaozhong/DURAS>，登入 Render 後按部署。設定都在 `render.yaml`，不用填任何資料，也沒有付費項目。
+**開通（只要一次）**：打開 <https://render.com/deploy?repo=https://github.com/xieyaozhong/DURAS>，登入 Render，填一個名稱後按 Deploy Blueprint。設定都在 `render.yaml`，沒有付費項目。改過 `render.yaml` 而 Render 沒有自動更新時，到 Render 的 Blueprints 按 Manual Sync。
 
-- **只轉送、看不到內容**：帳號密碼、登入憑證與要發布的內容，都先在瀏覽器裡用登入中繼的公鑰加密（`cloudflare/box.js`），Render 只看得到密文，也不保存資料。內容被竄改或重送時，中繼會拒收。
+- **`/DURAS/`**：代送官網上的同一份網頁，內容不必另外更新。GitHub 只認官網上的網址，所以這裡只提供業主的帳號密碼登入，網站管理者仍到官網上的後台登入。
+- **`/box`**：後台連不到登入中繼時自動改走這裡（從官網上的後台打開也一樣）。帳號密碼、登入憑證與要發布的內容，都先在瀏覽器裡用登入中繼的公鑰加密（`cloudflare/box.js`），經過的主機只看得到密文；內容被竄改或重送時，中繼會拒收。
 - **公鑰**：`admin/login-config.js` 的 `entranceKey`。私鑰由中繼自己產生，存在 Durable Object，不會離開 Cloudflare。重建過 Durable Object 的話公鑰會換新，在能連到中繼的地方執行 `curl https://duras-github-login.handsomeboy784.workers.dev/owner/key -H 'Origin: https://xieyaozhong.github.io' -d '{}'` 取得新的值填回去。
-- **不想用了**：把 `entrance` 或 `entranceKey` 清空，後台就只連登入中繼；Render 上的 `duras-login` 可以直接刪除。名稱被別人拿去用也沒關係，沒有私鑰就解不開內容。
+- **不要刪除 Render 上的 `duras-login`**：從這個網址打開後台時，網頁由 Render 代送，等於和 GitHub Pages 一樣要信任主機商。刪除後名稱可能被別人註冊，放上假的登入頁。真的要停用，先請業主改用官網上的後台，把 `entrance` 清空，並從 `wrangler.toml` 的 `ALLOWED_ORIGIN` 移除這個網址。
 
 ### 用 GitHub 登入（網站管理者）
 
@@ -182,7 +183,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與商品後台共用，兩邊輸出一致 |
 | `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
 | `admin/menu/` | 豆單產生器 |
-| `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、登入中繼網址、預設帳號，以及大陸的備用入口 |
+| `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、登入中繼網址、預設帳號、後台網址，以及大陸的備用入口 |
 | `admin/picks.js` | 商品後台與豆單產生器點選輸入的常用選項 |
 | `cloudflare/github-login-worker.js`、`cloudflare/github-token.js` | 登入中繼（部署在 Cloudflare Workers）：GitHub 登入的權杖交換 |
 | `cloudflare/owner-desk.js`、`cloudflare/owner-check.js` | 業主帳號：帳號密碼登入、代為發布、發布前的內容檢查 |
