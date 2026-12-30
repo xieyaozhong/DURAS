@@ -93,7 +93,7 @@
     locale.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button.lang === lang));
     langControl.setAttribute('aria-label', cn ? '切换语言，当前为简体中文' : '切換語言，目前為繁體中文');
     document.querySelector('.story').href = cn ? 'our-story/zh-cn.html' : 'our-story/';
-    document.querySelector('.menu').title = cn ? '台湾 11 月生豆展场豆单' : '台灣 11 月生豆展場豆單';
+    document.querySelector('.menu').title = cn ? '台湾到港生豆豆单' : '台灣到港生豆豆單';
     controls.querySelector('.prev').ariaLabel = cn ? '上一张' : '上一張';
     controls.querySelector('.next').ariaLabel = cn ? '下一张' : '下一張';
   }
