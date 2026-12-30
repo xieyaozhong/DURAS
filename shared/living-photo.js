@@ -6,7 +6,15 @@
 const root = new URL('.', document.currentScript.src), still = matchMedia('(prefers-reduced-motion: reduce)');
 if (still.matches || (navigator.connection && navigator.connection.saveData)) return;
 /* sun：光從哪裡來（照片寬高的比例，可以在畫面外）；rays：光束強度；flow：流動的距離與快慢；sway：搖晃的像素、快慢、細碎程度；dust：塵埃聚集的位置與範圍 */
+// 新產地照片只使用環境光和微塵，維持豆子、手部與建築的原貌。
+const field = (sun, dust, rays) => ({
+  size: [1942, 809], sun, dust, rays, tint: [1, .84, .59], flow: [0, 0], sway: [0, 0, 0]
+});
 const PHOTOS = {
+  'estate.webp': field([.88, .03], [.70, .38, .24], .21),
+  'sorting.webp': field([.45, -.44], [.42, .32, .25], .11),
+  'patio.webp': field([.96, -.05], [.71, .43, .28], .18),
+  'lot.webp': field([.72, -.34], [.51, .27, .22], .14),
   'roast.webp':    {size: [1942, 809], map: 'roast', plate: [1024, 366, 577, 293], sun: [.30, -.75], rays: .30, tint: [1, .80, .56], flow: [92, .085], sway: [1.7, 1.5, 26], dust: [.52, .36, .30], pour: true},
   'highland.webp': {size: [1926, 817], map: 'highland', sun: [.60, -.55], rays: .34, tint: [1, .76, .46], flow: [64, .075], sway: [4.6, .55, 4], dust: [.46, .50, .30]},
   'cherries.webp': {size: [1923, 818], map: 'cherries', sun: [.93, -.45], rays: .36, tint: [1, .80, .50], flow: [0, .05], sway: [7.5, .42, 3], dust: [.52, .42, .36]},
@@ -28,7 +36,9 @@ const SHADERS = {
   photo: [QUAD, COMMON + `out vec4 o;
 vec3 shot(vec2 uv) { vec3 c = textureLod(uP, uv, uLod).rgb; if (uPlate.z > 0.) { vec2 q = (uv * uSize - uPlate.xy) / uPlate.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) { vec4 k = textureLod(uC, q, 0.); c = mix(c, k.rgb, k.a); } } return c; }
 void main() { vec2 px = vec2(gl_FragCoord.x, uR.y - gl_FragCoord.y) / uD, b = (px - uBox.xy) / uBox.zw; if (b.x < 0. || b.y < 0. || b.x > 1. || b.y > 1.) discard;
-  vec2 uv = (px - uImg.xy) / uImg.zw; vec3 m = textureLod(uM, uv, 0.).rgb; vec2 f = (m.rg * 255. - 128.) / 127.; vec2 q = uv * uSize / uSize.y;
+  vec2 uv = (px - uImg.xy) / uImg.zw;
+  if (uFlow.x == 0. && uSway.x == 0.) { o = vec4(shot(uv), 1.) * uA; return; }
+  vec3 m = textureLod(uM, uv, 0.).rgb; vec2 f = (m.rg * 255. - 128.) / 127.; vec2 q = uv * uSize / uSize.y;
   vec4 w = noise(q * uSway.z * .05 + vec2(uT * uSway.y * .020, uT * uSway.y * .013)); uv += (w.rg - .5) * 2. * smoothstep(.02, 1., m.b) * uSway.x * 2. / uSize;      // 搖晃
   vec3 c; float v = dot(f, f);
   if (v > .0009) { vec4 k = noise(q * .55 + vec2(0., -uT * .012)); vec2 g = (f + (k.rg - .5) * length(f) * .9) * uFlow.x / uSize; float ph = uT * uFlow.y + k.b * 1.6, s = fract(ph), r = fract(ph + .5); c = mix(shot(uv - g * (s - .5)), shot(uv - g * (r - .5)), abs(2. * s - 1.)); }      // 流動：兩張錯開的畫面輪流淡入
@@ -67,6 +77,7 @@ function grain(n = 256) {
 
 // host：畫布放在哪個區塊；photos：裡面的照片；whole：畫布蓋滿區塊（輪播），否則只蓋住那張照片
 function live(host, photos, whole) {
+  if (still.matches) return;
   photos = photos.filter(known); if (!photos.length) return;
   const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', {alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'default'}); if (!gl) return;
   canvas.setAttribute('aria-hidden', 'true'); canvas.style.cssText = 'position:absolute;pointer-events:none;opacity:0;transition:opacity .9s ease;max-width:none';
@@ -80,7 +91,7 @@ function live(host, photos, whole) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
   const noise = texture(grain(), true), loaded = new Map(), picture = src => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = src; });
   // 照片用頁面上已經載入的同一個檔案，另外只多下載很小的動態地圖
-  const load = img => { if (!loaded.has(img)) { const k = known(img), entry = {k, img, ready: false}; loaded.set(img, entry); entry.wait = Promise.all([picture(address(img)), picture(new URL(`living/${k.map}-motion.webp`, root).href), k.plate ? picture(new URL(`living/${k.map}-plate.webp`, root).href) : null]).then(([p, m, c]) => { if (dead) return; entry.p = texture(p, false, true); entry.m = texture(m); entry.c = c && texture(c); entry.ready = true; }); } return loaded.get(img); };
+  const load = img => { if (!loaded.has(img)) { const k = known(img), entry = {k, img, ready: false}; loaded.set(img, entry); entry.wait = Promise.all([picture(address(img)), k.map ? picture(new URL(`living/${k.map}-motion.webp`, root).href) : null, k.plate ? picture(new URL(`living/${k.map}-plate.webp`, root).href) : null]).then(([p, m, c]) => { if (dead) return; entry.p = texture(p, false, true); entry.m = m ? texture(m) : noise; entry.c = c && texture(c); entry.ready = true; }); } return loaded.get(img); };
   let dead = false, alive = false, visible = true, raf = 0, last = 0, time = 20 + Math.random() * 30, scale = 1, slow = 16, frames = 0, lag = 16, drawn = false, dpr = 1, W = 0, T = 0; const hand = {x: 0, to: 0}, layers = [];
   const shade = document.createElement('i'); shade.setAttribute('aria-hidden', 'true');      // 內頁橫幅的漸層，要在活照片上面
   const pick = () => whole ? photos.find(i => i.classList.contains('current')) : photos[0];
@@ -118,12 +129,13 @@ function live(host, photos, whole) {
     render(); wake();
   }
   function wake() { if (!raf && alive && visible && !dead && !document.hidden) raf = requestAnimationFrame(frame); }
-  function change() { const img = pick(); if (!img || (layers.length && layers[layers.length - 1].photo.img === img)) return; const photo = load(img); photo.wait.then(() => { if (dead || pick() !== img) return; const l = {photo, alpha: layers.length ? 0 : 1}; layers.push(l); if (layers.length > 2) layers.shift(); place(l); if (!alive) begin(); wake(); }).catch(() => { if (!alive) quit(); }); }
-  function begin() { alive = true; measure(); render(); if (banner(photos[0])) { Object.assign(host.style, {isolation: 'isolate', position: 'relative'}); shade.style.cssText += ';position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .9s ease'; host.prepend(canvas, shade); } else if (whole) host.append(canvas); else photos[0].after(canvas); requestAnimationFrame(() => { canvas.style.opacity = shade.style.opacity = '1'; host.classList.add('is-living'); }); wake(); }
+  function change() { if (dead) return; const img = pick(); if (!img || (layers.length && layers[layers.length - 1].photo.img === img)) return; const photo = load(img); photo.wait.then(() => { if (dead || pick() !== img) return; const l = {photo, alpha: layers.length ? 0 : 1}; layers.push(l); if (layers.length > 2) layers.shift(); place(l); if (!alive) begin(); wake(); }).catch(() => { if (!alive) quit(); }); }
+  function begin() { alive = true; measure(); render(); if (banner(photos[0])) { Object.assign(host.style, {isolation: 'isolate', position: 'relative'}); shade.style.cssText += ';position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .9s ease'; host.prepend(canvas, shade); } else if (whole) host.append(canvas); else photos[0].after(canvas); requestAnimationFrame(() => { if (dead) return; canvas.style.opacity = shade.style.opacity = '1'; host.classList.add('is-living'); }); wake(); }
   function quit() { dead = true; canvas.remove(); shade.remove(); host.classList.remove('is-living'); const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
   function start() {
+    if (dead || gl.isContextLost()) return;
     if (parallel && Object.values(prog).some(q => !gl.getProgramParameter(q.p, parallel.COMPLETION_STATUS_KHR))) { setTimeout(start, 40); return; }
-    for (const [name, {p, u}] of Object.entries(prog)) { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(name, gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s))); dead = true; return; } for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } } change();
+    for (const [name, {p, u}] of Object.entries(prog)) { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(name, gl.getProgramInfoLog(p), ...(gl.getAttachedShaders(p) || []).map(s => gl.getShaderInfoLog(s))); dead = true; return; } for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } } change();
   }
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!dead) { dead = true; canvas.remove(); shade.remove(); host.classList.remove('is-living'); } });
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; last = 0; wake(); }).observe(host); new ResizeObserver(() => { if (alive && !dead) { measure(); render(); wake(); } }).observe(host);      // 改變大小會清空畫布，馬上重畫才不會閃

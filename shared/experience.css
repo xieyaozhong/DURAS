@@ -63,8 +63,8 @@
 .plates a:hover > span svg, .region-card:hover .enter svg, .reading-links a:hover .ico-ne { transform: translateX(4px) }
 @media(min-width:701px) and (max-width:1100px) {
   .cover nav { gap: 1.9vw }
-  .cover .scenes img { object-position: 59% 52% }
-  .cover .chapters { gap: 12px }
+  .cover .scenes img { object-position: 65% 52% }
+  .cover .chapters { gap: clamp(5px,1.1vw,12px) }
   .cover .chapters button { gap: 6px; font-size: 13px }
   .cover .chapters .ink-icon { width: 25px; height: 25px }
   .cover .counter { gap: 9px; margin-left: 2px }
@@ -76,22 +76,30 @@
   .copy .match-start .ink-icon { color: #f4ca93; width: 22px; height: 22px }
   .copy .match-start > svg { margin-left: 3px }
   .cover nav .story [data-glyph], .cover .counter { display: none }
-  .cover .controls { gap: 7px }
-  .cover .chapters { gap: clamp(4px,1.5vw,15px) }
+  .cover .controls { gap: clamp(2px,1.1vw,7px) }
+  .cover .chapters { gap: clamp(1px,.55vw,5px) }
   .chapters button { min-width: 40px; min-height: 44px; padding: 0 0 3px }
   .chapters button:hover { padding: 0 0 3px; min-height: 44px }
   .chapters .ink-icon { width: 27px; height: 27px }
   .chapters button span + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .guide-head .match-start { margin: 0 }
   .plate-line .ink-icon { width: 22px; height: 22px }
-  .cover .scenes img:first-child { object-position: 77% center; height: 65% }
-  .cover .scenes::after { background: linear-gradient(#160c07 35%,#160c07f5 36%,#160c0744 60%,transparent 71%,#170b0422 87%,#130802a6),linear-gradient(90deg,#180a0544,transparent 80%) }
+  .cover .scenes img:first-child { object-position: 87% center; height: 77% }
+  .cover .scenes img:nth-child(3) { object-position: 93% center; height: 62% }
+  .cover .scenes::after {
+    background: linear-gradient(#101408 var(--sky,27%),#1215083b 61%,transparent 76%,#100e0870),linear-gradient(90deg,#11190857,transparent 87%);
+  }
+  .cover .scenes:has(img:nth-child(3).current) { --sky: 38% }
 }
-@media(max-width:365px) {
+@media(min-width:701px) and (max-width:810px) {
+  .cover .counter { display: none }
+  .cover .chapters { gap: 12px }
+}
+@media(max-width:389px) {
   .cover .controls { gap: 2px }
-  .cover .controls > button { width: 38px; height: 38px }
+  .cover .controls > button { width: min(10.3vw,38px); height: min(10.3vw,38px) }
   .cover .chapters { gap: 1px }
-  .cover .chapters button { min-width: 37px }
+  .cover .chapters button { min-width: min(10.5vw,37px); width: min(10.5vw,37px) }
   .plate-line .ink-icon { width: 18px; height: 18px }
 }
 

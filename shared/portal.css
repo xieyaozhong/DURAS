@@ -42,8 +42,8 @@ svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; s
 .scenes .current { opacity: 1 }
 .scenes::after {
   content: "";
-  background: linear-gradient(180deg, #160b06d4, transparent 33%, transparent 75%, #12090466),
-    linear-gradient(90deg, #180d0780, #1d100937 40%, transparent 65%);
+  background: linear-gradient(180deg, #0b120ce8, #0e140f4d 20%,transparent 38%, transparent 75%, #12090466),
+    linear-gradient(90deg, #12150b66, #11190c47 40%, transparent 65%);
 }
 header, nav, nav a, summary, .controls, .counter, .enter, .locations, .region-card, #region-title, .eyebrow {
   display: flex;
@@ -103,7 +103,7 @@ h1 span { display: block }
 .counter { font: 15px Georgia,serif; letter-spacing: .06em; gap: 15px; margin-left: 13px; color: #e3d6c7bd; font-variant-numeric: lining-nums tabular-nums }
 .counter span { color: #fff9ed }
 .track { height: 1px; width: clamp(78px,7.4vw,144px); background: #fff9ed59 }
-.track::after { display:block; content:""; background: var(--gold); height: 2px; width: 25%; transform: translateY(-.5px) translateX(var(--offset, 0%)); transition: transform .45s ease }
+.track::after { display:block; content:""; background: var(--gold); height: 2px; width: calc(100% / var(--chapter-count,5)); transform: translateY(-.5px) translateX(var(--offset, 0%)); transition: transform .45s ease }
 
 
 /* The illustrated links stay usable with scripting disabled. */
@@ -151,7 +151,7 @@ h3 span { color: var(--copper); margin-inline: -.13em }
 }
 @media (max-aspect-ratio: 4/3) {
   .scenes img { object-position: 48% center }
-  .scenes::after { background: linear-gradient(#150b078f,transparent 32%,#160d0530 74%,#12090499),linear-gradient(90deg,#180e08a6,transparent 85%) }
+  .scenes::after { background: linear-gradient(#0c130cd9,transparent 35%,#160d0530 74%,#12090499),linear-gradient(90deg,#180e08a6,transparent 85%) }
 }
 @media (max-width: 900px) {
   .wordmark { font-size: 31px }
@@ -243,7 +243,7 @@ nav, .copy { text-shadow: 0 2px 10px #24140e66 }
 .plates a > span, .story-links a, footer a { display: flex; align-items: center; gap: 14px; min-height: 42px }
 .plates a > span { margin-top: auto; padding-top: 14px; justify-content: space-between; border-top: 1px solid var(--rule); font-size: 13px; color: #722e28 }
 .invitation {
-  background: linear-gradient(90deg,#152015cc,transparent), url(cherries.webp) 60% center / cover #192216;
+  background: linear-gradient(90deg,#10190ff2,#172511a8 37%,transparent 72%), url(origin/patio.webp) 66% 55% / cover #192216;
   padding: clamp(65px,8vw,125px) var(--gutter); color: var(--paper)
 }
 .invitation > div { max-width: 1440px; margin: auto }
@@ -273,7 +273,7 @@ footer svg { transform: rotate(-90deg) }
   .plates h3 { font-size: clamp(17px,4.6vw,23px); letter-spacing: .01em }
   .plates small { font-size: 9px; letter-spacing: .09em }
   .plates p { font-size: 13px; margin-bottom: 15px; line-height: 1.65 }
-  .invitation { background-image: linear-gradient(90deg,#14200fee,#1c150b80),url(cherries.webp) }
+  .invitation { background-image: linear-gradient(90deg,#101907ee,#111b0d67),url(origin/patio.webp); background-position: 85% center }
   .story-links { gap: 20px }
   footer { font-size: 9px; letter-spacing: .03em }
   footer a { font-size: 13px; gap: 6px }

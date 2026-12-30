@@ -364,5 +364,96 @@
     "width": 577,
     "height": 293,
     "usage": "首頁動態效果的背景，非實拍。"
+  },
+  {
+    "file": "shared/origin/estate.webp",
+    "source": "OpenAI ImageGen",
+    "width": 1942,
+    "height": 809,
+    "usage": "山谷咖啡園，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/lot.webp",
+    "source": "OpenAI ImageGen",
+    "width": 1942,
+    "height": 809,
+    "usage": "木匙與咖啡生豆，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/sorting.webp",
+    "source": "OpenAI ImageGen",
+    "width": 1942,
+    "height": 809,
+    "usage": "手捧咖啡生豆，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/patio.webp",
+    "source": "OpenAI ImageGen",
+    "width": 1942,
+    "height": 809,
+    "usage": "山間的日曬棚，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/lane.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "咖啡園小徑，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/flowers.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "咖啡花，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/harvest.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "滿籃咖啡果實，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/grading.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "揀選生豆，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/seeds.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "咖啡生豆特寫，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/samples.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "生豆樣品，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/beds.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "咖啡乾燥棚，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/sack.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "麻袋中的生豆，AI 生成情境圖，非特定產地或商品實拍。"
+  },
+  {
+    "file": "shared/origin/unripe.webp",
+    "source": "OpenAI ImageGen",
+    "width": 502,
+    "height": 331,
+    "usage": "枝上咖啡青果，AI 生成情境圖，非特定產地或商品實拍。"
   }
 ]

@@ -9,6 +9,7 @@
   const scenes = [...controls.querySelectorAll('[data-scene]')];
   const playback = controls.querySelector('.playback');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  controls.style.setProperty('--chapter-count', frames.length);
   let index = 0;
   let autoplay = !reduced.matches;
   let visible = true;
