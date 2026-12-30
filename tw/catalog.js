@@ -1,6 +1,8 @@
 window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆單",
-  "sheets": {},
+  "sheets": {
+    "green": "menu-green.pdf?v=j6x9ogvpmgmf"
+  },
   "roasted": [
     {
       "id": "tw-jade",
@@ -250,42 +252,6 @@ window.DURAS_CATALOG = {
       "taxIncluded": false
     },
     {
-      "id": "tw-green-2026-11-25",
-      "name": "綻放翡翠",
-      "variety": "藝伎",
-      "origin": "",
-      "process": "日曬",
-      "altitude": "1450–1750m",
-      "notes": [
-        "白花",
-        "柑橘",
-        "莓果",
-        "接骨木",
-        "莓子酸"
-      ],
-      "price": 1700,
-      "weight": "公斤",
-      "tiers": [
-        {
-          "unitPrice": 1700,
-          "minimumKg": 1
-        },
-        {
-          "unitPrice": 1600,
-          "minimumKg": 5
-        },
-        {
-          "unitPrice": 1500,
-          "minimumKg": 30
-        }
-      ],
-      "series": "綻放莊園珍藏系列",
-      "sourceNumber": 25,
-      "batch": "2026-11",
-      "currency": "TWD",
-      "taxIncluded": false
-    },
-    {
       "id": "tw-green-2026-11-23",
       "name": "帕卡金綻",
       "variety": "帕卡瑪拉",
@@ -317,6 +283,42 @@ window.DURAS_CATALOG = {
       ],
       "series": "綻放莊園珍藏系列",
       "sourceNumber": 23,
+      "batch": "2026-11",
+      "currency": "TWD",
+      "taxIncluded": false
+    },
+    {
+      "id": "tw-green-2026-11-25",
+      "name": "綻放翡翠",
+      "variety": "藝伎",
+      "origin": "",
+      "process": "日曬",
+      "altitude": "1450–1750m",
+      "notes": [
+        "白花",
+        "柑橘",
+        "莓果",
+        "接骨木",
+        "莓子酸"
+      ],
+      "price": 1700,
+      "weight": "公斤",
+      "tiers": [
+        {
+          "unitPrice": 1700,
+          "minimumKg": 1
+        },
+        {
+          "unitPrice": 1600,
+          "minimumKg": 5
+        },
+        {
+          "unitPrice": 1500,
+          "minimumKg": 30
+        }
+      ],
+      "series": "綻放莊園珍藏系列",
+      "sourceNumber": 25,
       "batch": "2026-11",
       "currency": "TWD",
       "taxIncluded": false
