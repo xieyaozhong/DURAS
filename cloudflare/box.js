@@ -1,6 +1,6 @@
 // 加密信封：大陸連不到 workers.dev，業主在大陸時，後台改走別的主機轉送（儲存庫根目錄的 render.yaml）。
 // 轉送的主機看得到經過的東西，所以整包內容先在瀏覽器用這裡的公鑰加密；它看不到帳號密碼，也改不了內容。
-// 瀏覽器那一半在 admin/admin.js 的 sealBox()，兩邊的格式要一致：
+// 瀏覽器那一半在 admin/account.js 的 sealBox()，兩邊的格式要一致：
 //   請求  [1 版本][65 瀏覽器這次用的公鑰][12 IV][密文]     密文是 JSON {path, token, body}
 //   回應  [12 IV][密文]                                    密文是 JSON {status, text}
 // ECDH P-256 → HKDF-SHA256 → AES-256-GCM。每個請求換一對新的鑰匙；問和答用不同的金鑰，答的 IV 每次隨機，

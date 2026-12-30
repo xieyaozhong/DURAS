@@ -83,12 +83,12 @@
     "usage": "風味導覽或商品標籤插畫，非品牌實拍。"
   },
   {
-    "file": "admin/menu/art/*.webp",
+    "file": "admin/art/*.webp",
     "source": "shared/ 同名插畫",
     "usage": "豆單產生器用的去背版本，非品牌實拍。"
   },
   {
-    "file": "admin/menu/logos/*.webp",
+    "file": "admin/logos/*.webp",
     "source": "DURAS 品牌提供",
     "usage": "豆單產生器內建 Logo，去背並整理邊緣。card-duras.webp 取自截圖，右下角以左下角鏡像補上。"
   },

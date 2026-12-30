@@ -1,6 +1,6 @@
 window.DURAS_CATALOG = {
-  "roastedSource": "menu-roasted-2026.pdf",
   "roastedHeading": "2026 年 11 月熟豆單",
+  "sheets": {},
   "roasted": [
     {
       "id": "tw-jade",

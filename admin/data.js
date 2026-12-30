@@ -1,4 +1,5 @@
 // 豆單產生器：配色、Logo、豆單資料（官網商品 → 豆單、貼上文字 → 豆單）。
+import {SAMPLE} from './sync.js?v=20261230c';
 
 /* ---------- 配色 ---------- */
 // accent 主色、gold 金線、ink 內文、muted 次要字、tint 淡底、line 細線、deep 深色底、glow 深色底上的主色
@@ -54,9 +55,18 @@ export const DOCS = [
 const grab = (text, name) => JSON.parse(text.slice(text.indexOf('{', text.indexOf(name + ' =')), text.lastIndexOf('}') + 1));
 const cache = {};
 export async function siteData(region, fresh) {
-  if (!cache[region] || fresh) cache[region] = Promise.all(['catalog.js', 'site-config.js'].map(f => fetch(`../../${region}/${f}`, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })))
-    .then(([c, s]) => ({catalog: grab(c, 'window.DURAS_CATALOG'), site: grab(s, 'window.DURAS_SITE')})).catch(e => { delete cache[region]; throw e; });
+  if (!cache[region] || fresh) cache[region] = Promise.all(['catalog.js', 'site-config.js'].map(f => fetch(`../${region}/${f}`, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })))
+    .then(([c, s]) => ({catalog: justSent(region, grab(c, 'window.DURAS_CATALOG')), site: grab(s, 'window.DURAS_SITE')})).catch(e => { delete cache[region]; throw e; });
   return cache[region];
+}
+// 剛更新過官網時，網站要一兩分鐘才會換成新的；這段時間重新打開後台，也先用剛剛送出去的內容
+const JUST = 'duras_menu_site_v1', sent = () => { try { return JSON.parse(localStorage.getItem(JUST)) || {}; } catch { return {}; } };
+const recent = region => { const s = sent()[region]; return s && Array.isArray(s.older) && Date.now() - s.at < 15 * 60 * 1000 ? s : null; }, sign = catalog => short(JSON.stringify(catalog));
+const justSent = (region, live) => { const s = recent(region); return s && s.older.includes(sign(live)) ? s.catalog : live; };
+export function setSite(region, catalog, before) {
+  const s = recent(region), older = [...(s ? [...s.older, sign(s.catalog)] : []), sign(before)], next = siteData(region).then(d => ({...d, catalog}));
+  cache[region] = next; next.catch(() => { if (cache[region] === next) delete cache[region]; });
+  try { localStorage.setItem(JUST, JSON.stringify({...sent(), [region]: {at: Date.now(), catalog, older}})); } catch { /* 只在這次有效 */ }
 }
 let seq = 0;
 export const uid = () => 'i' + Date.now().toString(36) + (seq++).toString(36);
@@ -65,62 +75,75 @@ export const newItem = (over = {}) => ({id: uid(), type: 'bean', on: true, no: '
 export const newSection = text => ({id: uid(), type: 'section', on: true, name: text});
 
 const mode = list => { const c = {}; let best = ''; for (const v of list) { c[v] = (c[v] || 0) + 1; if (!best || c[v] > c[best]) best = v; } return best; };
-export function beansFrom(catalog, cat) {
-  const sep = '、', list = (catalog[cat] || []).filter(p => !p.hidden);
-  if (cat === 'green') return {
-    columns: ['1 公斤', '5 公斤', '30 公斤'],
-    items: list.map(p => newItem({no: str(p.sourceNumber), name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin), notes: (p.notes || []).join(sep),
-      prices: [1, 5, 30].map(kg => str((p.tiers || []).find(t => t.minimumKg === kg)?.unitPrice ?? (kg === 1 ? p.price : '')))}))
-  };
+// ref 是官網上的商品編號：更新官網時靠它認出是同一款（見 sync.js）
+export function beansFrom(catalog, cat, list = (catalog[cat] || []).filter(p => !p.hidden)) {
+  const sep = '、';
+  if (cat === 'green') {
+    const kgs = [...new Set(list.flatMap(p => (p.tiers || []).map(t => t.minimumKg)))].sort((a, b) => a - b).slice(0, 3), steps = kgs.length ? kgs : [1, 5, 30];
+    return {
+      columns: steps.map(kg => `${kg} 公斤`),
+      items: list.map(p => newItem({ref: p.id, no: str(p.sourceNumber), name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin), notes: (p.notes || []).join(sep),
+        prices: [0, 1, 2].map(n => str((p.tiers || []).find(t => t.minimumKg === steps[n])?.unitPrice ?? (n ? '' : p.price)))}))
+    };
+  }
   // 缺貨的也帶進來，但先關掉不顯示；到貨時打開就好
   if (cat === 'roasting') return {
     columns: ['公斤'], fee: catalog.roastingFee && catalog.roastingFee.amount,
-    items: list.map(p => newItem({on: !p.soldOut, name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin) + (p.series ? `（${p.series}）` : ''), notes: (p.notes || []).join(sep), prices: [str(p.price), '', '']}))
+    items: list.map(p => newItem({ref: p.id, on: !p.soldOut, name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin) + (p.series ? `（${p.series}）` : ''), notes: (p.notes || []).join(sep), prices: [str(p.price), '', '']}))
   };
   const unit = mode(list.map(p => str(p.weight)).filter(Boolean)) || '半磅';
   return {
     columns: [unit],
     items: list.map(p => {
       const v = (p.variants || []).filter(x => x.weight !== p.weight);
-      return newItem({name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin), notes: (p.notes || []).join(sep),
+      return newItem({ref: p.id, name: p.name, variety: str(p.variety), process: str(p.process), altitude: str(p.altitude), origin: str(p.origin), notes: (p.notes || []).join(sep),
         tag: p.weight && p.weight !== unit ? p.weight : '', prices: [str(p.price), '', ''], extra: v.map(x => x.price == null ? x.weight : `${x.weight} ${x.price}`).join(sep)});
     })
   };
 }
+// 把官網上的一款（例如已經下架的）加進現有的豆單：包裝、級距照這份豆單的欄位擺
+export function itemFrom(p, doc, cat) {
+  const i = beansFrom({[cat]: [p]}, cat, [p]).items[0]; i.on = true;
+  if (cat === 'green') { const kg = c => parseFloat(c) || 0; i.prices = [0, 1, 2].map(n => str((p.tiers || []).find(t => doc.columns[n] && t.minimumKg === kg(doc.columns[n]))?.unitPrice)); }
+  else if (cat === 'roasted') i.tag = p.weight && p.weight !== doc.columns[0] ? p.weight : '';
+  return i;
+}
 const yearMonth = s => (str(s).match(/\d{4}\s*年\s*\d{1,2}\s*月/) || [''])[0];
 export async function docFromSite(docId, fresh) {
-  const meta = DOCS.find(d => d.id === docId), {region, cat} = meta;
-  if (!cat) return blankDoc();
-  const {catalog, site} = await siteData(region, fresh), cn = region === 'cn', green = cat === 'green', roast = cat === 'roasting', b = beansFrom(catalog, cat);
+  const {region, cat} = DOCS.find(d => d.id === docId);
+  return cat ? docFrom(docId, await siteData(region, fresh)) : blankDoc();
+}
+export function docFrom(docId, {catalog, site}) {
+  const {region, cat} = DOCS.find(d => d.id === docId), cn = region === 'cn', green = cat === 'green', roast = cat === 'roasting', b = beansFrom(catalog, cat);
   const ym = yearMonth(green ? catalog.greenHeading : catalog.roastedHeading), priced = b.items.some(i => i.prices[0]);
-  const ship = catalog.shipping || {};
-  return {
+  const ship = catalog.shipping || {}, word = cn && (/熟豆(.+价)$/.exec(str(catalog.roastedHeading)) || [])[1];
+  const doc = {
     v: 1, id: docId, region, stamp: stampOf(b, catalog),
     title: cn ? '龙津壕' : '獨樂思',
-    headline: roast ? '生豆代烘' : ym + (cn ? '到港（展场价）' : green ? '到港（展場價）' : '熟豆單'),
+    headline: roast ? '生豆代烘' : ym + (cn ? `到港${word ? `（${word}）` : ''}` : green ? '到港（展場價）' : '熟豆單'),
     tagline: roast ? '' : cn ? '绽放庄园珍藏系列　曾获 2019 年 COE 第二名' : '綻放莊園珍藏系列　曾獲 2019 年 COE 第二名',
     columns: b.columns, currency: cn ? '¥' : 'NT$', items: b.items,
-    extras: green || roast ? [] : (catalog.dripBags || []).filter(p => !p.hidden).map(p => ({id: uid(), name: p.name, spec: str(p.weight), price: str(p.price)})),
-    note: roast ? b.fee == null ? '' : `代烘費用＋包裝費：${Number(b.fee).toLocaleString('en-US')} 元` : green ? `NT$${(catalog.greenShippingThreshold || 0).toLocaleString('en-US')} 以上免運　以上報價皆為未稅價` : cn ? str(ship.sourceText) : priced ? '' : '台幣售價與運費請洽詢',
+    extras: green || roast ? [] : (catalog.dripBags || []).filter(p => !p.hidden).map(p => ({id: uid(), ref: p.id, name: p.name, spec: str(p.weight), price: str(p.price)})),
+    note: roast ? b.fee == null ? '' : `代烘費用＋包裝費：${Number(b.fee).toLocaleString('en-US')} 元` : green ? `NT$${(catalog.greenShippingThreshold || 0).toLocaleString('en-US')} 以上免運　以上報價皆為未稅價` : cn || ship.threshold ? str(ship.sourceText) : priced ? '' : '台幣售價與運費請洽詢',
     contact: [site.company, [site.contactPerson, site.phone].filter(Boolean).join('　'), site.address].filter(Boolean).join('\n'),
     qr: cn ? 'wechat' : 'line', qrUrl: '', qrLabel: QR[cn ? 'wechat' : 'line'].label[region]
   };
+  return level(doc, doc.stamp);
 }
 export function blankDoc() {
   return {v: 1, id: 'blank', region: 'tw', stamp: '', title: '獨樂思', headline: '精品咖啡豆單', tagline: '', columns: ['半磅'], currency: 'NT$',
-    items: [newItem({name: '新品項', variety: '品種', process: '處理法', altitude: '海拔', origin: '產地', notes: '風味一、風味二、風味三'})],
+    items: [newItem({...SAMPLE})],
     extras: [], note: '', contact: '', qr: 'line', qrUrl: '', qrLabel: QR.line.label.tw};
 }
 // 用來判斷官網商品在豆單建立後有沒有更新
 export function stampOf(b, catalog) {
-  const s = JSON.stringify([b.columns, b.items.map(({id, ...r}) => r), (catalog.dripBags || []).map(p => [p.name, p.weight, p.price, p.hidden]), ...('fee' in b ? [b.fee] : [])]);
-  let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
-  return h.toString(36);
+  const s = JSON.stringify([b.columns, b.items.map(({id, ref, ...r}) => r), (catalog.dripBags || []).map(p => [p.name, p.weight, p.price, p.hidden]), ...('fee' in b ? [b.fee] : [])]);
+  return short(s);
 }
-export async function siteStamp(docId) {
-  const meta = DOCS.find(d => d.id === docId); if (!meta.cat) return '';
-  const {catalog} = await siteData(meta.region); return stampOf(beansFrom(catalog, meta.cat), catalog);
-}
+const short = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+// 豆單裡會影響官網的內容。was 是上次跟官網一致時的樣子，還一樣就表示之後沒有改過，官網更新時可以直接跟上
+export const traceOf = doc => short(JSON.stringify([doc.columns, doc.currency, doc.headline, doc.note, doc.items.map(i => i.type === 'section' ? [i.name] : [i.on !== false, i.no, i.name, i.variety, i.process, i.altitude, i.origin, i.notes, i.tag, i.extra, i.prices].map(v => v ?? '')), doc.extras.map(x => [x.name, x.spec, x.price])]));
+export const level = (doc, stamp) => Object.assign(doc, {stamp, was: traceOf(doc)});
 
 /* ---------- 貼上文字 → 豆單 ---------- */
 // 認得三種來源：

@@ -14,11 +14,11 @@
 
 [直接玩繁體版](https://xieyaozhong.github.io/DURAS/our-story/#coffee-game) · [直接玩简体版](https://xieyaozhong.github.io/DURAS/our-story/zh-cn.html#coffee-game)。配對花香、莓果、可可三組圖案後，每輪可以抽一張卡，並從卡面直接打開當地豆單相應的商品詳情。遊戲在瀏覽器內運作。
 
-遊戲邏輯與版面是 our-story/game.js 及 game.css；卡片資料在 our-story/assets/blessings.js。更新豆單時，請同步核對兩區商品 ID、中文名稱與風味，並保留西班牙語諺語的出處。
+遊戲邏輯與版面是 our-story/game.js 及 game.css；卡片資料在 our-story/assets/blessings.js，以商品 ID 對應兩區的豆子。已經下架的豆子不會抽到；要換成別的豆子時，改這個檔案，並保留西班牙語諺語的出處。
 
 ## 生豆代烘（台灣站）
 
-[生豆代烘](https://xieyaozhong.github.io/DURAS/tw/roasting.html) 依品牌提供的「獨樂思生豆代烘」價目表整理，共 11 款，價格是每公斤生豆的新台幣價，代烘費用與包裝費 300 元另計。資料在 `tw/catalog.js` 的 `roasting` 與 `roastingFee`，品項、價格、缺貨與代烘費都能在商品後台直接改。
+[生豆代烘](https://xieyaozhong.github.io/DURAS/tw/roasting.html) 依品牌提供的「獨樂思生豆代烘」價目表整理，共 11 款，價格是每公斤生豆的新台幣價，代烘費用與包裝費 300 元另計。資料在 `tw/catalog.js` 的 `roasting` 與 `roastingFee`，品項、價格、缺貨與代烘費都能在後台的「生豆代烘」豆單改好後更新到官網。
 
 - `soldOut: true` 是缺貨：官網仍然列出，標示「缺貨」並排在最後，不能加入詢價清單。價目表上手寫打叉的 4 款以此標示。`hidden: true` 才是下架不顯示。
 - `series` 是名稱旁的特別標示，例如「2026 COE No.1」。
@@ -30,13 +30,13 @@
 
 依品牌提供的新單及本次確認，台灣到港生豆目錄為 10 款；1／5／30 公斤欄位均是相應級距的 **每公斤未稅單價（TWD）**。本期生豆 NT$3,000 以上免運，配送範圍、稅額、代烘與包裝細節另洽。
 
-每個批次使用獨立商品 ID。品項的 tiers 記錄 minimumKg 與 unitPrice；詢價清單保留級距與單價，不把公斤單價算成包裝總價。熟豆及耳掛維持各自豆單條件。更新豆單時請同步維護兩份品牌故事 HTML 的本期推薦價格。
+每個批次使用獨立商品 ID。品項的 tiers 記錄 minimumKg 與 unitPrice；詢價清單保留級距與單價，不把公斤單價算成包裝總價。熟豆及耳掛維持各自豆單條件。到港月份、免運門檻記在 `greenArrivalMonth`、`greenShippingThreshold`，首頁、精品咖啡、聯絡頁與兩份品牌故事（`our-story/arrivals.js`）都跟著這份資料顯示；品牌故事 HTML 裡寫的是沒有 JavaScript 時的內容。
 
 原始圖：tw/assets/menu-nov-2026.jpg、our-story/assets/menu-nov-2026.jpg。
 
 ## 網站內容
 
-2026 年 11 月熟豆單：台灣站 10 款熟豆與 2 款十入耳掛，台幣售價與運費洽詢。大陸站 9 款熟豆與 2 款十入耳掛，採人民幣展場價，滿 ¥500 免運；12 月 30 日依品牌修正後的展場豆單更新，沒有列在單子上的 4 款保留在 `cn/catalog.js`，設為下架。兩站的 `assets/menu-roasted-2026.pdf` 是同一份大陸展場豆單，用後台的豆單產生器製作；大陸熟豆改價或換豆時，重新存一份 PDF 覆蓋這兩個檔案。
+2026 年 11 月熟豆單：台灣站 10 款熟豆與 2 款十入耳掛，台幣售價與運費洽詢。大陸站 9 款熟豆與 2 款十入耳掛，採人民幣展場價，滿 ¥500 免運；12 月 30 日依品牌修正後的展場豆單更新，沒有列在單子上的 4 款保留在 `cn/catalog.js`，設為下架。可以下載的豆單 PDF 是各站的 `assets/menu-roasted.pdf`、`menu-roasting.pdf`、`menu-green.pdf`，從後台更新官網時會自動換成同一份；`catalog.js` 的 `sheets` 記著放了哪些、是哪一版。還沒有放 PDF 的豆單，網頁連到原始圖。
 
 入口首頁有莊園、採收、生豆、烘焙與手沖五個主題，可點選圖示、使用左右鍵或在手機滑動。偏好減少動態效果時不會自動輪播。
 
@@ -54,25 +54,80 @@
 
 - **換照片**：照片哪裡會動，記在 `shared/living/` 的 `*-motion.webp`（紅、綠是流動的方向與快慢，128 是不動；藍是搖晃的幅度），設定在 `living-photo.js` 開頭的 `PHOTOS`，用檔名對應。換成沒有設定的照片時，會當成一般照片顯示。`roast-plate.webp` 是把空中的豆子修掉的背景，落下的豆子是即時畫上去的。
 
-## 商品後台
+## 後台（豆單產生器）
 
-[開啟商品後台](https://xieyaozhong.github.io/DURAS/admin/)（手機、電腦皆可）。可切換台灣站／大陸站，在熟豆、生豆代烘、到港生豆、耳掛分類中新增、編輯、排序、下架或刪除商品。商品圖片可選：
+[開啟後台](https://xieyaozhong.github.io/DURAS/admin/)（手機、電腦皆可）。後台就是豆單產生器：把豆單改好，可以存成圖片、PDF、列印，也可以直接更新到官網。不登入也能做豆單、存檔案；更新官網和跨裝置的豆單紀錄需要登入。
 
-- **實拍照片**：在瀏覽器內縮小為最長 1400px 的 JPG，並移除拍攝地點等 EXIF 資訊後上傳到 `tw/assets/products/` 或 `cn/assets/products/`。
-- **內建圖示**：在商品編輯器選「內建圖示」，可依水彩插畫、風味與植物、產地與器具、禮品與服務篩選。兩站共用 49 款 SVG 線條圖示與 27 張水彩插畫，定義在 `shared/product-icons.js`。
-- **品牌標籤**：預設依品項或風味配圖，可切換 DURAS 獨樂思或 L.J.H DURAS 龙津壕。兩站的插畫與 11 張咖啡情境圖放在 `shared/collection/`。另有 13 張咖啡園與生豆情境圖放在 `shared/origin/`，由 ImageGen 生成。品牌故事頁保留原有莊園實拍。
+### 做豆單
 
-手機上輸入：
+- **內容**：大陸熟豆、台灣熟豆、生豆代烘、到港生豆各一份，品項與價格取自兩站的 `catalog.js`，也可以從空白開始，或把 Pages、Excel、LINE 的豆單文字整份貼上。可改價、排序、隱藏、加分類標題、最多三欄價格；產地、處理法、品種、風味、包裝都能點選，選項先列豆單裡用過的，再接 `admin/picks.js` 的常用清單。
+- **版型**：展場表格、酒標典藏、夜焙燙金、直書雅集、風味圖鑑、規格總表，各有六種配色與四種紙色。
+- **Logo**：內建獨樂思、龙津壕共七款。顏色跟著版型的配色與紙色，也能改成單色或原色；造型有牌匾、線框、去框，換版型時自動用建議的那一種。版面的外框與分隔花紋也跟著 Logo 換樣式（葉枝、箭羽、捲草、菱星）。也可以上傳其他圖片（自動去白底，可轉成單色）。
+- **字體**：標題、內文、英文數字分開選，繁簡中文共 11 款、西文 8 款。
+- **輸出**：PNG（A4 為 300 dpi、長圖寬 2160 px）、PDF（文字轉外框的向量檔，可交印刷店）、列印。
+- **手機操作**：長按品項可以拖曳排序，畫面上的字不會被選取。成品圖在 iPhone 點一下就能存到相簿，Android 用下載或長按圖片。
+- 做到一半的豆單會自動存在這台裝置。官網後來更新過（例如在別台裝置更新）的話，再打開時，沒改過的豆單會自動跟上；改過的會先問要帶入官網最新的，還是維持這份。
 
-- 價格直接在清單上改，留空就是「洽詢」；生豆代烘的「有貨／缺貨」和代烘費也在清單上直接改；點商品名稱才進編輯頁，編輯頁可以直接跳上一款、下一款。
-- 產地、處理法、品種、包裝、風味都能點選，不用打字。選項先列商品裡用過的，再接 `admin/picks.js` 的常用清單（豆單產生器共用），要增減選項改這個檔案。
-- 還沒發布的修改會自動存在這台裝置，包含照片和編到一半的商品；關掉分頁、重新登入都會還原。發布畫面可以逐項復原，或全部放棄。
+### 更新到官網
 
-「看官網上的樣子」會即時顯示與官網相同的卡片，也能預覽整頁。按「發布到官網」後，後台以一個 commit 寫入 `main`：該地區的 `catalog.js`、新照片、預先渲染的頁面（台灣站 8 頁、大陸站 7 頁），並移除不再使用的後台照片。GitHub Pages 約 1 分鐘內完成部署，後台會偵測並提示。若發布期間有人更新同一地區，後台會把自己的變更逐項合併到最新版本再寫入。
+豆單改好後，畫面會寫「有幾處和官網不同」，按「更新到官網」：
+
+1. **自動判斷更新哪裡**：看幣別、繁簡體、品牌與 Logo、QR Code 決定台灣站或大陸站，看內容決定精品熟豆、生豆代烘或到港生豆，並寫出判斷的依據。判斷錯了按「換一個」；兩邊的特徵打架時（例如簡體字卻是台幣）會請使用者自己選。美元豆單、大陸站沒有的分類不會更新官網。
+2. **先列出會改變的地方**：新增、改價、供應、修改、下架、順序、月份與免運條件，也可以先看更新後的網頁。確認後才寫入。
+3. **寫入官網**：一個 commit 包含該站的 `catalog.js`、可下載的豆單 PDF、商品照片與預先渲染的頁面，GitHub Pages 約 1 分鐘內部署完成，後台會偵測並提示。更新期間官網被別人改過時，會重新對照；要改的地方變了，會請使用者再看一次。
+
+豆單上的東西怎麼對應到官網（計算都在 `admin/sync.js`）：
+
+| 豆單 | 官網 |
+|---|---|
+| 品名、品種、處理法、海拔、產地、風味、包裝、另一種包裝與價格 | 商品資料。先用商品 ID 對，再用品名對（繁簡體視為相同），所以改名、改寫法不會變成新商品 |
+| 價格留空或寫「洽詢」 | 洽詢 |
+| 官網有、豆單上沒有，或在豆單上隱藏 | 下架（`hidden: true`，資料保留），也可以選「留在官網」，之後更新時會沿用。用「加回以前的豆子」加回來 |
+| 生豆代烘按眼睛關掉 | 標示缺貨（`soldOut: true`），不下架 |
+| 副標題的年月 | 熟豆的月份與價格名稱、生豆的到港月份 |
+| 頁尾提醒裡的免運金額、代烘費用 | 免運門檻、代烘費 |
+| 「耳掛與其他」裡的耳掛 | 精品耳掛 |
+| 每款的「官網上的圖片」 | 商品圖片：依風味自動配圖、內建插畫與圖示，或實拍照片（在瀏覽器縮小為最長 1400px 的 JPG，並移除拍攝地點等資訊） |
+
+內建圖庫有 49 款 SVG 線條圖示與 27 張水彩插畫，定義在 `shared/product-icons.js`。兩站的插畫與 11 張咖啡情境圖放在 `shared/collection/`，另有 13 張咖啡園與生豆情境圖放在 `shared/origin/`，由 ImageGen 生成。品牌故事頁保留原有莊園實拍。
+
+### 豆單紀錄
+
+存成圖片、PDF、列印或更新官網時，會自動留一份：內容、版型、縮圖、自己上傳的 Logo，還有做成了什麼、更新過哪一站、誰做的、什麼時候。也可以按「還沒做完，先存起來」。從左上角的「豆單紀錄」打開任何一份就能接著改或重新輸出；打開前，手上還沒留過的那一份會先存起來。
+
+- 內容和版型完全一樣的算同一份；改過再做就是新的一份，同一天的版本收在一起。
+- 登入後存在登入中繼（`cloudflare/owner-desk.js`），業主和網站管理者看到的是同一份紀錄，換手機、換電腦都看得到。沒登入或沒網路時先存在這台裝置，之後自動補送。
+- 刪除後 30 天內資料還在，之後每週整理時清掉。最多保留 2000 份。
+
+### 檔案
+
+| 檔案（`admin/`） | 用途 |
+|---|---|
+| `index.html`、`menu.js`、`menu.css` | 操作介面 |
+| `templates.js` | 六種版型、自動縮放與分頁 |
+| `engine.js`、`pdf.js` | 排版引擎；同一份繪圖指令輸出 SVG 預覽、PNG 與 PDF |
+| `data.js` | 配色、Logo 清單、QR Code、官網商品 → 豆單、貼上文字的解析 |
+| `sync.js` | 豆單 → 官網：判斷哪一站、換算商品資料、列出差別（只做計算） |
+| `publish.js` | 更新官網的確認畫面、預覽與寫入 |
+| `records.js`、`pictures.js` | 豆單紀錄；官網上的商品圖片 |
+| `account.js`、`login-config.js` | 登入、業主帳號、讀寫 GitHub；登入的設定值 |
+| `common.js`、`desk.css` | 共用小工具；對話框、紀錄與帳號畫面的樣式 |
+| `fonts.js`、`cover.js`、`samples.js` | 字體清單與載入、各字體收字範圍、字體樣張 |
+| `logo.js`、`marks.js` | Logo 的向量畫法：造型、上色，以及同一套語彙的外框與花紋；`marks.js` 是描好的橢圓與中文字外框 |
+| `picks.js` | 點選輸入的常用選項 |
+| `inherit.js` | 把以前「商品後台」還沒發布的修改換算成豆單，每台裝置只做一次；過一陣子就可以移除 |
+| `logos/` | Logo 原圖（另有 `thumb/` 小圖），選「原色」時使用 |
+| `art/`、`thumbs/` | 風味插畫（`shared/` 插畫的去背版）、版型縮圖 |
+| `vendor/` | woff2 解壓縮與 QR Code 產生器（MIT，見 `vendor/LICENSES.txt`） |
+| `menu/index.html` | 以前豆單產生器的網址，轉到這裡 |
+
+新增內建 Logo：把去背的 WebP 放進 `logos/`，寬 300 px 的小圖放進 `logos/thumb/`，再到 `data.js` 的 `LOGOS` 加一筆（`w`、`h` 填圖片像素），就能用原色與單色；要跟著版型換色、換造型，還要在 `logo.js` 的 `ART` 加上向量畫法。`獨樂思 金框` 取自品牌提供的截圖，右下角原本被按鈕遮住，以左下角鏡像補上；拿到原檔後直接換掉 `card-duras.webp` 即可。
+
+字體皆為 SIL Open Font License，可商用與印刷。只向 Google Fonts 要求豆單上出現的字，每套約 70 KB；連不上時改用 jsDelivr（主站不通再換它的另一個入口），再不行就用裝置內建字體並提示。QR Code 的微信連結取自官網公開的名片，請不要換成收款碼。
 
 ### 業主帳號（不需要 GitHub）
 
-業主用 Google 帳號或自己的帳號密碼登入後台，更新商品、價格和照片並發布到官網，不需要 GitHub 帳號，也看不到網站管理者的 GitHub。
+業主用 Google 帳號或自己的帳號密碼登入後台，做豆單、更新官網，不需要 GitHub 帳號，也看不到網站管理者的 GitHub。
 
 1. 網站管理者用 GitHub 登入後台，按右上角的帳號 →「業主帳號」，填業主的稱呼、選登入期限，按「產生設定連結」。第一次會到 GitHub 確認一次身分，並試寫一次確認權限；GitHub App 沒裝好的話，當場會說明怎麼處理。
 2. 把連結傳給業主（只能用一次，有效期限可選 7 天到一年）。業主打開後按 Google 登入，或自己設定帳號密碼，管理者看不到密碼。常去大陸的話兩種都設，Google 在大陸連不到。
@@ -80,11 +135,11 @@
 
 - **登入期限**：登入一次可以用 7 天、30 天、90 天、半年或一年（預設一年），從登入那天算起。在「業主帳號」頁隨時可以改，已經登入的裝置會跟著改。
 - **忘記密碼、換手機、換人**：同一頁按「重設登入」產生新的連結，重新設定後原本的登入方式會失效；按「移除」後，那個帳號立刻不能登入，正在使用的裝置也會登出。手機遺失時先按「重設登入」並重新設定，或直接「移除」。
-- **業主能改什麼**：兩站的商品資料、商品照片、生豆代烘費，以及由商品資料產生的首頁、精品咖啡與生豆代烘頁。登入中繼每次都會檢查內容，夾帶程式碼、外部連結，或改到其他檔案都會退回。
+- **業主能改什麼**：兩站的商品資料、豆單的月份與免運條件、代烘費、商品照片、可下載的豆單 PDF，以及由這些資料產生的頁面。登入中繼每次都會檢查內容（`cloudflare/owner-check.js`），夾帶程式碼、外部連結、不是豆單產生器做的 PDF，或改到其他檔案都會退回。
 - **猜密碼**：同一個網路連錯 6 次後要等 30 秒，之後每次加倍，最多一小時；同一個帳號被連續猜錯 40 次以上時，每次最多等 5 分鐘。
-- **發布用的連線**：業主發布時，由登入中繼用網站管理者授權的 GitHub 連線代寫，提交紀錄會註明是業主發布的。中繼每週自動續期；萬一斷線，「業主帳號」頁會出現「重新連結」。GitHub App 的 Client secret 換新後，也要重新連結一次。
+- **寫入用的連線**：業主更新官網時，由登入中繼用網站管理者授權的 GitHub 連線代寫，提交紀錄會註明是業主更新的。中繼每週自動續期；萬一斷線，「業主帳號」頁會出現「重新連結」。GitHub App 的 Client secret 換新後，也要重新連結一次。
 
-帳號資料存在 Cloudflare 的 Durable Object（`cloudflare/owner-desk.js`），密碼只存雜湊，部署時自動建立，不必另外設定。
+帳號資料和豆單紀錄存在 Cloudflare 的 Durable Object（`cloudflare/owner-desk.js`），密碼只存雜湊，部署時自動建立，不必另外設定。刪掉這個 Worker，帳號和紀錄都會不見。
 
 iPhone 的瀏覽器如果連續 7 天沒打開網站，會清掉網頁自己存的登入資料。所以從 <https://duras-login.onrender.com> 登入時，登入中繼另外設定一個只有伺服器讀得到的 cookie，資料被清掉時用它找回登入，才能保持到期限。從官網上的後台登入沒有這個 cookie。
 
@@ -116,13 +171,13 @@ fetch('https://accounts.google.com/gsi/status?client_id=' + '用戶端 ID', {cre
 **開通（只要一次）**：打開 <https://render.com/deploy?repo=https://github.com/xieyaozhong/DURAS>，登入 Render，填一個名稱後按 Deploy Blueprint。設定都在 `render.yaml`，沒有付費項目。改過 `render.yaml` 而 Render 沒有自動更新時，到 Render 的 Blueprints 按 Manual Sync。
 
 - **`/DURAS/`**：代送官網上的同一份網頁，內容不必另外更新。GitHub 只認官網上的網址，所以這裡只提供業主登入，網站管理者仍到官網上的後台登入。
-- **`/box`**：後台連不到登入中繼時自動改走這裡（從官網上的後台打開也一樣）。帳號密碼、登入憑證與要發布的內容，都先在瀏覽器裡用登入中繼的公鑰加密（`cloudflare/box.js`），經過的主機只看得到密文；內容被竄改或重送時，中繼會拒收。例外是上面說的登入 cookie：從這個網址登入時會經過 Render。
+- **`/box`**：後台連不到登入中繼時自動改走這裡（從官網上的後台打開也一樣）。帳號密碼、登入憑證與要送出的內容，都先在瀏覽器裡用登入中繼的公鑰加密（`cloudflare/box.js`），經過的主機只看得到密文；內容被竄改或重送時，中繼會拒收。例外是上面說的登入 cookie：從這個網址登入時會經過 Render。
 - **公鑰**：`admin/login-config.js` 的 `entranceKey`。私鑰由中繼自己產生，存在 Durable Object，不會離開 Cloudflare。重建過 Durable Object 的話公鑰會換新，在能連到中繼的地方執行 `curl https://duras-github-login.handsomeboy784.workers.dev/owner/key -H 'Origin: https://xieyaozhong.github.io' -d '{}'` 取得新的值填回去。
 - **不要刪除 Render 上的 `duras-login`**：從這個網址打開後台時，網頁由 Render 代送，等於和 GitHub Pages 一樣要信任主機商。刪除後名稱可能被別人註冊，放上假的登入頁。真的要停用，先請業主改用官網上的後台，把 `entrance` 清空，並從 `wrangler.toml` 的 `ALLOWED_ORIGIN` 移除這個網址。
 
 ### 用 GitHub 登入（網站管理者）
 
-設定一次後，工作人員在後台按「用 GitHub 登入」，用平常的 GitHub 帳號授權即可發布，不必貼 Token。只有對本儲存庫有寫入權限的帳號能發布。
+設定一次後，工作人員在後台按「用 GitHub 登入」，用平常的 GitHub 帳號授權即可更新官網，不必貼 Token。只有對本儲存庫有寫入權限的帳號能更新官網、看豆單紀錄。
 
 - **保持登入**：GitHub 給的登入每 8 小時到期，後台會自動續期，半年內開過就不用重新登入。網路不穩或 GitHub 暫時連不上時不會登出，同時開好幾個分頁也沒關係。Safari 會清掉連續 7 天沒打開的網站資料，那時要再登入一次。共用的電腦，登入前取消勾選「在這台裝置保持登入」，關掉分頁就會清除。
 - **登入視窗**：新裝置會先顯示業主登入，網站管理者切到「網站管理者」；用 GitHub 登入過的裝置會記住。
@@ -154,7 +209,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 3. 部署完成後，到這個 Worker 的 Settings → Variables and Secrets 新增 `GITHUB_CLIENT_SECRET`，類型選 **Secret**。`ALLOWED_ORIGIN` 已寫在 `wrangler.toml`；`GITHUB_CLIENT_ID` 會在第 3 步一併寫進去。
 4. 記下 Worker 網址，例如 `https://duras-github-login.你的帳號.workers.dev`。
 
-**3. 填入 Client ID 與 Worker 網址**：`admin/login-config.js` 的 `clientId` 填 Client ID、`tokenProxy` 填 Worker 網址、`account` 填平常發布用的 GitHub 帳號名稱；`wrangler.toml` 的 `[vars]` 加上 `GITHUB_CLIENT_ID = "Client ID"`。這些值都不是機密，commit 到 `main` 後，官網與 Cloudflare 會各自自動部署，後台就會出現「用 GitHub 登入」。
+**3. 填入 Client ID 與 Worker 網址**：`admin/login-config.js` 的 `clientId` 填 Client ID、`tokenProxy` 填 Worker 網址、`account` 填平常使用的 GitHub 帳號名稱；`wrangler.toml` 的 `[vars]` 加上 `GITHUB_CLIENT_ID = "Client ID"`。這些值都不是機密，commit 到 `main` 後，官網與 Cloudflare 會各自自動部署，後台就會出現「用 GitHub 登入」。
 
 ### 用 Token 連結（備用）
 
@@ -165,40 +220,11 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 3. Repository permissions → **Contents** 設為 **Read and write**。
 4. 產生後貼到後台的「連結 GitHub」。
 
-任何人都能打開後台頁面，但沒有寫入權限的 Token 就無法發布。人員異動時，到 GitHub 刪除對方的 Token 或移除協作者權限即可。
+用 Token 連結時，豆單紀錄只存在這台裝置。任何人都能打開後台頁面，但沒有寫入權限就無法更新官網。人員異動時，到 GitHub 刪除對方的 Token 或移除協作者權限即可。
 
 ### 商品資料欄位
 
-後台在既有欄位外會使用：`image`（`assets/products/` 下的照片路徑）、`icon`（`shared/product-icons.js` 的鍵名）、`hidden: true`（下架，資料保留但網站不顯示、不計數）、`originEn`（產地不在內建對照表時，卡片顯示的英文產地）。新商品 ID 由後台產生，建立後不再變更，詢價清單與品牌故事卡片都以 ID 連結；刪除或下架品牌故事遊戲連到的商品時，後台會提醒。
-
-## 豆單產生器
-
-[開啟豆單產生器](https://xieyaozhong.github.io/DURAS/admin/menu/)（商品後台也有入口，手機、電腦皆可）。把官網商品排成 A4 或手機長圖的豆單，輸出圖片、PDF 或直接列印。
-
-- **內容**：大陸熟豆、台灣熟豆、生豆代烘、到港生豆各一份，品項與價格取自兩站的 `catalog.js`，也可以從空白開始，或把 Pages、Excel、LINE 的豆單文字整份貼上。可改價、排序、隱藏、加分類標題、最多三欄價格；產地、處理法、品種、風味、包裝都能點選。
-- **版型**：展場表格、酒標典藏、夜焙燙金、直書雅集、風味圖鑑、規格總表，各有六種配色與四種紙色。
-- **Logo**：內建獨樂思、龙津壕共七款。顏色跟著版型的配色與紙色，也能改成單色或原色；造型有牌匾、線框、去框，換版型時自動用建議的那一種。版面的外框與分隔花紋也跟著 Logo 換樣式（葉枝、箭羽、捲草、菱星）。也可以上傳其他圖片（自動去白底，可轉成單色）。
-- **字體**：標題、內文、英文數字分開選，繁簡中文共 11 款、西文 8 款。
-- **輸出**：PNG（A4 為 300 dpi、長圖寬 2160 px）、PDF（文字轉外框的向量檔，可交印刷店）、列印。
-- **手機操作**：長按品項可以拖曳排序，畫面上的字不會被選取。成品圖在 iPhone 點一下就能存到相簿，Android 用下載或長按圖片。
-
-所有修改只存在使用者的瀏覽器，不會寫回官網，也不需要登入 GitHub。官網商品更新後，再打開時會提示帶入最新品項。
-
-| 檔案（`admin/menu/`） | 用途 |
-|---|---|
-| `menu.js`、`menu.css`、`index.html` | 操作介面 |
-| `templates.js` | 六種版型、自動縮放與分頁 |
-| `engine.js`、`pdf.js` | 排版引擎；同一份繪圖指令輸出 SVG 預覽、PNG 與 PDF |
-| `data.js` | 配色、Logo 清單、QR Code、官網商品轉換、貼上文字的解析 |
-| `fonts.js`、`cover.js`、`samples.js` | 字體清單與載入、各字體收字範圍、字體樣張 |
-| `logo.js`、`marks.js` | Logo 的向量畫法：造型、上色，以及同一套語彙的外框與花紋；`marks.js` 是描好的橢圓與中文字外框 |
-| `logos/` | Logo 原圖（另有 `thumb/` 小圖），選「原色」時使用 |
-| `art/`、`thumbs/` | 風味插畫（`shared/` 插畫的去背版）、版型縮圖 |
-| `vendor/` | woff2 解壓縮與 QR Code 產生器（MIT，見 `vendor/LICENSES.txt`） |
-
-新增內建 Logo：把去背的 WebP 放進 `logos/`，寬 300 px 的小圖放進 `logos/thumb/`，再到 `data.js` 的 `LOGOS` 加一筆（`w`、`h` 填圖片像素），就能用原色與單色；要跟著版型換色、換造型，還要在 `logo.js` 的 `ART` 加上向量畫法。`獨樂思 金框` 取自品牌提供的截圖，右下角原本被按鈕遮住，以左下角鏡像補上；拿到原檔後直接換掉 `card-duras.webp` 即可。
-
-字體皆為 SIL Open Font License，可商用與印刷。只向 Google Fonts 要求豆單上出現的字，每套約 70 KB；連不上時改用 jsDelivr（主站不通再換它的另一個入口），再不行就用裝置內建字體並提示。QR Code 的微信連結取自官網公開的名片，請不要換成收款碼。
+後台在既有欄位外會使用：`image`（`assets/products/` 下的照片路徑）、`icon`（`shared/product-icons.js` 的鍵名）、`hidden: true`（下架，資料保留但網站不顯示、不計數）、`originEn`（產地不在內建對照表時，卡片顯示的英文產地，手動填）、`sheets`（可下載的豆單 PDF）。`roastedHeading`、`greenHeading` 的年月與價格名稱會出現在各頁文字裡，格式要保持「2026 年 11 月⋯」。新商品 ID 由後台產生，建立後不再變更，詢價清單與品牌故事卡片都以 ID 連結，所以下架的商品也不要從 `catalog.js` 刪除。
 
 ## 維護
 
@@ -207,7 +233,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | 檔案 | 用途 |
 |---|---|
 | `index.html`、`shared/portal.css`、`shared/portal.js` | 地區入口、手動輪播與繁簡切換 |
-| `shared/roastery.css` | 兩地區公開頁面及後台商品預覽的共用樣式 |
+| `shared/roastery.css` | 兩地區公開頁面及後台預覽的共用樣式 |
 | `shared/experience.js`、`shared/experience.css` | 兩步找咖啡、收藏與共用互動 |
 | `shared/living-photo.js`、`shared/living/` | 活照片與它的動態地圖 |
 | `tw/`、`cn/` | 繁體／簡體網站 |
@@ -216,13 +242,13 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | 各站 `app.js` | 頁面範本與互動 |
 | 各站 `site.css`、`premium.css` | 基礎與第二版視覺樣式 |
 | `scripts/prerender.mjs` | 更新 HTML 的靜態內容，方便搜尋引擎讀取 |
-| `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與商品後台共用，兩邊輸出一致 |
-| `admin/` | 商品後台（上架、照片／圖示、預覽、發布） |
-| `admin/menu/` | 豆單產生器 |
+| `scripts/prerender-core.js` | 預先渲染核心，`prerender.mjs` 與後台共用，兩邊輸出一致 |
+| `our-story/arrivals.js` | 品牌故事頁的本期到港與祝福卡，跟著 `catalog.js` 顯示 |
+| `shared/han.js` | 繁簡對照表（品牌故事與後台判斷用字共用） |
+| `admin/` | 後台：豆單產生器、更新官網、豆單紀錄（檔案說明見上） |
 | `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、Google 的用戶端 ID、登入中繼網址、預設帳號、後台網址，以及大陸的備用入口 |
-| `admin/picks.js` | 商品後台與豆單產生器點選輸入的常用選項 |
 | `cloudflare/github-login-worker.js`、`cloudflare/github-token.js` | 登入中繼（部署在 Cloudflare Workers）：GitHub 登入的權杖交換 |
-| `cloudflare/owner-desk.js`、`cloudflare/owner-check.js` | 業主帳號：登入、登入期限、代為發布、發布前的內容檢查 |
+| `cloudflare/owner-desk.js`、`cloudflare/owner-check.js` | 業主帳號：登入、登入期限、代為更新官網、寫入前的內容檢查；豆單紀錄 |
 | `cloudflare/google-id.js` | 核對 Google 登入的身分證明 |
 | `cloudflare/box.js` | 經過備用入口時的加密與解密 |
 | `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |
@@ -233,7 +259,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 
 預先渲染依賴 `app.js` 中的三個標記：`document.querySelector('#app').innerHTML=`、其後換行的 `const dialog=`，以及 `function renderCatalog(){`（單行）。調整 `app.js` 時請保留。
 
-修改 `admin/` 的 CSS 或 JS 後，把 `admin/` 裡所有的 `?v=日期` 換成同一個新版本號，使用者才不會拿到新舊混用的檔案（豆單產生器的模組互相引用時也帶版本號，必須一致）：
+修改 `admin/` 的 CSS 或 JS 後，把 `admin/` 裡所有的 `?v=日期` 換成同一個新版本號，使用者才不會拿到新舊混用的檔案（模組互相引用時也帶版本號，必須一致）：
 
 ```sh
 grep -rl '?v=' admin | xargs perl -pi -e 's/\?v=\w+/?v=20270101/g'

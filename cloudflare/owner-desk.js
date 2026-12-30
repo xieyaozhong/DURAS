@@ -1,17 +1,20 @@
-// 業主帳號：讓沒有 GitHub 的業主，用 Google 帳號或自己的帳號密碼登入商品後台並發布。
+// 業主帳號：讓沒有 GitHub 的業主，用 Google 帳號或自己的帳號密碼登入後台（豆單產生器），把豆單更新到官網。
+// 豆單紀錄：後台做過的豆單都留一份在這裡，業主和網站管理者看到的是同一份。
 //
 // - 網站管理者（儲存庫擁有者，或有 admin 權限的 GitHub 帳號）在後台新增業主，得到一條只能用一次的設定連結。
 //   業主打開連結，按 Google 登入，或自己設定帳號密碼；管理者看不到密碼。
 // - 登入一次可以用多久由管理者決定，最長一年（term）。到期或管理者重設、移除後，要重新登入。
 // - 發布時由這裡代寫 GitHub，用的是管理者授權給這支程式的連線。業主的瀏覽器拿不到 GitHub 權杖。
-// - 每次發布都先檢查內容（owner-check.js）：只收商品資料、代烘費、商品照片與商品頁面。
+// - 每次發布都先檢查內容（owner-check.js）：只收商品資料、豆單的月份與免運條件、代烘費、商品照片、豆單 PDF 與官網頁面。
 //
 // 資料放在 Durable Object（wrangler deploy 會自動建立，不必在 Cloudflare 手動設定）：
 //   link             代寫用的 GitHub 權杖，以 Client secret 衍生的金鑰加密
 //   owner:<id>       業主：稱呼、帳號、密碼雜湊（PBKDF2＋鹽）、Google 帳號的代號與 Email、登入期限、設定連結的雜湊
 //   session:<雜湊>   登入中的裝置。只存雜湊，拿到資料庫也無法冒用
 //   strike:<誰>      猜錯密碼的次數（同一個網路、同一個帳號各算各的）
-//   photo:<sha>      剛上傳、等著發布的照片
+//   photo:<sha>      剛上傳、等著發布的照片；pdf:<sha> 是等著發布的豆單 PDF
+//   menu:<編號>      豆單紀錄的清單：名稱、哪一站、幾款、做成什麼、誰做的；thumb:<編號> 是縮圖
+//   sheet:<編號>     那一份豆單本身：內容、版型、自己上傳的 Logo
 //   lock             加密信封（box.js）用的一對鑰匙，第一次用到時產生
 //
 // 端點（POST、JSON；需要登入的帶 Authorization: Bearer <登入碼>）：
@@ -25,7 +28,9 @@
 //   /owner/back      只能經過 /box：用 cookie 找回登入 → 同 login，沒有就回 {}
 //   /owner/read      登入中 {path, raw}                → 讀官網儲存庫（公開內容）
 //   /owner/photo     登入中 {data}                     → {sha}
-//   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove} → {sha}
+//   /owner/pdf       登入中 {data}                     → {sha} 豆單 PDF，只收豆單產生器做的
+//   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove, sheets} → {sha}
+//   /owner/menu      登入中，或 Bearer 為 GitHub 登入權杖 {action: list|get|put|mark|remove|restore, …} 豆單紀錄
 //   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove|term|extend, …}
 //   /owner/ping      試試看連不連得到。經過 /box 而且帶著登入 cookie 時多回 kept: true，用來確認轉送的主機有把 cookie 送過來
 //   /owner/key       → {key} 加密信封用的公鑰
@@ -38,12 +43,13 @@ import {DurableObject} from 'cloudflare:workers';
 import {exchange, signIn} from './github-token.js';
 import {newLock, loadLock, openBox} from './box.js';
 import {googleUser} from './google-id.js';
-import {REGIONS, PAGES, PHOTO, checkCatalog, checkPage, isPhoto} from './owner-check.js';
+import {REGIONS, PAGES, PHOTO, SHEETS, checkCatalog, checkPage, isPhoto, isSheet} from './owner-check.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const VISIT = 12 * HOUR, ROUNDS = 100000;      // VISIT：沒勾選保持登入。ROUNDS：Workers 允許的上限
 const TERMS = [7, 30, 90, 180, 365], days = (v, fallback) => TERMS.includes(v) ? v : fallback;      // 登入期限與設定連結期限可以選的天數，最長一年
 const BODY_MAX = 7 * 1024 * 1024, PHOTO_MAX = 4 * 1024 * 1024, OWNERS_MAX = 20, DEVICES_MAX = 10;
+const MENUS_MAX = 2000, SHEET_MAX = 1.8 * 1024 * 1024, THUMB_MAX = 90000, MADE = ['png', 'pdf', 'print', 'draft'];      // 資料庫一格最多 2 MB，豆單存成 UTF-8（直接存中文字串會佔兩倍）
 
 class Refuse extends Error {
   constructor(status, code, more) { super(code); this.status = status; this.code = code; this.more = more; }
@@ -101,12 +107,14 @@ export class OwnerDesk extends DurableObject {
     if (path === 'setup') return signed(await this.setup(input));
     if (path === 'back' && passed) { const me = kept && await this.who(kept).catch(() => null); return me ? ok({token: kept, ...about(me.owner, me.until)}) : {status: 200, data: {}, cookie: ['', 0]}; }
     if (path === 'admin') return ok(await this.admin(input, bearer));
+    if (path === 'menu') return ok(await this.menus(input, await this.staff(bearer)));
     const me = await this.who(bearer);
     if (path === 'me') return me.stay ? signed(about(me.owner, me.until)) : ok(about(me.owner, me.until));
     if (path === 'add') return ok(about(await this.add(input, me.owner.id), me.until));
     if (path === 'logout') { await this.db.delete(me.key); return {status: 200, data: {}, cookie: ['', 0]}; }
     if (path === 'read') return this.read(input);
     if (path === 'photo') return ok(await this.photo(input));
+    if (path === 'pdf') return ok(await this.pdf(input));
     if (path === 'publish') return ok(await this.publish(input, me.owner));
     throw new Refuse(404, 'not_found');
   }
@@ -233,9 +241,9 @@ export class OwnerDesk extends DurableObject {
   }
 
   /* ---------- 網站管理者 ---------- */
-  // 確認權杖是發給這個後台的（不是別的網站拿來的），而且是儲存庫的擁有者或有 admin 權限
-  async boss(token) {
-    const key = token ? await digest(token) : '', known = this.bosses.get(key); if (known && known.until > Date.now()) return known.login;
+  // 確認權杖是發給這個後台的（不是別的網站拿來的），而且是儲存庫的擁有者或有 admin 權限；push 為 true 時，有寫入權限就可以
+  async boss(token, push = false) {
+    const key = token ? await digest(token) : '', known = this.bosses.get(key); if (known && known.until > Date.now() && (push || known.admin)) return known.login;
     if (!token) throw new Refuse(401, 'admin_only');
     const {GITHUB_CLIENT_ID: id, GITHUB_CLIENT_SECRET: secret, GITHUB_REPO: repo} = this.env;
     const [seen, home] = await Promise.all([
@@ -245,9 +253,15 @@ export class OwnerDesk extends DurableObject {
     if (seen.status >= 500 || home.status >= 500) throw new Refuse(502, 'github_unavailable');
     const info = seen.ok ? await seen.json() : null, about = home.ok ? await home.json() : null, login = info && info.user && info.user.login;
     if (!login) throw new Refuse(401, 'admin_only', {why: 'token', status: seen.status});
-    if (!about || !(login.toLowerCase() === repo.split('/')[0].toLowerCase() || (about.permissions && about.permissions.admin))) throw new Refuse(403, 'admin_only', {why: 'repo'});
-    this.bosses.clear(); this.bosses.set(key, {login, until: Date.now() + 5 * MINUTE});
+    const can = (about && about.permissions) || {}, admin = !!about && (login.toLowerCase() === repo.split('/')[0].toLowerCase() || !!can.admin);
+    if (!admin && !(push && can.push)) throw new Refuse(403, 'admin_only', {why: 'repo'});
+    if (this.bosses.size > 20) this.bosses.clear(); this.bosses.set(key, {login, admin, until: Date.now() + 5 * MINUTE});
     return login;
+  }
+  // 後台的使用者：業主，或用 GitHub 登入、可以寫入官網的人。回傳顯示用的稱呼
+  async staff(token) {
+    if (/^gh[a-z]_\w+$/.test(token)) return '@' + await this.boss(token, true);
+    return (await this.who(token)).owner.name;
   }
   async admin(input, bearer) {
     const boss = await this.boss(bearer), owner = typeof input.id === 'string' ? await this.db.get('owner:' + input.id) : null; let invite;
@@ -358,12 +372,18 @@ export class OwnerDesk extends DurableObject {
     const {sha} = await this.api('/git/blobs', {method: 'POST', body: {content: b64(b), encoding: 'base64'}});
     await this.db.put('photo:' + sha, Date.now() + DAY); return {sha};
   }
-  async publish({region, base, summary, catalog, pages, photos, remove}, owner) {
+  async pdf({data}) {
+    let b; try { b = unb64(data); } catch { throw new Refuse(400, 'bad_pdf'); }
+    if (b.length > PHOTO_MAX) throw new Refuse(413, 'too_big'); if (!isSheet(b)) throw new Refuse(400, 'bad_pdf');
+    const {sha} = await this.api('/git/blobs', {method: 'POST', body: {content: b64(b), encoding: 'base64'}});
+    await this.db.put('pdf:' + sha, Date.now() + DAY); return {sha};
+  }
+  async publish({region, base, summary, catalog, pages, photos, remove, sheets}, owner) {
     const bad = why => { throw new Refuse(400, 'refused', {why}); }, branch = this.env.GITHUB_BRANCH || 'main';
     if (!REGIONS.includes(region)) bad('地區不對');
     const head = (await this.api('/git/ref/heads/' + branch)).object.sha; if (base !== head) throw new Refuse(409, 'outdated');
     const now = path => this.api(`/contents/${region}/${path}?ref=${head}`, {raw: true}), entry = (path, more) => ({path: `${region}/${path}`, mode: '100644', type: 'blob', ...more}), tree = [];
-    let data; const old = await now('catalog.js'); try { data = checkCatalog(catalog, old); } catch (err) { bad(err.message); }
+    let data, newSheets; const old = await now('catalog.js'); try { ({data, newSheets} = checkCatalog(catalog, old)); } catch (err) { bad(err.message); }
     tree.push(entry('catalog.js', {content: catalog}));
     for (const [name, html] of Object.entries(pages && typeof pages === 'object' ? pages : {})) {
       if (!PAGES.includes(name)) bad('不能改這個頁面'); const before = await now(name + '.html');
@@ -376,13 +396,55 @@ export class OwnerDesk extends DurableObject {
       if (!/^[0-9a-f]{40}$/.test(p.sha) || !await this.db.get('photo:' + p.sha)) bad('照片要重新上傳');
       tree.push(entry(p.path, {sha: p.sha}));
     }
+    for (const s of Array.isArray(sheets) ? sheets.slice(0, 3) : []) {
+      if (!s || !SHEETS.includes(s.cat) || !newSheets.includes(s.cat)) bad('豆單 PDF 的位置不對');
+      if (!/^[0-9a-f]{40}$/.test(s.sha) || !await this.db.get('pdf:' + s.sha)) bad('豆單 PDF 要重新上傳');
+      newSheets.splice(newSheets.indexOf(s.cat), 1); tree.push(entry(`assets/menu-${s.cat}.pdf`, {sha: s.sha}));
+    }
+    if (newSheets.length) bad('缺少豆單 PDF');
     for (const path of Array.isArray(remove) ? remove.slice(0, 60) : []) { if (typeof path !== 'string' || !PHOTO.test(path) || path.includes('..') || used.has(path)) bad('不能移除這個檔案'); tree.push(entry(path, {sha: null})); }
-    const line = (typeof summary === 'string' ? summary : '').replace(/[\r\n]+/g, ' ').replace(/@/g, '＠').replace(/\[/g, '［').replace(/\]/g, '］').trim().slice(0, 300) || '商品後台：更新商品';
+    const line = (typeof summary === 'string' ? summary : '').replace(/[\r\n]+/g, ' ').replace(/@/g, '＠').replace(/\[/g, '［').replace(/\]/g, '］').trim().slice(0, 300) || '豆單產生器：更新官網';
     const {tree: {sha: root}} = await this.api('/git/commits/' + head), made = await this.api('/git/trees', {method: 'POST', body: {base_tree: root, tree}});
-    const done = await this.api('/git/commits', {method: 'POST', body: {message: `${line}\n\n業主在 admin/ 商品後台發布：同步 ${region}/catalog.js、商品照片與預先渲染頁面。`, tree: made.sha, parents: [head]}});
+    const done = await this.api('/git/commits', {method: 'POST', body: {message: `${line}\n\n業主在後台的豆單產生器更新：同步 ${region}/catalog.js、豆單 PDF、商品照片與預先渲染頁面。`, tree: made.sha, parents: [head]}});
     await this.api('/git/refs/heads/' + branch, {method: 'PATCH', body: {sha: done.sha, force: false}});
     const fresh = await this.db.get('owner:' + owner.id); if (fresh) await this.save({...fresh, lastPublish: Date.now()});
     return {sha: done.sha};
+  }
+
+  /* ---------- 豆單紀錄 ---------- */
+  // 做好圖片、PDF、列印或更新官網時，後台會自動送一份過來。編號以時間開頭，照字母排就是照時間排。
+  // 刪除只是先標記，30 天後每週整理時才真的清掉，這段時間都能復原
+  async menus(input, name) {
+    const id = typeof input.id === 'string' && /^[0-9a-z]{8,9}-[0-9a-z]{6}$/.test(input.id) ? input.id : '', now = Date.now(), old = id ? await this.db.get('menu:' + id) : null;
+    const need = () => { if (!old) throw new Refuse(404, 'no_menu'); return old; }, save = async m => { await this.db.put('menu:' + id, m); return {menu: m}; }, set = v => [...new Set((Array.isArray(v) ? v : []).filter(k => MADE.includes(k)))];
+    const line = (v, max) => typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, max) : '', site = v => v && REGIONS.includes(v.region) && SHEETS.includes(v.cat) ? {region: v.region, cat: v.cat, at: now, by: name} : null;
+    switch (input.action) {
+      case 'list': {
+        // 一次給一頁，before 是上一頁最後一筆的編號
+        const size = Math.min(60, Math.max(1, Number(input.limit) || 24)), items = []; let end = typeof input.before === 'string' && /^[0-9a-z-]{1,20}$/.test(input.before) ? input.before : '', more = true;
+        while (items.length <= size && more) {
+          const got = [...(await this.db.list({prefix: 'menu:', reverse: true, limit: size + 1, ...(end ? {end: 'menu:' + end} : {})})).values()];
+          more = got.length > size; if (got.length) end = got[got.length - 1].id; items.push(...got.filter(m => !m.gone));
+        }
+        const page = items.slice(0, size), pics = page.length ? await this.db.get(page.map(m => 'thumb:' + m.id)) : new Map();
+        return {menus: page.map(m => ({...m, thumb: pics.get('thumb:' + m.id) || ''})), more: items.length > size};
+      }
+      case 'get': { const m = need(), sheet = await this.db.get('sheet:' + id); if (m.gone || !sheet) throw new Refuse(404, 'no_menu'); return {menu: m, sheet: JSON.parse(new TextDecoder().decode(sheet))}; }
+      case 'put': {
+        const m = input.menu, sheet = bytes(JSON.stringify(input.sheet ?? null)); if (!id || !m || typeof m !== 'object' || !input.sheet || typeof input.sheet !== 'object') throw new Refuse(400, 'bad_request');
+        if (sheet.length > SHEET_MAX || (typeof m.thumb === 'string' && m.thumb.length > THUMB_MAX)) throw new Refuse(413, 'too_big');
+        if (!old && (await this.db.list({prefix: 'menu:', limit: MENUS_MAX})).size >= MENUS_MAX) throw new Refuse(409, 'menus_full');
+        const at = Number(m.at), next = {
+          id, at: old ? old.at : at > 1.7e12 && at < now + DAY ? Math.floor(at) : now, by: old ? old.by : name, title: line(m.title, 80), headline: line(m.headline, 80), region: REGIONS.includes(m.region) ? m.region : 'tw', cat: SHEETS.includes(m.cat) ? m.cat : '',
+          count: Math.min(500, Math.max(0, Math.floor(Number(m.count)) || 0)), fp: /^[0-9a-z]{1,20}$/.test(m.fp) ? m.fp : '', made: set([...(old ? old.made : []), ...set(m.made)]), site: site(m.site) || (old ? old.site : null)
+        };
+        await this.db.put({['menu:' + id]: next, ['sheet:' + id]: sheet, ['thumb:' + id]: typeof m.thumb === 'string' && /^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]+=*$/.test(m.thumb) ? m.thumb : ''}); return {menu: next};
+      }
+      case 'mark': { const m = need(); if (m.gone) throw new Refuse(404, 'no_menu'); return save({...m, made: set([...m.made, ...set(input.made)]), site: site(input.site) || m.site}); }
+      case 'remove': return save({...need(), gone: now});
+      case 'restore': { const {gone, ...m} = need(); return save(m); }
+      default: throw new Refuse(400, 'bad_request');
+    }
   }
 
   /* ---------- 每週整理 ---------- */
@@ -390,14 +452,15 @@ export class OwnerDesk extends DurableObject {
     const now = Date.now(), dead = [];
     for (const [k, s] of await this.db.list({prefix: 'session:'})) if (s.until < now) dead.push(k);
     for (const [k, s] of await this.db.list({prefix: 'strike:'})) if (now - s.at > DAY) dead.push(k);
-    for (const [k, until] of await this.db.list({prefix: 'photo:'})) if (until < now) dead.push(k);
+    for (const prefix of ['photo:', 'pdf:']) for (const [k, until] of await this.db.list({prefix})) if (until < now) dead.push(k);
+    for (const [k, m] of await this.db.list({prefix: 'menu:'})) if (m.gone && now - m.gone > 30 * DAY) dead.push(k, 'sheet:' + m.id, 'thumb:' + m.id);
     for (let i = 0; i < dead.length; i += 100) await this.db.delete(dead.slice(i, i + 100));
     const link = await this.db.get('link');
     if (link && !link.broken && now - link.renewed > 3 * DAY) await this.renew().catch(() => {});
   }
 }
 
-const limit = path => path === '/owner/photo' || path === '/owner/publish' ? BODY_MAX : 20000;
+const limit = path => ['/owner/photo', '/owner/pdf', '/owner/publish'].includes(path) ? BODY_MAX : path === '/owner/menu' ? SHEET_MAX + 200000 : 20000;
 function parse(text) {
   let input; try { input = JSON.parse(text); } catch { throw new Refuse(400, 'bad_json'); }
   if (!input || typeof input !== 'object') throw new Refuse(400, 'bad_json');

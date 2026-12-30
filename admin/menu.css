@@ -1,4 +1,4 @@
-/* 豆單產生器：配色與後台一致。手機：預覽固定在上、分頁列在下；電腦：左邊編輯、右邊預覽。 */
+/* 豆單產生器。手機：預覽固定在上、分頁列在下；電腦：左邊編輯、右邊預覽。登入、更新官網、豆單紀錄等視窗在 desk.css。 */
 :root{
   --paper:#f7f4ee;--card:#fffdf8;--ink:#2d2520;--muted:#6f645a;--line:#e1d8ca;--field:#d6cbbb;--wine:#702b30;--wine-dark:#5a2025;--soft:#fbf2ef;
   --desk:#d9d0c1;--danger:#a3312a;--ok:#3f6b4a;
@@ -28,10 +28,16 @@ ul,ol{list-style:none}
 
 /* 頁首 */
 .top{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;height:calc(var(--top) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));background:var(--wine);color:#fff}
-.top h1{font:normal 18px/1.3 var(--serif);letter-spacing:.06em}
-.top-back{display:inline-flex;align-items:center;justify-self:start;min-height:44px;padding-right:8px;color:#fff;font-size:14px;text-decoration:none}
-.top-back:focus-visible{outline-color:#fff}
-.top-state{justify-self:end;font-size:12px;opacity:.82;white-space:nowrap}
+.top-name{min-width:0;text-align:center}
+.top h1{font:normal 17px/1.3 var(--serif);letter-spacing:.06em}
+.top-name p{font-size:11px;line-height:1.3;opacity:.78;min-height:14px}
+.top-side{display:inline-flex;align-items:center;gap:6px;justify-self:start;min-width:0;max-width:100%;min-height:44px;padding:0 8px;color:#fff;font-size:14px}
+.top-side span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top-side:focus-visible{outline-color:#fff}
+.top-side.account{justify-self:end;min-height:36px;padding:0 12px;border:1px solid #ffffff59;border-radius:999px;position:relative}
+.top-side.account:before{content:'';position:absolute;inset:-5px 0}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:#e9b8a8}
+.account.on .dot{background:#9fd3a5}
 
 /* 預覽 */
 .stage{position:sticky;top:calc(var(--top) + env(safe-area-inset-top));z-index:20;height:var(--stage);min-height:216px;background:var(--desk);overflow:hidden;border-bottom:1px solid #c9bda9}
@@ -66,6 +72,7 @@ ul,ol{list-style:none}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-template-columns:repeat(5,1fr);height:calc(var(--tabs) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line)}
 .tabs button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;line-height:1.3;color:var(--muted)}
 .tabs button[aria-current=true]{color:var(--wine);font-weight:600}
+.tabs button.news:after{content:'';position:absolute;top:9px;left:50%;width:8px;height:8px;margin-left:8px;border-radius:50%;background:#c4513f;box-shadow:0 0 0 2px var(--card)}
 .tabs button[aria-current=true]:before{content:'';position:absolute;top:-1px;left:50%;width:34px;height:2px;margin-left:-17px;background:var(--wine)}
 
 /* 編輯區 */
@@ -82,6 +89,7 @@ ul,ol{list-style:none}
 .label{margin-top:16px;margin-bottom:8px}
 input[type=text],input[type=url],textarea,select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--field);border-radius:6px;background:#fff;font-size:16px;line-height:1.5;-webkit-appearance:none;appearance:none}
 textarea{display:block;resize:vertical;min-height:74px}
+select{padding-right:36px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23702730' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center/14px}
 input[type=text]:focus,input[type=url]:focus,textarea:focus,select:focus{border-color:var(--wine);outline:none;box-shadow:0 0 0 3px #70273022}
 ::placeholder{color:#a79b8d}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
@@ -228,7 +236,9 @@ input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--wine)}
 .shot:active{opacity:.7}
 .spin{width:18px;height:18px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
-details.more summary{min-height:44px;display:flex;align-items:center;font-size:15px;cursor:pointer}
+details.more summary{min-height:44px;display:flex;align-items:center;font-size:15px;cursor:pointer;color:var(--wine)}
+summary::after{content:"";width:7px;height:7px;margin:-4px 0 0 10px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s,margin .2s}
+details[open]>summary::after{margin-top:4px;transform:rotate(-135deg)}
 
 /* 放大預覽 */
 .zoom{width:100vw;max-width:none;height:100vh;max-height:none;margin:0;padding:0;border:0;background:var(--desk);color:var(--ink);overflow:hidden}

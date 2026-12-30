@@ -1,6 +1,8 @@
 window.DURAS_CATALOG = {
-  "roastedSource": "menu-roasted-2026.pdf",
   "roastedHeading": "2026 年 11 月熟豆展场价",
+  "sheets": {
+    "roasted": "menu-roasted.pdf?v=1paa6oe1hsnis3"
+  },
   "roasted": [
     {
       "id": "cn-bicycle",

@@ -1,4 +1,4 @@
-// DURAS 商品後台的登入中繼（Cloudflare Worker，免費方案即可）。
+// DURAS 後台的登入中繼（Cloudflare Worker，免費方案即可）。
 //
 // 官網是 GitHub Pages 靜態網站，沒有自己的伺服器。這支程式替後台做兩件事：
 //   1. 網站管理者「用 GitHub 登入」：把一次性授權碼換成登入權杖。Client secret 只存在 Cloudflare。

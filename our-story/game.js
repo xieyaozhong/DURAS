@@ -104,7 +104,9 @@
     function showCard(){
       if(phase!=='won') return;
       const region=cn?'cn':'tw', pool=(globalThis.DURAS_BLESSINGS||[]);
-      const eligible=Array.isArray(pool)?pool.filter(x=>x&&x.es&&x[region]?.id&&x[region]?.bean&&x[region]?.title):[];
+      const all=Array.isArray(pool)?pool.filter(x=>x&&x.es&&x[region]?.id&&x[region]?.bean&&x[region]?.title):[];
+      // 只抽目前有賣的豆子（arrivals.js 從豆單讀來）；讀不到就都可以
+      const listed=globalThis.DURAS_LISTED, now=listed?all.filter(x=>listed.has(x[region].id)):all, eligible=now.length?now:all;
       if(!eligible.length){say(t('祝福卡暫時無法載入，請重新整理頁面再試。','祝福卡暂时无法载入，请刷新页面再试。'));return;}
       phase='drawn';paint();
       const pick=eligible[randomBelow(eligible.length)], data=pick[region], notes=Array.isArray(data.notes)?data.notes.join(' · '):String(data.notes||'');

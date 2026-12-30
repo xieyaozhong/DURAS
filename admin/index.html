@@ -7,200 +7,85 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#702b30">
-<title>商品後台｜DURAS</title>
+<title>後台｜DURAS 豆單</title>
 <link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
-<link rel="stylesheet" href="admin.css?v=20261230b">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="menu.css?v=20261230c">
+<link rel="stylesheet" href="desk.css?v=20261230c">
 <script defer src="../shared/product-icons.js"></script>
-<script defer src="../scripts/prerender-core.js?v=20261230b"></script>
-<script defer src="login-config.js?v=20261230b"></script>
-<script defer src="picks.js?v=20261230b"></script>
-<script defer src="admin.js?v=20261230b"></script>
+<script defer src="../scripts/prerender-core.js?v=20261230c"></script>
+<script defer src="login-config.js?v=20261230c"></script>
+<script defer src="picks.js?v=20261230c"></script>
+<script type="module" src="menu.js?v=20261230c"></script>
 </head>
 <body>
 <header class="top">
-  <div class="top-inner">
-    <div class="brand"><strong>DURAS</strong><span>商品後台</span></div>
-    <div class="region-switch" role="group" aria-label="選擇網站">
-      <button type="button" data-region="tw" aria-pressed="true">台灣站</button>
-      <button type="button" data-region="cn" aria-pressed="false">大陸站</button>
-    </div>
-    <button type="button" class="account-chip" id="account-button" aria-haspopup="dialog">
-      <span class="dot" aria-hidden="true"></span><span id="account-label">連結 GitHub</span>
-    </button>
-  </div>
+  <button type="button" class="top-side" data-act="records" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.25 6.75V4.5h10.5v13.5H16.5M5.25 6.75h10.5v12.75H5.25zM8.25 11h4.5M8.25 14.25h4.5"/></svg><span>豆單紀錄</span></button>
+  <div class="top-name"><h1>豆單產生器</h1><p id="saved" role="status"></p></div>
+  <button type="button" class="top-side account" id="account-button" aria-haspopup="dialog"><i class="dot" aria-hidden="true"></i><span id="account-label">登入</span></button>
 </header>
 
-<main class="wrap" id="main">
-  <section class="notice" id="connect-notice" hidden>
-    <div>
-      <h2 id="notice-title">登入後才能發布</h2>
-      <p id="notice-text">不登入也可以先改，修改會留在這台裝置。</p>
-      <button type="button" class="text-button" id="notice-switch" data-open-account hidden>換別的帳號</button>
+<div class="work">
+  <section class="stage" id="stage" aria-label="豆單預覽">
+    <div class="pages" id="pages"><p class="stage-note" id="stage-note">載入豆單中</p></div>
+    <div class="stage-tools">
+      <button type="button" class="tool" data-act="zoom" aria-label="放大預覽"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.75"/><path d="m15 15 4.5 4.5M10.5 8v5M8 10.5h5"/></svg></button>
+      <button type="button" class="tool" data-act="undo" aria-label="復原" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4.5 9l4 4M5 9h8.75a5.25 5.25 0 0 1 0 10.5H9"/></svg></button>
+      <button type="button" class="tool" data-act="redo" aria-label="重做" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.5 5 4 4-4 4M19 9h-8.75a5.25 5.25 0 0 0 0 10.5H15"/></svg></button>
     </div>
-    <button type="button" class="button" id="notice-connect">用 GitHub 登入</button>
+    <p class="stage-info" id="stage-info" aria-live="polite"></p>
+    <button type="button" class="stage-fold" data-act="fold" aria-expanded="true" aria-controls="pages"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg><span>收起預覽</span></button>
   </section>
 
-  <div class="page-head">
-    <div class="page-name">
-      <p class="eyebrow" id="region-eyebrow">TAIWAN · 台灣站</p>
-      <h1>商品管理</h1>
-    </div>
-    <a class="site-link" id="site-link" href="../tw/coffee.html" target="_blank" rel="noopener"><span class="wide">開啟官網精品咖啡頁</span><span class="slim">看官網</span> <svg class="ico-ne" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"><path d="M4.5 11.5l7-7M6 4.5h5.5V10"/></svg></a>
-    <a class="tool-link" href="menu/">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.75h12v16.5H6z"/><path d="M8.75 7.5h6.5M8.75 11h3.5M8.75 14h3.5M8.75 17h3.5M15.25 11h.01M15.25 14h.01M15.25 17h.01"/></svg>
-      <span><b>豆單產生器</b><small>把商品排成可以列印、傳給客人的豆單，版型、Logo 和字體都能選</small></span>
-      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
-    </a>
-  </div>
+  <nav class="tabs" id="tabs" aria-label="編輯項目">
+    <button type="button" data-tab="content"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14M5 12h14M5 17.5h9"/></svg><span>內容</span></button>
+    <button type="button" data-tab="style"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5zM5 9.25h14M11 9.25V19.5"/></svg><span>版型</span></button>
+    <button type="button" data-tab="logo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8.25" ry="5.5"/><path d="M6.5 13.5c3-3 5 .5 7.5-1.25 1.25-.9 2.25-1.5 3.75-1.25"/></svg><span>Logo</span></button>
+    <button type="button" data-tab="font"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7V5h12v2M12 5v14M9.5 19h5"/></svg><span>字體</span></button>
+    <button type="button" data-tab="done"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.75"/><path d="m8.5 12.25 2.5 2.5 4.75-5.25"/></svg><span>完成</span></button>
+  </nav>
 
-  <nav class="cat-tabs" id="cat-tabs" aria-label="商品分類"></nav>
+  <main class="panel" id="panel" tabindex="-1"></main>
+</div>
 
-  <div class="toolbar">
-    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="search" type="search" placeholder="搜尋商品" aria-label="搜尋商品" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
-    <button type="button" class="button ghost sort-button" id="sort-mode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M8 5 5 8M8 5l3 3M16 19V5M16 19l-3-3M16 19l3-3"/></svg><span>調整順序</span></button>
-    <button type="button" class="button" id="add-product"><span aria-hidden="true">＋</span> 新增</button>
-  </div>
-  <p class="list-hint" id="list-hint"></p>
-
-  <label class="fee-line" id="fee-line" hidden><span>代烘費用＋包裝費</span><input id="fee-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="洽詢"><i>元</i></label>
-  <p class="status-line" id="load-status" role="status">載入商品中⋯</p>
-  <ul class="product-list" id="product-list" aria-live="polite"></ul>
-  <div id="deleted-list"></div>
-</main>
-
-<footer class="publish-bar" id="publish-bar">
-  <div class="wrap publish-inner">
-    <p id="change-summary">沒有未發布的變更</p>
-    <div class="publish-actions">
-      <button type="button" class="button ghost" id="preview-page">預覽整頁</button>
-      <button type="button" class="button" id="publish" disabled>發布到官網</button>
-    </div>
-  </div>
-</footer>
-
-<dialog id="editor" class="sheet" aria-labelledby="editor-title">
-  <form method="dialog" id="editor-form" novalidate autocomplete="off">
-    <header class="sheet-head">
-      <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-      <h2 id="editor-title" tabindex="-1" autofocus>新增商品</h2>
-      <span class="head-space"></span>
-    </header>
-    <div class="sheet-body">
-      <p class="fine lang-hint" id="editor-lang" hidden>大陸站的內容請用簡體字。</p>
-
-      <fieldset class="block">
-        <legend>名稱與價格</legend>
-        <label class="field"><span>商品名稱</span><input id="f-name" maxlength="60" required autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-        <div id="spec-block">
-          <div id="spec-rows"></div>
-          <button type="button" class="text-button" id="add-spec">＋ 再加一種包裝</button>
-          <p class="fine" id="spec-hint"></p>
-        </div>
-        <div id="tier-block">
-          <div id="tier-rows"></div>
-          <button type="button" class="text-button" id="add-tier">＋ 新增級距</button>
-          <p class="fine">每公斤的未稅單價。網站依最低公斤數排序，例如 1 至未滿 5 公斤、5 至未滿 30 公斤。</p>
-        </div>
-      </fieldset>
-
-      <fieldset class="block">
-        <legend>風味</legend>
-        <div class="chips" id="chips"><input id="chip-input" maxlength="60" placeholder="打字新增，或點下面的" aria-label="新增風味" enterkeyhint="done" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="chip-add" id="chip-add" hidden>加入</button></div>
-        <div class="picks two" id="note-picks" role="group" aria-label="常用風味"></div>
-        <p class="fine" id="notes-hint">前三個會顯示在商品卡片上。可以一次貼上用「、」分開的多個風味。</p>
-      </fieldset>
-
-      <fieldset class="block">
-        <legend>產地與處理</legend>
-        <label class="field"><span>產地</span><input id="f-origin" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-        <div class="picks" data-picks="f-origin" role="group" aria-label="常用產地"></div>
-        <label class="field"><span>處理法</span><input id="f-process" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-        <div class="picks" data-picks="f-process" role="group" aria-label="常用處理法"></div>
-        <label class="field"><span>品種</span><input id="f-variety" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-        <div class="picks" data-picks="f-variety" role="group" aria-label="常用品種"></div>
-        <div class="field" id="alt-field">
-          <span id="alt-label">海拔（公尺）</span>
-          <div class="alt-range" id="alt-range"><input id="alt-low" inputmode="numeric" maxlength="4" placeholder="1450" aria-label="海拔最低" enterkeyhint="next"><i aria-hidden="true">到</i><input id="alt-high" inputmode="numeric" maxlength="4" placeholder="1750" aria-label="海拔最高" enterkeyhint="next"></div>
-          <input id="f-altitude" maxlength="30" aria-labelledby="alt-label" autocapitalize="none" autocorrect="off" spellcheck="false" hidden>
-        </div>
-        <details class="more-fields" id="more-fields">
-          <summary>更多欄位</summary>
-          <label class="field" id="origin-en-field"><span>卡片上的英文產地</span><input id="f-origin-en" maxlength="30" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="依產地自動帶入" enterkeyhint="next"></label>
-          <label class="field" id="series-field"><span>系列</span><input id="f-series" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-        </details>
-      </fieldset>
-
-      <details class="block fold" id="image-fold">
-        <summary><span id="image-now"></span><span class="fold-text"><b>商品圖片</b><small id="image-mode-text"></small></span><span class="fold-go">更換</span></summary>
-        <div class="segmented" role="radiogroup" aria-label="圖片類型">
-          <label><input type="radio" name="imageMode" value="photo"><span>實拍照片</span></label>
-          <label><input type="radio" name="imageMode" value="icon"><span>內建圖示</span></label>
-          <label><input type="radio" name="imageMode" value="label"><span>品牌標籤</span></label>
-        </div>
-        <div class="image-panel" data-panel="photo">
-          <div class="photo-drop" id="photo-preview"><span>尚未選擇照片</span></div>
-          <label class="button outline file-button">
-            <input type="file" id="photo-input" accept="image/*">
-            拍照或從相簿選
-          </label>
-          <p class="fine">照片會先縮小並移除拍攝地點，才上傳到官網。</p>
-        </div>
-        <div class="image-panel" data-panel="icon">
-          <div class="library-picker">
-            <select id="icon-group" aria-label="篩選內建圖示">
-              <option value="all">全部圖示</option>
-              <option value="art">水彩插畫</option>
-              <option value="taste">風味與植物</option>
-              <option value="brew">產地與器具</option>
-              <option value="service">禮品與服務</option>
-            </select>
-            <span id="library-count" aria-live="polite"></span>
-          </div>
-          <div class="icon-grid" id="icon-grid" role="radiogroup" aria-label="內建圖示"></div>
-        </div>
-        <div class="image-panel" data-panel="label">
-          <p class="fine">標籤會顯示品牌、風味插畫與英文產地，品名列在下方。</p>
-        </div>
-        <div class="brand-choice" id="brand-choice">
-          <p class="brand-choice-title">標籤品牌</p>
-          <div class="brand-grid" role="radiogroup" aria-label="標籤品牌">
-            <label class="brand-option"><input type="radio" name="labelBrand" value="duras"><span class="brand-mark duras">DURAS<small>COFFEE &amp; ALL THINGS</small></span><span class="brand-name">DURAS 獨樂思<small>台灣品牌</small></span></label>
-            <label class="brand-option"><input type="radio" name="labelBrand" value="ljh"><span class="brand-mark ljh"><img src="../shared/brand-ljh.webp" alt="" width="600" height="333"></span><span class="brand-name">L.J.H DURAS 龙津壕<small>大陸品牌</small></span></label>
-          </div>
-        </div>
-      </details>
-
-      <details class="block preview-block" id="preview-fold">
-        <summary>看官網上的樣子</summary>
-        <iframe id="card-preview" title="官網商品卡片預覽"></iframe>
-      </details>
-
-      <div class="block visible-block">
-        <label class="switch" id="stock-field" hidden><input type="checkbox" id="f-stock" checked><span class="track" aria-hidden="true"></span><span>目前有貨<small>關閉後，官網會標「目前缺貨」並排到最後</small></span></label>
-        <label class="switch"><input type="checkbox" id="f-visible" checked><span class="track" aria-hidden="true"></span><span>在官網顯示這個商品<small>關閉後資料會保留，只是官網看不到</small></span></label>
-      </div>
-
-      <div class="sheet-foot">
-        <button type="button" class="button danger-outline" id="delete-product">刪除商品</button>
-        <span class="fine" id="editor-meta"></span>
-      </div>
-    </div>
-    <p class="form-error" id="editor-error" role="alert" hidden></p>
-    <footer class="sheet-actions">
-      <button type="button" class="step" data-step="-1" aria-label="儲存並編輯上一款"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
-      <button type="button" class="step" data-step="1" aria-label="儲存並編輯下一款"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
-      <button type="submit" class="button" id="editor-save">完成</button>
-    </footer>
-  </form>
+<dialog class="zoom" id="zoom" aria-label="放大預覽">
+  <header class="zoom-bar">
+    <button type="button" class="link" data-act="zoom-close">關閉</button>
+    <p>點豆單上的文字可以直接修改</p>
+    <div class="zoom-steps"><button type="button" class="tool" data-act="zoom-out" aria-label="縮小"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button type="button" class="tool" data-act="zoom-in" aria-label="放大"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
+  </header>
+  <div class="zoom-body" id="zoom-body"></div>
 </dialog>
 
-<dialog id="account-dialog" class="sheet narrow" aria-labelledby="account-title">
-  <div class="sheet-head">
-    <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-    <h2 id="account-title" tabindex="-1" autofocus>連結 GitHub</h2>
-    <span></span>
-  </div>
-  <div class="sheet-body">
+<!-- 更新官網：對照官網、列出會改的地方，確認後才寫入（publish.js） -->
+<dialog class="win" id="publish-dialog" aria-labelledby="publish-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="publish-title" tabindex="-1" autofocus>更新官網</h2><span></span></header>
+  <div class="win-body" id="publish-body"></div>
+  <footer class="win-foot" id="publish-foot" hidden></footer>
+</dialog>
+<dialog class="win wide" id="look-dialog" aria-labelledby="look-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="look-title" tabindex="-1" autofocus>更新後的官網</h2><span></span></header>
+  <iframe id="look" title="更新後的官網"></iframe>
+</dialog>
+
+<!-- 豆單紀錄：做過的豆單（records.js） -->
+<dialog class="win wide" id="records-dialog" aria-labelledby="records-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="records-title" tabindex="-1" autofocus>豆單紀錄</h2><span></span></header>
+  <div class="win-body" id="records-body"></div>
+</dialog>
+
+<!-- 官網上的商品圖片（pictures.js） -->
+<dialog class="win" id="picture-dialog" aria-labelledby="picture-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="picture-title" tabindex="-1" autofocus>官網上的圖片</h2><span></span></header>
+  <div class="win-body" id="picture-body"></div>
+</dialog>
+
+<!-- 登入與業主帳號（account.js） -->
+<dialog class="win" id="account-dialog" aria-labelledby="account-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="account-title" tabindex="-1" autofocus>登入</h2><span></span></header>
+  <div class="win-body">
+    <div class="notice" id="in-app" hidden><p></p><div class="btns"><button type="button" class="btn" id="open-outside">用瀏覽器打開</button></div></div>
     <p class="form-error" id="account-error" role="alert" hidden></p>
     <div id="account-connected" hidden>
       <p class="connected-as">已登入：<strong id="account-user"></strong></p>
@@ -209,126 +94,77 @@
         <h3>登入方式</h3>
         <div class="way"><b>Google</b><span id="way-google"></span></div>
         <div class="google" id="add-google" hidden><div class="google-button"></div><p class="fine" hidden></p></div>
-        <div class="way"><b>帳號密碼</b><span id="way-password"></span><button type="button" class="text-button" id="add-password">設定</button></div>
+        <div class="way"><b>帳號密碼</b><span id="way-password"></span><button type="button" class="link" id="add-password">設定</button></div>
         <p class="fine" id="way-hint" hidden>Google 在大陸連不到。再設一組帳號密碼，在大陸換手機或重新登入時就能用。</p>
       </div>
-      <p class="fine" id="account-repo"></p>
-      <div class="row-buttons"><button type="button" class="button outline" id="login-switch">換別的帳號</button><button type="button" class="button ghost" id="sign-out">登出</button></div>
-      <button type="button" class="row-link" id="manage-owners" hidden><span><b>業主帳號</b><small>讓業主用 Google 或帳號密碼登入，不需要 GitHub</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
+      <p class="fine warn" id="account-repo" hidden>這個 GitHub 帳號沒有官網的寫入權限，不能更新官網。</p>
+      <button type="button" class="row-link" id="manage-owners" hidden><span><b>業主帳號</b><small>讓業主用 Google 或帳號密碼登入，不需要 GitHub</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
+      <div class="btns two"><button type="button" class="btn quiet" id="login-switch">換別的帳號</button><button type="button" class="btn quiet" id="sign-out">登出</button></div>
     </div>
-    <div class="segmented two" id="door" role="radiogroup" aria-label="登入身分" hidden>
+    <div class="seg radio" id="door" role="radiogroup" aria-label="登入身分" hidden>
       <label><input type="radio" name="door" value="owner"><span>業主</span></label>
       <label><input type="radio" name="door" value="github"><span>網站管理者</span></label>
     </div>
     <div class="google" id="owner-google" hidden><div class="google-button"></div><p class="fine" hidden></p><p class="or"><span>或用帳號密碼</span></p></div>
     <form id="owner-login" novalidate hidden>
-      <label class="field"><span>帳號</span><input id="owner-account" name="username" maxlength="60" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+      <label class="field"><span>帳號</span><input type="text" id="owner-account" name="username" maxlength="60" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <div class="field"><label for="owner-password"><span>密碼</span></label><div class="secret"><input id="owner-password" name="password" type="password" maxlength="200" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" data-peek="owner-password" aria-pressed="false">顯示</button></div></div>
-      <button type="submit" class="button wide login-button" id="owner-submit">登入</button>
-      <label class="check"><input type="checkbox" id="owner-stay" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
+      <button type="submit" class="btn wide" id="owner-submit">登入</button>
+      <label class="check"><input type="checkbox" id="owner-stay" checked><span>在這台裝置保持登入（共用電腦請取消勾選）</span></label>
       <p class="fine">忘記帳號或密碼，請網站管理者傳一條新的設定連結給你。</p>
       <p class="fine" id="home-link" hidden>網站管理者請到<a>官網上的後台</a>，用 GitHub 登入。</p>
     </form>
     <div id="login-section" hidden>
-      <label class="field"><span>用哪個 GitHub 帳號登入</span><input id="login-account" maxlength="100" placeholder="帳號名稱，例如 xieyaozhong" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
-      <button type="button" class="button wide login-button" data-login>用 GitHub 登入</button>
-      <label class="check"><input type="checkbox" id="login-remember" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
-      <p class="fine">密碼只會在 GitHub 的網頁輸入，後台看不到。登入後會自動回到這裡，沒發布的修改都會保留。有這個網站寫入權限的帳號才能發布。</p>
-      <button type="button" class="text-button" id="login-pick">不確定帳號，讓我在 GitHub 選</button>
-      <button type="button" class="text-button" id="show-token">改用 Token 連結</button>
+      <label class="field"><span>用哪個 GitHub 帳號登入</span><input type="text" id="login-account" maxlength="100" placeholder="帳號名稱，例如 xieyaozhong" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+      <button type="button" class="btn wide" data-login>用 GitHub 登入</button>
+      <label class="check"><input type="checkbox" id="login-remember" checked><span>在這台裝置保持登入（共用電腦請取消勾選）</span></label>
+      <p class="fine">密碼只會在 GitHub 的網頁輸入，後台看不到。登入後會自動回到這裡，做到一半的豆單都會保留。</p>
+      <div class="stack"><button type="button" class="link" id="login-pick">不確定帳號，讓我在 GitHub 選</button><button type="button" class="link" id="show-token">改用 Token 連結</button></div>
     </div>
     <div id="token-area">
-    <form id="token-form">
-      <p>官網放在 GitHub 上。後台用你的 GitHub Token，把商品資料與照片直接寫回網站，約 1 分鐘後官網就會更新。</p>
-      <label class="field"><span>GitHub Token</span><input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_⋯" required></label>
-      <label class="check"><input type="checkbox" id="remember-token"> 在這台裝置記住（共用電腦請勿勾選）</label>
-      <p class="form-error" id="token-error" role="alert" hidden></p>
-      <button type="submit" class="button" id="token-submit">連結</button>
-    </form>
-    <details class="howto">
-      <summary>如何取得 Token？（約 2 分鐘）</summary>
-      <ol>
-        <li>用有這個網站儲存庫權限的 GitHub 帳號登入，打開 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">建立 Fine-grained token <svg class="ico-ne" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"><path d="M4.5 11.5l7-7M6 4.5h5.5V10"/></svg></a>。</li>
-        <li><b>Token name</b> 填「DURAS 商品後台」，<b>Expiration</b> 建議選 90 天。</li>
-        <li><b>Repository access</b> 選 <i>Only select repositories</i>，只勾選 <code id="howto-repo">xieyaozhong/DURAS</code>。</li>
-        <li><b>Permissions → Repository permissions → Contents</b> 改成 <i>Read and write</i>。</li>
-        <li>按 <b>Generate token</b>，複製 <code>github_pat_</code> 開頭的字串，貼到上面。</li>
-      </ol>
-      <p class="fine">Token 只存在這個瀏覽器，不會寫進網站檔案。不再使用時，可到 GitHub 的 Token 頁面刪除。</p>
-    </details>
-    <p class="fine" id="login-setup-hint" hidden>想讓大家直接「用 GitHub 登入」、不必貼 Token？管理員依 README 的「用 GitHub 登入」設定一次即可。</p>
+      <form id="token-form">
+        <label class="field"><span>GitHub Token</span><input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_⋯" required></label>
+        <label class="check"><input type="checkbox" id="remember-token"><span>在這台裝置記住（共用電腦請勿勾選）</span></label>
+        <p class="form-error" id="token-error" role="alert" hidden></p>
+        <button type="submit" class="btn wide" id="token-submit">連結</button>
+      </form>
+      <details class="howto">
+        <summary>如何取得 Token？（約 2 分鐘）</summary>
+        <ol>
+          <li>用有這個網站儲存庫權限的 GitHub 帳號登入，打開 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">建立 Fine-grained token</a>。</li>
+          <li><b>Token name</b> 填「DURAS 後台」，<b>Expiration</b> 建議選 90 天。</li>
+          <li><b>Repository access</b> 選 <i>Only select repositories</i>，只勾選 <code id="howto-repo">xieyaozhong/DURAS</code>。</li>
+          <li><b>Permissions → Repository permissions → Contents</b> 改成 <i>Read and write</i>。</li>
+          <li>按 <b>Generate token</b>，複製 <code>github_pat_</code> 開頭的字串，貼到上面。</li>
+        </ol>
+        <p class="fine">Token 只存在這個瀏覽器，不會寫進網站檔案。不再使用時，可到 GitHub 的 Token 頁面刪除。</p>
+      </details>
+      <p class="fine" id="login-setup-hint" hidden>想讓大家直接「用 GitHub 登入」、不必貼 Token？依 README 的「用 GitHub 登入」設定一次即可。</p>
     </div>
-    <details class="howto" id="advanced">
-      <summary>進階設定</summary>
-      <div class="grid-2">
-        <label class="field"><span>帳號（owner）</span><input id="set-owner" autocomplete="off" spellcheck="false"></label>
-        <label class="field"><span>儲存庫（repo）</span><input id="set-repo" autocomplete="off" spellcheck="false"></label>
-        <label class="field"><span>分支（branch）</span><input id="set-branch" autocomplete="off" spellcheck="false" placeholder="預設分支"></label>
-      </div>
-      <button type="button" class="button outline small" id="save-settings">儲存設定並重新載入</button>
-    </details>
   </div>
 </dialog>
-
-<dialog id="setup-dialog" class="sheet narrow" aria-labelledby="setup-title">
-  <form id="setup-form" novalidate>
-    <header class="sheet-head">
-      <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-      <h2 id="setup-title" tabindex="-1" autofocus>設定登入帳號</h2>
-      <span></span>
-    </header>
-    <div class="sheet-body">
-      <p id="setup-hello"></p>
-      <p class="notice-line" id="setup-warn" hidden></p>
-      <p class="form-error" id="setup-error" role="alert" hidden></p>
-      <div class="google" id="setup-google" hidden><div class="google-button"></div><p class="fine" hidden></p><p class="or"><span>或自己設定帳號密碼</span></p></div>
-      <label class="field"><span>帳號</span><input id="setup-account" name="username" maxlength="60" placeholder="英文、數字或 Email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-      <div class="field"><label for="setup-password"><span>密碼</span></label><div class="secret"><input id="setup-password" name="password" type="password" maxlength="200" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" data-peek="setup-password" aria-pressed="false">顯示</button></div></div>
-      <p class="fine">至少 8 個字，要有英文字母，再加上數字或符號。</p>
-      <button type="submit" class="button wide login-button" id="setup-submit">完成並登入</button>
-      <label class="check" id="setup-stay-line"><input type="checkbox" id="setup-stay" checked> 在這台裝置保持登入（共用電腦請取消勾選）</label>
-      <button type="button" class="text-button" id="setup-later" data-close hidden>先不用</button>
-    </div>
+<dialog class="win" id="setup-dialog" aria-labelledby="setup-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="setup-title" tabindex="-1" autofocus>設定登入帳號</h2><span></span></header>
+  <form class="win-body" id="setup-form" novalidate>
+    <p id="setup-hello"></p>
+    <p class="notice" id="setup-warn" hidden></p>
+    <p class="form-error" id="setup-error" role="alert" hidden></p>
+    <div class="google" id="setup-google" hidden><div class="google-button"></div><p class="fine" hidden></p><p class="or"><span>或自己設定帳號密碼</span></p></div>
+    <label class="field"><span>帳號</span><input type="text" id="setup-account" name="username" maxlength="60" placeholder="英文、數字或 Email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+    <div class="field"><label for="setup-password"><span>密碼</span></label><div class="secret"><input id="setup-password" name="password" type="password" maxlength="200" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" data-peek="setup-password" aria-pressed="false">顯示</button></div></div>
+    <p class="fine">至少 8 個字，要有英文字母，再加上數字或符號。</p>
+    <button type="submit" class="btn wide" id="setup-submit">完成並登入</button>
+    <label class="check" id="setup-stay-line"><input type="checkbox" id="setup-stay" checked><span>在這台裝置保持登入（共用電腦請取消勾選）</span></label>
+    <button type="button" class="link" id="setup-later" data-close hidden>先不用</button>
   </form>
 </dialog>
-
-<dialog id="owners-dialog" class="sheet narrow" aria-labelledby="owners-title">
-  <div class="sheet-head">
-    <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-    <h2 id="owners-title" tabindex="-1" autofocus>業主帳號</h2>
-    <span></span>
-  </div>
-  <div class="sheet-body" id="owners-body"></div>
-</dialog>
-
-<dialog id="publish-dialog" class="sheet narrow" aria-labelledby="publish-title">
-  <div class="sheet-head">
-    <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-    <h2 id="publish-title" tabindex="-1" autofocus>發布到官網</h2>
-    <span></span>
-  </div>
-  <div class="sheet-body">
-    <div id="publish-review">
-      <p>以下變更會同步到 <strong id="publish-region"></strong>：</p>
-      <ul class="change-list" id="publish-changes"></ul>
-      <button type="button" class="button wide" id="publish-confirm">確認發布</button>
-      <button type="button" class="text-button" id="discard-all">放棄全部修改</button>
-    </div>
-    <ol class="steps" id="publish-steps" hidden></ol>
-    <div id="publish-result" hidden></div>
-  </div>
-</dialog>
-
-<dialog id="preview-dialog" class="sheet full" aria-labelledby="preview-title">
-  <div class="sheet-head">
-    <button type="button" class="icon-button" data-close aria-label="關閉">×</button>
-    <h2 id="preview-title">預覽整頁（含未發布的草稿）</h2>
-    <select id="preview-category" aria-label="預覽分類"></select>
-  </div>
-  <iframe id="page-preview" title="官網精品咖啡頁預覽"></iframe>
+<dialog class="win" id="owners-dialog" aria-labelledby="owners-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="owners-title" tabindex="-1" autofocus>業主帳號</h2><span></span></header>
+  <div class="win-body" id="owners-body"></div>
 </dialog>
 
 <div class="toast" id="toast" role="status" hidden></div>
-<noscript><p style="padding:24px">商品後台需要啟用 JavaScript。</p></noscript>
+<div class="print" id="print" aria-hidden="true"></div>
+<noscript><p style="padding:24px">後台需要啟用 JavaScript。</p></noscript>
 </body>
 </html>

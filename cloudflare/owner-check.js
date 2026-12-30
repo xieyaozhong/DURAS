@@ -1,8 +1,8 @@
-// 業主發布前的內容檢查。業主的帳號只能改商品資料、代烘費、商品照片，以及由商品資料產生的頁面；
-// 就算密碼外洩，也不能把程式碼、外部連結或其他檔案放進官網。
+// 業主更新官網前的內容檢查。業主的帳號只能改商品資料、豆單的月份與免運條件、代烘費、商品照片、可下載的豆單 PDF，
+// 以及由商品資料產生的頁面；就算密碼外洩，也不能把程式碼、外部連結或其他檔案放進官網。
 // 不認得的寫法一律退回，寧可擋錯也不放行。
 
-export const REGIONS = ['tw', 'cn'], PAGES = ['index', 'coffee', 'roasting'];
+export const REGIONS = ['tw', 'cn'], PAGES = ['index', 'coffee', 'roasting', 'story', 'journal', 'connect', 'contact', 'privacy'], SHEETS = ['roasted', 'roasting', 'green'];
 const LISTS = ['roasted', 'roasting', 'green', 'dripBags'];
 export const PHOTO = /^assets\/products\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,118}\.(?:jpe?g|png|webp)$/i;
 const LABEL = {name: '名稱', variety: '品種', process: '處理法', origin: '產地', originEn: '英文產地', altitude: '海拔', weight: '包裝', price: '價格', notes: '風味', variants: '包裝與價格', tiers: '級距價格', series: '系列', image: '照片'};
@@ -25,6 +25,16 @@ function checkValue(key, v) {
   if (PARTS[key]) return Array.isArray(v) && v.length <= 20 && v.every(x => x && typeof x === 'object' && !Array.isArray(x) && Object.entries(x).every(([k, y]) => PARTS[key].includes(k) && !Array.isArray(y) && checkValue(k, y)));
   return typeof v === 'number' ? Number.isFinite(v) : text(v);
 }
+// 商品以外可以跟著豆單改的設定：標題、到港月份、免運條件、代烘費、豆單 PDF。其他一律要跟官網目前的一樣
+const swap = (a, b, keys) => { const rest = o => JSON.stringify(o && typeof o === 'object' ? {...o, ...Object.fromEntries(keys.map(k => [k, 0]))} : o); return !!a && typeof a === 'object' && !Array.isArray(a) && keys.every(k => k in a) && rest(a) === rest(b); };
+const MORE = {
+  roastedHeading: v => text(v, 60), greenHeading: v => text(v, 60),
+  greenArrivalMonth: v => v === null || (typeof v === 'string' && /^20\d\d-(?:0[1-9]|1[0-2])$/.test(v)),
+  greenShippingThreshold: v => checkValue('price', v),
+  roastingFee: (v, old) => swap(v, old, ['amount']) && checkValue('price', v.amount),
+  shipping: (v, old) => swap(v, old, ['threshold', 'sourceText']) && checkValue('price', v.threshold) && text(v.sourceText, 60),
+  sheets: v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([k, file]) => SHEETS.includes(k) && typeof file === 'string' && (file === '' || new RegExp(`^menu-${k}\\.pdf\\?v=[a-z0-9]{1,20}$`).test(file)))
+};
 export function checkCatalog(next, now) {
   if (typeof next !== 'string' || next.length > 400000) refuse('catalog 太大');
   let data, old;
@@ -35,9 +45,7 @@ export function checkCatalog(next, now) {
   const seen = new Set();
   for (const [key, value] of Object.entries(data)) {
     if (!LISTS.includes(key)) {
-      if (JSON.stringify(value) === JSON.stringify(old[key])) continue;
-      const plain = v => JSON.stringify({...v, amount: 0});                 // 代烘費只能改金額
-      if (key === 'roastingFee' && value && typeof value === 'object' && !Array.isArray(value) && 'amount' in value && checkValue('price', value.amount) && plain(value) === plain(old[key])) continue;
+      if (JSON.stringify(value) === JSON.stringify(old[key]) || (Object.hasOwn(MORE, key) && MORE[key](value, old[key]))) continue;
       refuse('改到商品以外的設定：' + key);
     }
     if (!Array.isArray(value) || value.length > 300) refuse('商品清單格式不對');
@@ -47,13 +55,16 @@ export function checkCatalog(next, now) {
       for (const [k, v] of Object.entries(p)) if (!FIELDS.has(k) || !checkValue(k, v)) refuse(`商品「${String(p.name).slice(0, 20)}」的${LABEL[k] || ' ' + k.slice(0, 20) + ' '}有不能用的符號（< 或 >）、太長，或格式不對`);
     }
   }
-  return data;
+  // 換掉的豆單 PDF：要跟這次更新一起送來，免得官網上的下載連結打不開
+  const newSheets = Object.keys(data.sheets || {}).filter(k => data.sheets[k] && data.sheets[k] !== (old.sheets || {})[k]);
+  return {data, newSheets};
 }
 
 /* ---------- 頁面：只能換掉 <div id="app"> 裡面，而且只能是一般的文字與圖片標籤 ---------- */
 const APP = /<div id="app">([\s\S]*)<\/div><noscript>/;           // 與 scripts/prerender-core.js 的 inject 相同
 const TAG = /<(\/?)([a-z][a-z0-9]*)((?:\s+[a-z][a-z0-9:-]*(?:="[^"<>]*")?)*)\s*(\/?)>/iy;
 const NEVER = new Set(['script', 'style', 'iframe', 'frame', 'object', 'embed', 'applet', 'base', 'link', 'meta', 'form', 'template', 'noscript', 'textarea', 'title', 'math', 'foreignobject', 'use', 'animate', 'set', 'video', 'audio', 'source']);
+const SAME = new Set(['form', 'textarea']);                     // 聯絡頁本來就有的表單：跟目前官網上的一模一樣才可以
 const TAGS = new Set('a article aside b br button circle dialog div dd dl dt ellipse em figcaption figure footer g h1 h2 h3 h4 header hr i img input label li line main nav ol option p path polygon polyline rect section select small span strong svg time ul'.split(' '));
 const VOID = new Set(['br', 'hr', 'img', 'input']), SHAPE = new Set(['circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect']);
 const ATTRS = new Set('alt class cx cy d decoding disabled fetchpriority fill for height hidden id loading placeholder points r rel role rx ry selected stroke stroke-linecap stroke-linejoin stroke-width target type value viewbox width x x1 x2 y y1 y2'.split(' '));
@@ -80,11 +91,11 @@ export function checkPage(next, now) {
   const a = APP.exec(next), b = APP.exec(now);
   if (!a || !b || next.replace(APP, () => '') !== now.replace(APP, () => '')) refuse('改到頁面的其他部分');
   // 目前官網上就有的寫法（網站改版時加的）可以照用，但必須一模一樣
-  const tags = new Set(TAGS), pairs = new Set(), learn = (tag, attrs) => { tags.add(tag); for (const [k, v] of attrs) pairs.add(k + '=' + v); };
+  const tags = new Set(TAGS), pairs = new Set(), known = new Set(), learn = (tag, attrs) => { tags.add(tag); if (SAME.has(tag)) known.add(tag + JSON.stringify(attrs)); for (const [k, v] of attrs) pairs.add(k + '=' + v); };
   let paired = true;
   try { scan(b[1], learn); } catch { paired = false; try { scan(b[1], learn, false); } catch { /* 看不懂的部分就不照用 */ } }
   scan(a[1], (tag, attrs) => {
-    if (NEVER.has(tag) || !tags.has(tag)) refuse(`頁面不能放 <${tag}>`);
+    if ((NEVER.has(tag) || !tags.has(tag)) && !known.has(tag + JSON.stringify(attrs))) refuse(`頁面不能放 <${tag}>`);
     for (const [k, v] of attrs) {
       if (k.startsWith('on')) refuse('頁面不能放程式');
       if (pairs.has(k + '=' + v) || ATTRS.has(k) || /^(?:aria|data)-[a-z-]+$/.test(k)) continue;
@@ -99,3 +110,24 @@ export function isPhoto(b) {
   const at = (i, ...v) => v.every((x, n) => b[i + n] === x);
   return b.length > 100 && (at(0, 0xff, 0xd8, 0xff) || at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) || (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)));
 }
+
+/* ---------- 豆單 PDF：只收豆單產生器做出來的 ---------- */
+// PDF 可以夾帶連結、程式或附件，所以不是「看起來像 PDF」就收：照豆單產生器（admin/pdf.js）的寫法一個物件一個物件讀，
+// 只准出現它會用到的名稱；圖片和文字外框放在 stream 裡，那裡面不會有這些東西。
+const WORDS = new Set('Type XObject Subtype Image Width Height ColorSpace DeviceRGB DeviceGray BitsPerComponent SMask Filter FlateDecode DCTDecode Length Page Parent MediaBox Contents Resources Pages Kids Count Catalog ViewerPreferences DisplayDocTitle PrintScaling None Title Producer Size Root Info'.split(' '));
+export function isSheet(b) {
+  const at = (i, n) => String.fromCharCode(...b.subarray(i, i + n)), find = (word, from, max) => { const w = [...word].map(c => c.charCodeAt(0)), end = Math.min(b.length - w.length, from + max); for (let i = from; i <= end; i++) if (w.every((c, n) => b[i + n] === c)) return i; return -1; };
+  const plain = s => /^[\x20-\x7e\n]*$/.test(s) && !/[(%#]/.test(s.replace('/Producer(DURAS Menu Maker)', '')) && (s.match(/\/[^\s<>[\]()/]*/g) || []).every(w => WORDS.has(w.slice(1)) || /^\/I\d{1,6}$/.test(w));
+  if (b.length < 200 || !/^%PDF-1\.5\n%[\x80-\xff]{4,8}\n$/.test(at(0, find('\n', 9, 12) + 1))) return false;
+  let i = find('\n', 9, 12) + 1, objects = 0;
+  while (/^\d{1,6} 0 obj\n/.test(at(i, 16))) {
+    if (++objects > 2000) return false;
+    const end = find('\nendobj\n', i, 20000), stream = find('>>\nstream\n', i, 20000);
+    if (stream >= 0 && (end < 0 || stream < end)) {
+      const dict = at(i, stream + 2 - i), size = /\/Length (\d{1,8})>>$/.exec(dict); if (!size || !plain(dict)) return false;
+      i = stream + 10 + Number(size[1]); if (at(i, 18) !== '\nendstream\nendobj\n') return false; i += 18;
+    } else { if (end < 0 || !plain(at(i, end - i))) return false; i = end + 8; }
+  }
+  const tail = b.length - i < 200000 ? at2(b, i) : ''; return objects > 3 && /^xref\n0 \d+\n(?:\d{10} \d{5} [fn] \n)+trailer\n<<[^()]*>>\nstartxref\n\d+\n%%EOF$/.test(tail) && plain(tail.replace('%%EOF', ''));
+}
+const at2 = (b, i) => { let s = ''; for (; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
