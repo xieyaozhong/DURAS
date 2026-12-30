@@ -1,7 +1,7 @@
 window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆展场价",
   "sheets": {
-    "roasted": "menu-roasted.pdf?v=1paa6oe1hsnis3"
+    "roasted": "menu-roasted.pdf?v=1uvf23h15uc27w"
   },
   "roasted": [
     {
@@ -12,7 +12,7 @@ window.DURAS_CATALOG = {
       "origin": "洪都拉斯",
       "altitude": "1450–1750m",
       "weight": "100g",
-      "price": 120,
+      "price": 150,
       "notes": [
         "橙花",
         "柠檬",
