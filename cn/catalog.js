@@ -3,6 +3,24 @@ window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆展场价",
   "roasted": [
     {
+      "id": "cn-bicycle",
+      "name": "自行车",
+      "variety": "艺伎",
+      "process": "水洗",
+      "origin": "洪都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "100g",
+      "price": 120,
+      "notes": [
+        "橙花",
+        "柠檬",
+        "柑橘",
+        "接骨木",
+        "黄糖"
+      ],
+      "icon": "art-blossom"
+    },
+    {
       "id": "cn-jade",
       "name": "绽放翡翠",
       "variety": "艺伎",
@@ -10,7 +28,7 @@ window.DURAS_CATALOG = {
       "origin": "洪都拉斯",
       "altitude": "1450–1750m",
       "weight": "100g",
-      "price": 120,
+      "price": 150,
       "notes": [
         "白花",
         "柑橘",
@@ -18,6 +36,23 @@ window.DURAS_CATALOG = {
         "接骨木",
         "莓子酸"
       ]
+    },
+    {
+      "id": "cn-ruby",
+      "name": "红宝石",
+      "variety": "红卡度艾",
+      "process": "厌氧",
+      "origin": "洪都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "120g",
+      "price": 120,
+      "notes": [
+        "柑橘",
+        "莓果",
+        "莓子",
+        "砂糖"
+      ],
+      "icon": "art-red-plum"
     },
     {
       "id": "cn-bloom-92",
@@ -38,22 +73,6 @@ window.DURAS_CATALOG = {
       ]
     },
     {
-      "id": "cn-crimson-fruit",
-      "name": "绯红果韵",
-      "variety": "红卡度艾",
-      "process": "日晒",
-      "origin": "洪都拉斯",
-      "altitude": "1450–1750m",
-      "weight": "120g",
-      "price": 120,
-      "notes": [
-        "果",
-        "葡萄",
-        "巧克力",
-        "桃子香"
-      ]
-    },
-    {
       "id": "cn-mozart",
       "name": "莫札特",
       "variety": "卡杜艾",
@@ -67,6 +86,25 @@ window.DURAS_CATALOG = {
         "瓜类甜味",
         "酒酿发酵香气"
       ]
+    },
+    {
+      "id": "cn-beethoven",
+      "name": "贝多芬",
+      "variety": null,
+      "process": null,
+      "origin": "哥斯达黎加 塔拉珠",
+      "originEn": "Costa Rica",
+      "altitude": "1900m",
+      "weight": "半磅",
+      "price": 160,
+      "notes": [
+        "绿葡萄",
+        "香草",
+        "草莓",
+        "甜瓜",
+        "柑橘香气"
+      ],
+      "icon": "art-melon"
     },
     {
       "id": "cn-huakui",
@@ -83,57 +121,6 @@ window.DURAS_CATALOG = {
         "佛手柑",
         "蓝莓",
         "果汁感"
-      ]
-    },
-    {
-      "id": "cn-golden-floral",
-      "name": "花漾金韵",
-      "variety": "卡度艾＋波旁",
-      "process": "水洗",
-      "origin": "洪都拉斯",
-      "altitude": "1450–1750m",
-      "weight": "半磅",
-      "price": 160,
-      "notes": [
-        "柠檬",
-        "可可",
-        "杏仁",
-        "棕糖"
-      ]
-    },
-    {
-      "id": "cn-bloom-reserve",
-      "name": "绽放珍藏",
-      "variety": "卡度艾＋波旁",
-      "process": "日晒",
-      "origin": "洪都拉斯",
-      "altitude": "1450–1750m",
-      "weight": "半磅",
-      "price": 160,
-      "notes": [
-        "葡萄",
-        "巧克力",
-        "可可茶",
-        "柑橘",
-        "口感饱和"
-      ]
-    },
-    {
-      "id": "cn-fruit-begonna",
-      "name": "花果贝娜",
-      "variety": "原生种",
-      "process": "水洗",
-      "origin": "埃塞俄比亚",
-      "altitude": "2000–2200m",
-      "weight": "半磅",
-      "price": 120,
-      "notes": [
-        "茉莉花",
-        "杏桃",
-        "柠檬卡士达",
-        "橘子酱",
-        "可可",
-        "清爽的果酸"
       ]
     },
     {
@@ -177,6 +164,77 @@ window.DURAS_CATALOG = {
           "price": 150
         }
       ]
+    },
+    {
+      "id": "cn-crimson-fruit",
+      "name": "绯红果韵",
+      "variety": "红卡度艾",
+      "process": "日晒",
+      "origin": "洪都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "120g",
+      "price": 120,
+      "notes": [
+        "果",
+        "葡萄",
+        "巧克力",
+        "桃子香"
+      ],
+      "hidden": true
+    },
+    {
+      "id": "cn-golden-floral",
+      "name": "花漾金韵",
+      "variety": "卡度艾＋波旁",
+      "process": "水洗",
+      "origin": "洪都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "半磅",
+      "price": 160,
+      "notes": [
+        "柠檬",
+        "可可",
+        "杏仁",
+        "棕糖"
+      ],
+      "hidden": true
+    },
+    {
+      "id": "cn-bloom-reserve",
+      "name": "绽放珍藏",
+      "variety": "卡度艾＋波旁",
+      "process": "日晒",
+      "origin": "洪都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "半磅",
+      "price": 160,
+      "notes": [
+        "葡萄",
+        "巧克力",
+        "可可茶",
+        "柑橘",
+        "口感饱和"
+      ],
+      "hidden": true
+    },
+    {
+      "id": "cn-fruit-begonna",
+      "name": "花果贝娜",
+      "variety": "原生种",
+      "process": "水洗",
+      "origin": "埃塞俄比亚",
+      "altitude": "2000–2200m",
+      "weight": "半磅",
+      "price": 120,
+      "notes": [
+        "茉莉花",
+        "杏桃",
+        "柠檬卡士达",
+        "橘子酱",
+        "可可",
+        "清爽的果酸"
+      ],
+      "hidden": true
     }
   ],
   "shipping": {

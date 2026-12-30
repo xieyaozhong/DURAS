@@ -81,9 +81,9 @@ globalThis.DURAS_BLESSINGS = [
       translation: '有一位朋友，就像擁有一份寶藏。'
     },
     cn: {
-      id: 'cn-fruit-begonna', bean: '花果贝娜', origin: '埃塞俄比亚', process: '水洗', title: '给你留一杯',
-      notes: '茉莉花、杏桃、柠檬卡士达、橘子酱、可可、清爽的果酸',
-      meaning: '茉莉花和橘子酱的香气，让人想起总愿意分你一口甜点的朋友。愿你们下次见面，还有慢慢喝完一杯的时间。',
+      id: 'cn-bicycle', bean: '自行车', origin: '洪都拉斯', process: '水洗', title: '给你留一杯',
+      notes: '橙花、柠檬、柑橘、接骨木、黄糖',
+      meaning: '橙花和黄糖的香气，让人想起总愿意分你一口甜点的朋友。愿你们下次见面，还有慢慢喝完一杯的时间。',
       translation: '有一位朋友，就像拥有一份宝藏。'
     }
   }
