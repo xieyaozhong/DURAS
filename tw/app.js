@@ -170,19 +170,6 @@ function home(){const featured = D.roasted.filter(p => ['jade', 'huakui', 'golde
     </div>
   </div>
 </section>
-<section class="glass-section" id="flavor-window" aria-labelledby="flavor-window-title">
-  <div class="glass-stage" aria-hidden="true"></div>
-  <div class="wrap glass-layout">
-    <div class="glass-copy">
-      <div class="eyebrow">FLAVOR IN GLASS</div>
-      <h2 id="flavor-window-title">${t('一支豆子，<br>一扇窗。','一款豆子，<br>一扇窗。')}</h2>
-      <p>${t('豆單上的每個風味，都化成一種玻璃圖案。選一支豆子，看陽光穿過它的樣子。','豆单上的每个风味，都化成一种玻璃图案。选一款豆子，看阳光穿过它的样子。')}<span class="glass-touch">${t('手指左右滑過窗戶，陽光會跟著走。','手指左右滑过窗户，阳光会跟着走。')}</span></p>
-    </div>
-    <div class="glass-view" aria-hidden="true"></div>
-    <div class="glass-bean" aria-live="polite">${link('coffee',t('瀏覽完整豆單','浏览完整豆单')+icon(),'button light')}</div>
-    <div class="glass-picker" role="group" aria-label="${t('選一支豆子','选一款豆子')}"></div>
-  </div>
-</section>
 <section class="section home-featured"><div class="wrap"><div class="section-heading"><div><div class="eyebrow">THE DURAS SELECTION</div><h2>${t('11 月到港熟豆','11 月到港熟豆')}</h2><p>${t('從明亮花果，到醇厚尾韻。先認識這幾款。','从明亮花果，到醇厚尾韵。先认识这几款。')}</p></div>${link('coffee',t('瀏覽完整豆單','浏览完整豆单')+icon(),'text-link')}</div><div class="coffee-grid">${featured.map(card).join('')}</div><p class="fine collection-note">${t('風味依原始豆單呈現。標籤為系列示意，實際規格與供應請洽詢。','风味依原始豆单呈现。标签为系列示意，实际规格与供应请咨询。')}</p>${greenArrival()}</div></section>${roastBand()}<section class="origin-strip"><div class="wrap"><div><span>${t('風味來自世界','风味来自世界')}</span><small>SELECTED ORIGINS</small></div><p>HONDURAS <i aria-hidden="true"></i> ETHIOPIA <i aria-hidden="true"></i> COSTA RICA <i aria-hidden="true"></i> GUATEMALA</p><a href="story.html">${t('認識我們','认识我们')} ${NE}</a></div></section>
 <section class="section story story-editorial"><div class="wrap story-grid"><div class="story-image"><img src="../shared/collection/pick.webp" alt="${t('手心裡的紅熟咖啡果實','手心里的红熟咖啡果实')}" loading="lazy"><div class="image-caption">COFFEE CHERRIES &nbsp; / &nbsp; HARVEST</div></div><div class="story-copy"><div class="eyebrow overline">COFFEE & ALL THINGS</div><h2>${t('品味，是一件<br>可以慢下來的事。','品味，是一件<br>可以慢下来的事。')}</h2><p>${t('我們用產地、品種與處理法，記錄咖啡的個性。花香、果韻、蜂蜜與堅果，每一個風味詞，都是邀請你親自探索的起點。','我们用产地、品种与处理法，记录咖啡的个性。花香、果韵、蜂蜜与坚果，每一个风味词，都是邀请你亲自探索的起点。')}</p><div class="story-rule"></div><div class="story-facts"><div><strong>${t('選豆有依據','选豆有依据')}</strong><span>${t('產地・品種・處理法','产地・品种・处理法')}</span></div><div><strong>${t('風味有個性','风味有个性')}</strong><span>${t('從豆單找到喜好','从豆单找到喜好')}</span></div></div><p><a class="text-link" href="${cn?'../our-story/zh-cn.html':'../our-story/'}">${t('閱讀 DURAS 品牌故事','阅读 DURAS 品牌故事')} ${icon()}</a></p></div></div></section>
 <section class="section reading-room">
