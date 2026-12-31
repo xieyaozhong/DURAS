@@ -3,6 +3,15 @@ window.DURAS_CATALOG = {
   "sheets": {
     "roasted": "menu-roasted.pdf?v=1m5il3oee2mp3"
   },
+  "menus": {
+    "roasted": {
+      "title": "龙津壕熟豆单",
+      "headline": "2026 年 11 月到港",
+      "tagline": "绽放庄园珍藏系列　曾获 2019 年 COE 第二名",
+      "note": "满 ¥500 免运",
+      "parts": []
+    }
+  },
   "roasted": [
     {
       "id": "cn-bicycle",

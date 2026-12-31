@@ -1,6 +1,6 @@
 // 豆單 → 官網：判斷這份豆單要更新哪一站、哪一個分類，把它換算成 catalog.js，並列出會改變的地方。
 // 這裡只做計算，不碰畫面和網路；讀寫官網在 publish.js。反方向（官網 → 豆單）是 data.js 的 beansFrom，兩邊要能來回不變。
-import {toSimple, countScript} from '../shared/han.js?v=20261231d';
+import {toSimple, countScript} from '../shared/han.js?v=20261231e';
 
 export const SITES = {tw: '台灣站', cn: '大陸站'}, CASH = {tw: 'NT$', cn: '¥'};
 export const CATS = {
@@ -145,6 +145,15 @@ function merge(old, rows, {region, cat, month, keep, changes, gone, icon}) {
   return list;
 }
 
+/* ---------- 標題、標語、分類標題和頁尾的字 ---------- */
+// 官網上的豆單照著顯示（各站 app.js 的 beanSheet）。分類標題記在它下面第一款商品的編號上；ids 是豆單的品項 → 商品編號
+const phrase = (v, max) => str(v).split('\u3000').map(s => text(s, max)).filter(Boolean).join('\u3000').slice(0, max);
+function wordsOf(doc, ids) {
+  const parts = []; let name = '';
+  for (const i of doc.items) { if (i.type === 'section') { if (i.on !== false) name = phrase(i.name, 40); } else if (name && ids.has(i.id)) { parts.push({at: ids.get(i.id), name}); name = ''; } }
+  return {title: phrase(doc.title, 40), headline: phrase(doc.headline, 60), tagline: phrase(doc.tagline, 120), note: phrase(doc.note, 120), parts};
+}
+
 const DRIP = /耳[掛挂]|[掛挂]耳|濾掛|滤挂|drip/i;
 // 回傳 {catalog, changes, asks, gone, ids, stop}。catalog 是更新後的整份商品資料；gone 是官網上有、豆單上沒有的；
 // ids 是豆單的品項 → 商品編號；stop 有字時不能更新，內容是原因
@@ -170,6 +179,13 @@ export function plan(doc, now, {region, cat, keep = false, icon = null}) {
   if (least && cat === 'roasted' && next.shipping && least !== next.shipping.threshold) { info('免運', next.shipping.threshold ? money(region, next.shipping.threshold) : '', money(region, least)); next.shipping = {...next.shipping, threshold: least, sourceText: region === 'cn' ? `满 ¥${least.toLocaleString('en-US')} 免运` : `滿 NT$${least.toLocaleString('en-US')} 免運`}; }
   const fee = cat === 'roasting' && /代烘[^\d\n]{0,16}(\d[\d,]*)/.exec(doc.note), amount = fee ? priceOf(fee[1]) : null;
   if (amount != null && next.roastingFee && amount !== next.roastingFee.amount) { info('代烘費', next.roastingFee.amount == null ? '洽詢' : `${next.roastingFee.amount} 元`, `${amount} 元`); next.roastingFee = {...next.roastingFee, amount}; }
+  // 豆單上其他的字。跟著月份、免運條件一起改的不重複列，只差空格的不算
+  if (now.menus) {
+    const was = now.menus[cat] || {}, is = wordsOf(doc, ids), bare = v => str(v).replace(/\s/g, ''), listed = (...names) => changes.some(c => c.kind === 'info' && names.includes(c.name));
+    const say = (name, a, b) => { if (bare(a) !== bare(b)) info(name, a, b || '不放'); }, head = w => [w.title, w.headline].filter(Boolean).join(' '), parts = w => (w.parts || []).map(x => x.name).join('、');
+    if (!listed('本期', '到港月份')) say('標題', head(was), head(is)); say('標語', str(was.tagline), is.tagline); if (!listed('免運', '代烘費')) say('頁尾', str(was.note), is.note);
+    say('分類標題', parts(was), parts(is)); if (!changes.length && !same(was.parts || [], is.parts)) info('分類標題', '', '換了位置'); next.menus = {...now.menus, [cat]: is};
+  }
   return {catalog: next, changes, asks: [...new Set(asks)], gone, ids, stop: ''};
 }
 

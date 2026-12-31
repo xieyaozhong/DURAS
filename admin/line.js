@@ -1,11 +1,11 @@
 // LINE 圖文選單：讓 LINE 官方帳號聊天室下方那塊選單，跟官網上台灣站的豆單一樣。
 // 畫面和點選範圍在 line-menu.js；掛到 LINE 上由登入服務做（cloudflare/line-desk.js），Channel secret 只存在那裡。
 // 第一次由使用者看過樣子、按「放上 LINE」；之後更新台灣站時就一起換（publish.js 寫入官網後會叫 followSite）。
-import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20261231d';
-import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20261231d';
-import {siteData} from './data.js?v=20261231d';
-import {toCanvas} from './engine.js?v=20261231d';
-import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20261231d';
+import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20261231e';
+import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20261231e';
+import {siteData} from './data.js?v=20261231e';
+import {toCanvas} from './engine.js?v=20261231e';
+import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20261231e';
 
 const dialog = $('#line-dialog'), view = $('#line-view'), box = $('#line-state'), foot = $('#line-foot'), LIMIT = 980000;      // LINE 的圖片上限是 1 MB
 // state：登入服務說的情況（見 line-desk.js 的 state()）；want：照官網最新的資料應該長什麼樣子 [{cat, fp}]；pics：畫好的三張圖

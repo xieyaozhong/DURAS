@@ -5,6 +5,29 @@ window.DURAS_CATALOG = {
     "roasting": "menu-roasting.pdf?v=4iax1oe5jeql",
     "roasted": "menu-roasted.pdf?v=14ijs9dbhgs6n"
   },
+  "menus": {
+    "roasted": {
+      "title": "獨樂思",
+      "headline": "2026 年 11 月熟豆單",
+      "tagline": "綻放莊園珍藏系列　曾獲 2019 年 COE 第二名",
+      "note": "以上產品滿$2000免運",
+      "parts": []
+    },
+    "green": {
+      "title": "獨樂思",
+      "headline": "2026 年 11 月到港",
+      "tagline": "綻放莊園珍藏系列　曾獲 2019 年 COE 第二名",
+      "note": "NT$3,000 以上免運　以上報價皆為未稅價",
+      "parts": []
+    },
+    "roasting": {
+      "title": "獨樂思生豆代烘",
+      "headline": "",
+      "tagline": "",
+      "note": "代烘費用＋包裝費：300 元",
+      "parts": []
+    }
+  },
   "roasted": [
     {
       "id": "tw-mybazhk81i9",

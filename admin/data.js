@@ -1,5 +1,5 @@
 // 豆單產生器：配色、Logo、豆單資料（官網商品 → 豆單、貼上文字 → 豆單）。
-import {SAMPLE} from './sync.js?v=20261231d';
+import {SAMPLE} from './sync.js?v=20261231e';
 
 /* ---------- 配色 ---------- */
 // accent 主色、gold 金線、ink 內文、muted 次要字、tint 淡底、line 細線、deep 深色底、glow 深色底上的主色
@@ -116,18 +116,19 @@ export async function docFromSite(docId, fresh) {
 export function docFrom(docId, {catalog, site}) {
   const {region, cat} = DOCS.find(d => d.id === docId), cn = region === 'cn', green = cat === 'green', roast = cat === 'roasting', b = beansFrom(catalog, cat);
   const ym = yearMonth(green ? catalog.greenHeading : catalog.roastedHeading), priced = b.items.some(i => i.prices[0]);
-  const ship = catalog.shipping || {}, word = cn && (/熟豆(.+价)$/.exec(str(catalog.roastedHeading)) || [])[1];
+  const ship = catalog.shipping || {}, word = cn && (/熟豆(.+价)$/.exec(str(catalog.roastedHeading)) || [])[1], mine = (catalog.menus || {})[cat], start = new Map(((mine || {}).parts || []).map(x => [x.at, x.name]));      // mine：上次更新官網時豆單上的標題、標語、分類標題和頁尾
   const doc = {
     v: 1, id: docId, region, stamp: stampOf(b, catalog),
     title: cn ? '龙津壕' : '獨樂思',
     headline: roast ? '生豆代烘' : ym + (cn ? `到港${word ? `（${word}）` : ''}` : green ? '到港（展場價）' : '熟豆單'),
     tagline: roast ? '' : cn ? '绽放庄园珍藏系列　曾获 2019 年 COE 第二名' : '綻放莊園珍藏系列　曾獲 2019 年 COE 第二名',
-    columns: b.columns, currency: cn ? '¥' : 'NT$', items: b.items,
+    columns: b.columns, currency: cn ? '¥' : 'NT$', items: b.items.flatMap(i => start.has(i.ref) ? [newSection(start.get(i.ref)), i] : [i]),
     extras: green || roast ? [] : (catalog.dripBags || []).filter(p => !p.hidden).map(p => ({id: uid(), ref: p.id, name: p.name, spec: str(p.weight), price: str(p.price)})),
     note: roast ? b.fee == null ? '' : `代烘費用＋包裝費：${Number(b.fee).toLocaleString('en-US')} 元` : green ? `NT$${(catalog.greenShippingThreshold || 0).toLocaleString('en-US')} 以上免運　以上報價皆為未稅價` : cn || ship.threshold ? str(ship.sourceText) : priced ? '' : '台幣售價與運費請洽詢',
     contact: [site.company, [site.contactPerson, site.phone].filter(Boolean).join('　'), site.address].filter(Boolean).join('\n'),
     qr: cn ? 'wechat' : 'line', qrUrl: '', qrLabel: QR[cn ? 'wechat' : 'line'].label[region]
   };
+  if (mine) for (const k of ['title', 'headline', 'tagline', 'note']) doc[k] = str(mine[k]);
   return level(doc, doc.stamp);
 }
 export function blankDoc() {

@@ -140,7 +140,7 @@
   width: max-content; max-width: 90vw; padding: 13px 22px; text-align: center;
 }
 .saved-status.show { opacity: 1; transform: translate(-50%,0) }
-.roast-row:not(.is-out):hover, .roast-mini li:hover { background: #ebdfc76b }
+.roast-mini li:hover { background: #ebdfc76b }
 .taste-options .taste-option:is(:hover,:focus-visible) { background: linear-gradient(transparent,#ebdfc756) }
 #flavor-finder { scroll-margin-top: 78px }
 .hero.pour-over { overflow: hidden }
@@ -267,7 +267,7 @@ html:has(dialog[open]) { overflow: hidden }
   .service-link,.service-link svg { transition: transform .35s,background .3s,border-color .3s }
   .service-link { animation: enter-copy .6s ease-out .25s both }
   .bag:has(#bag-count:not(:empty)) svg, .roast-add.on { animation: pulse .36s ease-out }
-  .match-start,.keep,.panel-choices button,.tasting-panel a,.plates a::before,.coffee-visual,.roast-row { transition: background .25s,border-color .28s,color .25s,opacity .3s }
+  .match-start,.keep,.panel-choices button,.tasting-panel a,.plates a::before,.coffee-visual { transition: background .25s,border-color .28s,color .25s,opacity .3s }
   .match-start svg,.chapters svg,.plate-line svg,.plates a > span svg,.enter svg,.reading-links .ico-ne,.keep svg,.panel-choices img { transition: transform .42s cubic-bezier(.15,.7,.35,1) }
   .scene-copy .eyebrow, .scene-copy h1 span, .scene-copy .tagline, .pour-over .hero-copy { animation: enter-copy .7s both }
   .scene-copy h1 span:first-child { animation-delay: .06s }

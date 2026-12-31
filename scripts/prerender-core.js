@@ -29,7 +29,7 @@
 
   // sources: {siteConfig, catalog, icons, app}（皆為原始碼字串）
   // run(scripts, globals): 在同一個沙盒依序執行 scripts，globals 為沙盒內的全域名稱。
-  // options.category: 精品咖啡頁預設顯示的分類（roasted／green／drip）。
+  // options.category: 精品咖啡頁預設顯示的分類（roasted／green／drip）；options.view: 'cards' 時改用圖卡，預設是豆單。
   function renderApp(sources, name, run, options) {
     const parts = templateParts(sources.app);
     const elements = new Map();
@@ -39,7 +39,7 @@
     };
     const category = JSON.stringify((options && options.category) || 'roasted');
     const extra = name === 'coffee'
-      ? `let category=${category};${parts.renderCatalog};renderCatalog();`
+      ? `let category=${category};${options && options.view === 'cards' ? "view='cards';" : ''}${parts.renderCatalog};renderCatalog();`
       : name === 'connect' ? 'renderPlatforms();feed();' : '';
     const globals = {
       window: {},

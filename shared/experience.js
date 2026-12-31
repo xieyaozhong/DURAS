@@ -217,7 +217,7 @@
         return `<li>${detailButton(p,`${productArt(p)}<span><strong>${esc(p.name)}</strong><small>${[p.origin,...p.notes.slice(0,3)].filter(Boolean).map(esc).join(' · ')}</small></span>`)}
           <button class="keep" data-keep="${esc(id)}">${glyph('favorite')}</button></li>`;
       }).join('');
-      const empty = `<div class="no-saves">${art('arabica')}<p>${t('點豆單上的愛心，留下想喝的咖啡。','点豆单上的爱心，留下想喝的咖啡。')}</p></div>`;
+      const empty = `<div class="no-saves">${art('arabica')}<p>${t('打開一款咖啡的介紹，點名稱旁邊的愛心，就會收在這裡。','打开一款咖啡的介绍，点名称旁边的爱心，就会收在这里。')}</p></div>`;
       draw('DURAS　/　FAVORITES',name,`${items ? `<ul class="saved-list">${items}</ul>` : empty}
         <a class="panel-detail" href="coffee.html">${t('瀏覽完整豆單','浏览完整豆单')} →</a>`);
       refresh();

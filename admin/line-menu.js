@@ -1,10 +1,10 @@
 // LINE 圖文選單的畫面：把台灣站的豆單畫成 LINE 聊天室下方那塊選單，一份豆單一個分頁，內容跟官網同一份資料。
 // 這裡只負責排版和算出哪裡可以點，連線在 line.js；真正掛到 LINE 上的是 cloudflare/line-desk.js。
 // 2500 × 1686 是 LINE 的大型選單，手機上大約縮成 390 × 263，所以最小的字也要 60 以上才看得清楚。
-import {Type, Page, bean} from './engine.js?v=20261231d';
-import {facesFor, ensure} from './fonts.js?v=20261231d';
-import {PALETTES, DOCS, docFrom} from './data.js?v=20261231d';
-import {CATS, SELLS} from './sync.js?v=20261231d';
+import {Type, Page, bean} from './engine.js?v=20261231e';
+import {facesFor, ensure} from './fonts.js?v=20261231e';
+import {PALETTES, DOCS, docFrom} from './data.js?v=20261231e';
+import {CATS, SELLS} from './sync.js?v=20261231e';
 
 export const SIZE = {w: 2500, h: 1686}, HELLO = '您好，我想詢問：';                     // HELLO：按「詢問訂購」時先替客人打好的開頭，要跟 cloudflare/line-desk.js 一樣
 const LOOK = 1;                                                            // 版面改了就加一，後台才會知道 LINE 上的是舊版面
@@ -21,13 +21,13 @@ export function boardsFrom(data) {
     const doc = docFrom(DOCS.find(d => d.region === 'tw' && d.cat === cat).id, data), many = doc.columns.length > 1, name = CATS[cat].name;
     const rows = doc.items.filter(i => i.on && i.type !== 'section' && i.name).map(i => ({name: i.name, small: [plain(i.tag), i.process].filter(Boolean).join('　'), prices: doc.columns.map((_, n) => money(i.prices[n]))}));
     const more = doc.extras.filter(x => x.name).map(x => ({name: x.name, small: plain(x.spec), prices: [money(x.price)]}));
-    return {cat, name, page: CATS[cat].page, head: doc.headline === name ? HEADS[cat] || name : doc.headline, note: `單位 ${doc.currency}${many ? '' : `／${doc.columns[0]}`}${doc.note ? `　${doc.note}` : ''}`, columns: doc.columns, rows, more};
+    return {cat, name, page: CATS[cat].page, head: !doc.headline || doc.headline === name ? HEADS[cat] || name : doc.headline, note: `單位 ${doc.currency}${many ? '' : `／${doc.columns[0]}`}${doc.note ? `　${doc.note}` : ''}`, columns: doc.columns, rows, more};
   }).filter(b => b.rows.length);
   const tabs = list.map(b => b.name);
   for (const b of list) b.fp = sign([LOOK, tabs, b]);
   return list;
 }
-const HEADS = {roasting: '挑生豆，我們替你烘好'};                                  // 標題跟分頁同名時，改說明這一頁在賣什麼
+const HEADS = {roasting: '挑生豆，我們替你烘好'};                                  // 沒有副標題、或跟分頁同名時，改說明這一頁在賣什麼
 function sign(v) { const s = JSON.stringify(v); let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return ((b >>> 0) * 4096 + (a >>> 20)).toString(36); }
 
 /* ---------- 排版 ---------- */
