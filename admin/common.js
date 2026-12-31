@@ -8,7 +8,7 @@ export const ICON = {
   eye: icon('<path d="M3.5 12S6.6 6.5 12 6.5 20.5 12 20.5 12 17.4 17.5 12 17.5 3.5 12 3.5 12z"/><circle cx="12" cy="12" r="2.6"/><path class="slash" d="m5 19 14-14"/>'),
   plus: icon('<path d="M12 6v12M6 12h12"/>'), x: icon('<path d="m7 7 10 10M17 7 7 17"/>'), back: icon('<path d="M14.5 5.5 8 12l6.5 6.5"/>'), go: icon('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>'), prev: icon('<path d="m7 14 5-5 5 5"/>'), next: icon('<path d="m7 10 5 5 5-5"/>'),
   check: icon('<path d="m6 12.5 4 4 8-9"/>'), up: icon('<path d="M12 18.5V6M7 10.5 12 5.5l5 5"/>'), none: icon('<circle cx="12" cy="12" r="7.5"/><path d="m6.8 17.2 10.4-10.4"/>'), down: icon('<path d="M12 4.5v10.5M7.75 11 12 15.25 16.25 11M5 19.5h14"/>'), share: icon('<path d="M12 14.5V4M8 7.5 12 3.5l4 4M7 11H5.5v9h13v-9H17"/>'),
-  site: icon('<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 2.3 3.8 5 3.8 8s-1.2 5.7-3.8 8c-2.6-2.3-3.8-5-3.8-8S9.4 6.3 12 4z"/>'), bin: icon('<path d="M6 7.5h12M9.5 7.5V5.25h5V7.5M7.5 7.5l.75 11.25h7.5L16.5 7.5M10.5 10.75v5M13.5 10.75v5"/>'), out: icon('<path d="M7 17 17 7M9 7h8v8"/>'), sheet: icon('<path d="M6.5 3.75h11v16.5h-11zM9.25 7.75h5.5M9.25 11h5.5M9.25 14.25h3.5"/>')
+  chat: icon('<path d="M4 5.25h16v11.5h-8.75L7.25 20.25v-3.5H4zM8 9.25h8M8 12.75h5"/>'), site: icon('<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 2.3 3.8 5 3.8 8s-1.2 5.7-3.8 8c-2.6-2.3-3.8-5-3.8-8S9.4 6.3 12 4z"/>'), bin: icon('<path d="M6 7.5h12M9.5 7.5V5.25h5V7.5M7.5 7.5l.75 11.25h7.5L16.5 7.5M10.5 10.75v5M13.5 10.75v5"/>'), out: icon('<path d="M7 17 17 7M9 7h8v8"/>'), sheet: icon('<path d="M6.5 3.75h11v16.5h-11zM9.25 7.75h5.5M9.25 11h5.5M9.25 14.25h3.5"/>')
 };
 
 let toastTimer;

@@ -101,6 +101,22 @@
 
 內建圖庫有 49 款 SVG 線條圖示與 27 張水彩插畫，定義在 `shared/product-icons.js`。兩站的插畫與 11 張咖啡情境圖放在 `shared/collection/`，另有 13 張咖啡園與生豆情境圖放在 `shared/origin/`，由 ImageGen 生成。品牌故事頁保留原有莊園實拍。
 
+### LINE 圖文選單
+
+把台灣站的三份豆單畫成 LINE 官方帳號聊天室下方的圖文選單，一份一個分頁（精品熟豆含耳掛、生豆代烘、到港生豆），直接看得到品名、處理法和價格。中間整塊會打開官網的那一頁；最下面是「完整豆單與風味」「詢問訂購」「電話與地址」。「詢問訂購」會打開鍵盤，先打好「您好，我想詢問：」；官方帳號的「聊天」沒開時，改成打開官網的聯絡頁。
+
+在後台的「完成」→「LINE 圖文選單」操作：
+
+1. **連結（只要一次）**：[LINE 官方帳號管理後台](https://manager.line.biz/) → 設定 → Messaging API → 啟用 Messaging API，選擇或新增服務提供者（Provider，**選好之後不能更換**），再把同一頁的 Channel ID 和 Channel secret 貼到後台。需要官方帳號的「管理員」權限。
+2. **放上 LINE**：先看過樣子再按。在 LINE 管理後台做的圖文選單會收起來，但不會被刪掉；停用這裡的選單，它就會回來。
+3. 之後每次更新台灣站，寫入官網後就接著換 LINE，只換有變的分頁。LINE 沒換成功不影響官網，可以在原地再試一次。
+
+- 直接改儲存庫的 `tw/catalog.js` 不會自動換，後台會寫「官網更新過，LINE 上還是舊的」，按一下就好。
+- 客人重新進入聊天室才會看到新的；電腦版 LINE 不會顯示圖文選單。沒有上架品項的豆單不會有分頁。
+- 不想連結的話，也可以按「存成圖片」（2500 × 1686，1 MB 以內），自己在 LINE 管理後台上傳，但要手動換，也不能切換分頁。
+- Channel secret 用 `GITHUB_CLIENT_SECRET` 衍生的金鑰加密後存在登入中繼，只用來換 15 分鐘的權杖；後台拿不到，也不會寫進儲存庫。在 LINE 重新產生 Channel secret 之後，要到後台重新連結。
+- 選單上的連結由登入中繼組，只能是官網的頁面、切換分頁和打開鍵盤；後台送不進別的網址。
+
 ### 豆單紀錄
 
 存成圖片、PDF、列印或更新官網時，會自動留一份：內容、版型、縮圖、自己上傳的 Logo，還有做成了什麼、更新過哪一站、誰做的、什麼時候。也可以按「還沒做完，先存起來」。從左上角的「豆單紀錄」打開任何一份就能接著改或重新輸出；打開前，手上還沒留過的那一份會先存起來。
@@ -121,6 +137,7 @@
 | `publish.js` | 更新官網的確認畫面、預覽與寫入 |
 | `work.js` | 做到一半的豆單存到後台、換裝置接著改、兩邊都改過時合併 |
 | `records.js`、`pictures.js` | 豆單紀錄；官網上的商品圖片 |
+| `line-menu.js`、`line.js` | LINE 圖文選單：畫面與點選範圍；預覽、連結、更新 |
 | `account.js`、`login-config.js` | 登入、業主帳號、讀寫 GitHub；登入的設定值 |
 | `common.js`、`desk.css` | 共用小工具；對話框、紀錄與帳號畫面的樣式 |
 | `fonts.js`、`cover.js`、`samples.js` | 字體清單與載入、各字體收字範圍、字體樣張 |
@@ -260,6 +277,7 @@ GitHub Pages 是靜態網站，GitHub 不允許瀏覽器直接完成登入交換
 | `admin/login-config.js` | 「用 GitHub 登入」的 Client ID、Google 的用戶端 ID、登入中繼網址、預設帳號、後台網址，以及大陸的備用入口 |
 | `cloudflare/github-login-worker.js`、`cloudflare/github-token.js` | 登入中繼（部署在 Cloudflare Workers）：GitHub 登入的權杖交換 |
 | `cloudflare/owner-desk.js`、`cloudflare/owner-check.js` | 業主帳號：登入、登入期限、代為更新官網、寫入前的內容檢查；豆單紀錄、做到一半的豆單 |
+| `cloudflare/line-desk.js` | LINE 圖文選單：連結官方帳號、換上新的選單、停用 |
 | `cloudflare/google-id.js` | 核對 Google 登入的身分證明 |
 | `cloudflare/box.js` | 經過備用入口時的加密與解密 |
 | `wrangler.toml` | Cloudflare 部署設定：只部署登入中繼 |

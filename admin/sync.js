@@ -1,6 +1,6 @@
 // 豆單 → 官網：判斷這份豆單要更新哪一站、哪一個分類，把它換算成 catalog.js，並列出會改變的地方。
 // 這裡只做計算，不碰畫面和網路；讀寫官網在 publish.js。反方向（官網 → 豆單）是 data.js 的 beansFrom，兩邊要能來回不變。
-import {toSimple, countScript} from '../shared/han.js?v=20261231b';
+import {toSimple, countScript} from '../shared/han.js?v=20261231c';
 
 export const SITES = {tw: '台灣站', cn: '大陸站'}, CASH = {tw: 'NT$', cn: '¥'};
 export const CATS = {

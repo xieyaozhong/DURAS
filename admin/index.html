@@ -11,13 +11,13 @@
 <link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="menu.css?v=20261231b">
-<link rel="stylesheet" href="desk.css?v=20261231b">
+<link rel="stylesheet" href="menu.css?v=20261231c">
+<link rel="stylesheet" href="desk.css?v=20261231c">
 <script defer src="../shared/product-icons.js"></script>
-<script defer src="../scripts/prerender-core.js?v=20261231b"></script>
-<script defer src="login-config.js?v=20261231b"></script>
-<script defer src="picks.js?v=20261231b"></script>
-<script type="module" src="menu.js?v=20261231b"></script>
+<script defer src="../scripts/prerender-core.js?v=20261231c"></script>
+<script defer src="login-config.js?v=20261231c"></script>
+<script defer src="picks.js?v=20261231c"></script>
+<script type="module" src="menu.js?v=20261231c"></script>
 </head>
 <body>
 <header class="top">
@@ -67,6 +67,13 @@
 <dialog class="win wide" id="look-dialog" aria-labelledby="look-title">
   <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="look-title" tabindex="-1" autofocus>更新後的官網</h2><span></span></header>
   <iframe id="look" title="更新後的官網"></iframe>
+</dialog>
+
+<!-- LINE 圖文選單：預覽、連結官方帳號、換到 LINE 上（line.js） -->
+<dialog class="win" id="line-dialog" aria-labelledby="line-title">
+  <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="line-title" tabindex="-1" autofocus>LINE 圖文選單</h2><span></span></header>
+  <div class="win-body"><div id="line-view"></div><div id="line-state"></div></div>
+  <footer class="win-foot" id="line-foot" hidden></footer>
 </dialog>
 
 <!-- 豆單紀錄：做過的豆單（records.js） -->

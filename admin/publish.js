@@ -1,10 +1,11 @@
 // 更新官網：把手上這份豆單換成官網的商品資料。先判斷是台灣還是大陸、列出會改的地方，使用者確認後才寫入。
 // 換算和判斷在 sync.js。一次更新是一個 commit：商品資料、可下載的豆單 PDF、商品照片、預先渲染的頁面，GitHub Pages 約一分鐘後就會更新。
 // 官網的頁面範本和 scripts/prerender.mjs 共用 scripts/prerender-core.js，兩邊寫出來的內容相同。
-import {$, ICON, esc, sleep, toast} from './common.js?v=20261231b';
-import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20261231b';
-import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20261231b';
-import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20261231b';
+import {$, ICON, esc, sleep, toast} from './common.js?v=20261231c';
+import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20261231c';
+import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20261231c';
+import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20261231c';
+import {lineFollows, followSite, openLine} from './line.js?v=20261231c';
 
 const PR = window.DURAS_PRERENDER, box = $('#publish-body'), foot = $('#publish-foot'), dialog = $('#publish-dialog');
 export const parse = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)), write = catalog => 'window.DURAS_CATALOG = ' + JSON.stringify(catalog, null, 2) + ';\n';
@@ -92,7 +93,7 @@ async function look() {
 }
 
 /* ---------- 寫入官網 ---------- */
-const STEPS = ['對照官網最新的內容', '製作可以下載的豆單 PDF', '產生網頁', '寫入官網', '等官網更新'];
+const STEPS = ['對照官網最新的內容', '製作可以下載的豆單 PDF', '產生網頁', '寫入官網', '更新 LINE 圖文選單', '等官網更新'], LINE = 4, LIVE = 5;      // LINE 那一步只有更新台灣站、而且選單已經放上 LINE 時才會出現（line.js）
 const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('檔案讀取失敗，請再試一次。')); r.readAsDataURL(blob); });
 function summary({region, cat, made}) {
   const named = made.changes.filter(c => c.kind !== 'order').map(c => c.kind === 'info' ? `${c.name}${c.text}` : `${KINDS[c.kind]}「${c.name}」`), list = named.slice(0, 4).join('、') + (named.length > 4 ? `等 ${named.length} 項` : '');
@@ -135,28 +136,39 @@ async function send(my, step) {
 }
 async function go() {
   const my = job, {region, cat, ctx} = my; my.error = ''; dialog.dataset.busy = ''; foot.hidden = true;
-  $('#publish-title').textContent = `更新${SITES[region]}`; box.innerHTML = `<ol class="steps">${STEPS.map(s => `<li>${s}</li>`).join('')}</ol><div id="publish-result"></div>`; dialog.scrollTop = 0;
+  $('#publish-title').textContent = `更新${SITES[region]}`; box.innerHTML = `<ol class="steps">${STEPS.map((s, i) => `<li${i === LINE ? ' hidden' : ''}>${s}</li>`).join('')}</ol><div id="publish-result"></div>`; dialog.scrollTop = 0;
+  const follow = region === 'tw' ? lineFollows() : Promise.resolve(false); follow.then(on => { rows[LINE].hidden = !on; });
   const rows = [...box.querySelectorAll('.steps li')], step = n => rows.forEach((li, i) => { li.className = i < n ? 'done' : i === n ? 'active' : ''; }); let got;
   for (let turn = 0; ; turn++) try { got = await send(my, step); break; }
   catch (err) {
     if (err.retry && !turn) continue; console.error(err); delete dialog.dataset.busy; if (my !== job) return; my.error = err.again ? err.message : `沒有更新成功，官網維持原樣。${err.message || ''}`; $('#publish-title').textContent = '更新官網'; draw(); const e = $('#publish-error'); if (e) e.scrollIntoView({block: 'center'}); return;
   }
-  delete dialog.dataset.busy; step(4); setSite(region, got.next, my.sites[region]); my.sites = {};
+  delete dialog.dataset.busy; step(LINE); rows[LIVE].className = 'active'; setSite(region, got.next, my.sites[region]); my.sites = {};
   ctx.onDone({region, cat, catalog: got.next, ids: my.made.ids, left: my.left}); const page = new URL(`../${region}/${CATS[cat].page}`, location.href).href, out = $('#publish-result');
-  if (out) out.innerHTML = `<div class="result"><h3>已經送出</h3><p class="fine" id="live">官網正在更新，大約一分鐘。可以先關掉這個視窗。${my.noSheet ? '豆單 PDF 太大，這次沒有放上官網。' : ''}</p><div class="btns"><a class="btn quiet" href="${esc(page)}" target="_blank" rel="noopener">${ICON.out}打開${SITES[region]}</a></div></div>`;
-  if (!AT_ENTRANCE && !/\.github\.io$/i.test(location.hostname)) return;
+  if (out) out.innerHTML = `<div class="result"><h3>已經送出</h3><p class="fine" id="live">官網正在更新，大約一分鐘。可以先關掉這個視窗。${my.noSheet ? '豆單 PDF 太大，這次沒有放上官網。' : ''}</p><p class="fine" id="live-line" hidden>LINE 圖文選單還在換，先不要關掉這個網頁。</p><div class="btns"><a class="btn quiet" href="${esc(page)}" target="_blank" rel="noopener">${ICON.out}打開${SITES[region]}</a></div></div>`;
+  // 台灣站寫好了，LINE 上的選單跟著換。沒換成功不影響官網，可以在這裡再試一次
+  my.toLine = async () => {
+    if (!await follow) { rows[LINE].className = 'done'; return; } const wait = $('#live-line'), bad = $('#line-bad'), here = () => job === my && dialog.open; if (bad) bad.remove(); rows[LINE].className = 'active'; if (wait && job === my) wait.hidden = false;
+    try { await followSite(got.next); rows[LINE].className = 'done'; if (!here()) toast('LINE 圖文選單也更新好了'); }
+    catch (err) {
+      console.error(err); rows[LINE].className = 'failed'; const html = `<div class="notice bad" id="line-bad"><p>官網已經更新，但 LINE 圖文選單沒有換成功。${esc(err.message)}</p><div class="btns"><button type="button" class="btn" data-pub="${err.code === 'line_broken' ? 'relink">重新連結' : 'line">再試一次'}</button></div></div>`;
+      if (job === my && $('#publish-result')) $('#publish-result').insertAdjacentHTML('beforeend', html); if (!here()) toast('官網更新了，但 LINE 圖文選單沒有換成功', '看原因', openLine, 12000);
+    }
+    if (job === my && $('#live-line')) $('#live-line').hidden = true;
+  };
+  my.toLine(); if (!AT_ENTRANCE && !/\.github\.io$/i.test(location.hostname)) return;
   const until = Date.now() + 5 * 60 * 1000;
   while (Date.now() < until) {
     await sleep(5000);
     try { const r = await fetch(`../${region}/catalog.js?v=${Date.now()}`, {cache: 'no-store'}); if (!r.ok || await r.text() !== got.catalog) continue; } catch { continue; }
-    if (job === my && $('#live')) { step(5); $('#publish-result h3').textContent = `${SITES[region]}更新好了`; $('#live').textContent = '重新整理官網就看得到。'; } if (!dialog.open) toast(`${SITES[region]}更新好了`); return;
+    if (job === my && $('#live')) { rows[LIVE].className = 'done'; $('#publish-result h3').textContent = `${SITES[region]}更新好了`; $('#live').textContent = '重新整理官網就看得到。'; } if (!dialog.open) toast(`${SITES[region]}更新好了`); return;
   }
   if (job === my && $('#live')) $('#live').textContent = '官網還在更新，請過幾分鐘再重新整理官網。';
 }
 
 dialog.addEventListener('click', event => {
   const b = event.target.closest('[data-pub]'); if (!b || b.disabled) return; const [act, value] = b.dataset.pub.split(':');
-  if (act === 'again') { review(); return; } if (act === 'go') { go(); return; } if (act === 'login') { startPublish(job.ctx); return; } if (act === 'look') { look(); return; }
+  if (act === 'again') { review(); return; } if (act === 'go') { go(); return; } if (act === 'login') { startPublish(job.ctx); return; } if (act === 'look') { look(); return; } if (act === 'line') { job.toLine(); return; } if (act === 'relink') { openLine(); return; }
   if (act === 'change') job.choose = true;
   if (act === 'region') { Object.assign(job, {region: value, cat: SELLS[value].includes(job.cat) ? job.cat : 'roasted', keep: null, picked: true, error: ''}); review(); return; }
   if (act === 'cat') Object.assign(job, {cat: value, keep: null, picked: true, error: ''}); if (act === 'keep') job.keep = !!value;
