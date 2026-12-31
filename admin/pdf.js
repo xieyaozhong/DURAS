@@ -1,7 +1,7 @@
 // 豆單產生器：PDF 輸出。文字轉成外框（印刷廠不需要字體），線條與橢圓標誌是向量，放大不糊。
 // 拿不到字檔時改用 300 dpi 點陣頁面，內容仍完整。
-import {faceInfo} from './fonts.js?v=20261231b';
-import {toCanvas, loadImage, rgb} from './engine.js?v=20261231b';
+import {faceInfo} from './fonts.js?v=20261231c';
+import {toCanvas, loadImage, rgb} from './engine.js?v=20261231c';
 
 /* ---------- TrueType 字形 ---------- */
 class TTF {
@@ -69,7 +69,7 @@ const parsed = new Map();
 async function fontsOf(name) {
   const face = faceInfo(name); if (!face) return [];
   const list = parsed.get(name) || []; parsed.set(name, list);
-  if (face.files.length > list.length) { const {default: unpack} = await import('./vendor/woff2.js?v=20261231b'); while (list.length < face.files.length) list.push(new TTF(await unpack(new Uint8Array(face.files[list.length])))); }
+  if (face.files.length > list.length) { const {default: unpack} = await import('./vendor/woff2.js?v=20261231c'); while (list.length < face.files.length) list.push(new TTF(await unpack(new Uint8Array(face.files[list.length])))); }
   return list;
 }
 

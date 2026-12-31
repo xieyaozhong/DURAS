@@ -18,6 +18,7 @@
 //   sheet:<編號>     那一份豆單本身：內容、版型、自己上傳的 Logo
 //   work:<誰>:<哪一份> 做到一半的豆單：內容與版型。誰：業主是 o.<id>，用 GitHub 登入的是 g.<帳號>
 //   file:<誰>:<編號>  裡面用到的圖：自己上傳的 Logo、要放上官網的照片；pack:<誰> 是這些圖的清單
+//   line、line-menu  連結的 LINE 官方帳號，和掛在上面的圖文選單（line-desk.js）
 //   lock             加密信封（box.js）用的一對鑰匙，第一次用到時產生
 //
 // 端點（POST、JSON；需要登入的帶 Authorization: Bearer <登入碼>）：
@@ -35,6 +36,7 @@
 //   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove, sheets} → {sha}
 //   /owner/menu      登入中，或 Bearer 為 GitHub 登入權杖 {action: list|get|put|mark|remove|restore, …} 豆單紀錄
 //   /owner/work      跟 menu 一樣的人 {action: list|put|file|pack, …} 做到一半的豆單
+//   /owner/line      跟 menu 一樣的人 {action: status|link|show|off|unlink, …} LINE 圖文選單，見 line-desk.js
 //   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove|term|extend, …}
 //   /owner/ping      試試看連不連得到。經過 /box 而且帶著登入 cookie 時多回 kept: true，用來確認轉送的主機有把 cookie 送過來
 //   /owner/key       → {key} 加密信封用的公鑰
@@ -47,6 +49,8 @@ import {DurableObject} from 'cloudflare:workers';
 import {exchange, signIn} from './github-token.js';
 import {newLock, loadLock, openBox} from './box.js';
 import {googleUser} from './google-id.js';
+import {Refuse} from './refuse.js';
+import {LineDesk} from './line-desk.js';
 import {REGIONS, PAGES, PHOTO, SHEETS, checkCatalog, checkPage, isPhoto, isSheet} from './owner-check.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -55,9 +59,6 @@ const TERMS = [7, 30, 90, 180, 365], days = (v, fallback) => TERMS.includes(v) ?
 const BODY_MAX = 7 * 1024 * 1024, PHOTO_MAX = 4 * 1024 * 1024, OWNERS_MAX = 20, DEVICES_MAX = 10;
 const MENUS_MAX = 2000, SHEET_MAX = 1.8 * 1024 * 1024, THUMB_MAX = 90000, MADE = ['png', 'pdf', 'print', 'draft'], WORK_MAX = 400 * 1024, FILES_MAX = 40;      // 資料庫一格最多 2 MB，豆單存成 UTF-8（直接存中文字串會佔兩倍）
 
-class Refuse extends Error {
-  constructor(status, code, more) { super(code); this.status = status; this.code = code; this.more = more; }
-}
 const bytes = s => new TextEncoder().encode(s);
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -87,7 +88,10 @@ export function weakPassword(p, account = '') {
 }
 
 export class OwnerDesk extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.db = ctx.storage; this.renewing = null; this.bosses = new Map(); this.seen = new Set(); this.rush = {at: 0, n: 0}; }
+  constructor(ctx, env) {
+    super(ctx, env); this.db = ctx.storage; this.renewing = null; this.bosses = new Map(); this.seen = new Set(); this.rush = {at: 0, n: 0}; this.aes = new Map();
+    this.line = new LineDesk({db: this.db, env, seal: data => this.seal(data, 'duras-line-link'), unseal: sealed => this.unseal(sealed, 'duras-line-link')});
+  }
 
   async fetch(request) {
     const path = new URL(request.url).pathname.replace(/\/+$/, ''), ip = request.headers.get('CF-Connecting-IP') || '';
@@ -113,6 +117,7 @@ export class OwnerDesk extends DurableObject {
     if (path === 'admin') return ok(await this.admin(input, bearer));
     if (path === 'menu') return ok(await this.menus(input, (await this.staff(bearer)).name));
     if (path === 'work') return ok(await this.work(input, (await this.staff(bearer)).who));
+    if (path === 'line') return ok(await this.line.run(input, (await this.staff(bearer)).name));
     const me = await this.who(bearer);
     if (path === 'me') return me.stay ? signed(about(me.owner, me.until)) : ok(about(me.owner, me.until));
     if (path === 'add') return ok(about(await this.add(input, me.owner.id), me.until));
@@ -303,18 +308,19 @@ export class OwnerDesk extends DurableObject {
   }
 
   /* ---------- 代寫用的 GitHub 連線 ---------- */
-  async sealKey() {
-    if (!this.aes) this.aes = crypto.subtle.importKey('raw', bytes(this.env.GITHUB_CLIENT_SECRET), 'HKDF', false, ['deriveKey'])
-      .then(k => crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: bytes('duras-owner-link')}, k, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']));
-    return this.aes;
+  // 存進資料庫前先加密。use：GitHub 的連線和 LINE 的連線各用各的金鑰
+  sealKey(use) {
+    if (!this.aes.has(use)) this.aes.set(use, crypto.subtle.importKey('raw', bytes(this.env.GITHUB_CLIENT_SECRET), 'HKDF', false, ['deriveKey'])
+      .then(k => crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: bytes(use)}, k, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt'])));
+    return this.aes.get(use);
   }
+  async seal(data, use = 'duras-owner-link') { const iv = random(12); return {iv: b64(iv), box: b64(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await this.sealKey(use), bytes(JSON.stringify(data)))))}; }
+  async unseal({iv, box}, use = 'duras-owner-link') { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(iv)}, await this.sealKey(use), unb64(box)))); }
   async store(login, at, got) {
-    const now = Date.now(), iv = random(12), data = {access: got.access_token, until: got.expires_in ? now + got.expires_in * SECOND : 0, refresh: got.refresh_token || ''};
-    const box = b64(new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await this.sealKey(), bytes(JSON.stringify(data)))));
-    await this.db.put('link', {login, at, renewed: now, iv: b64(iv), box}); await this.db.sync();
+    const now = Date.now(), data = {access: got.access_token, until: got.expires_in ? now + got.expires_in * SECOND : 0, refresh: got.refresh_token || ''};
+    await this.db.put('link', {login, at, renewed: now, ...await this.seal(data)}); await this.db.sync();
     return data.access;
   }
-  async unseal({iv, box}) { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(iv)}, await this.sealKey(), unb64(box)))); }
   async link({code, redirect_uri}, boss) {
     if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(code)) throw new Refuse(400, 'bad_request');
     const got = await exchange(this.env, {code, ...(typeof redirect_uri === 'string' ? {redirect_uri} : {})}); if (got.error) throw new Refuse(got.status, got.error);
@@ -497,10 +503,11 @@ export class OwnerDesk extends DurableObject {
     for (const k of (await this.db.list({prefix: 'pack:'})).keys()) await this.unpack(k.slice(5));
     const link = await this.db.get('link');
     if (link && !link.broken && now - link.renewed > 3 * DAY) await this.renew().catch(() => {});
+    await this.line.tidy().catch(() => {});
   }
 }
 
-const limit = path => ['/owner/photo', '/owner/pdf', '/owner/publish'].includes(path) ? BODY_MAX : path === '/owner/menu' ? SHEET_MAX + 200000 : path === '/owner/work' ? Math.ceil(SHEET_MAX * 4 / 3) + 2000 : 20000;
+const limit = path => ['/owner/photo', '/owner/pdf', '/owner/publish', '/owner/line'].includes(path) ? BODY_MAX : path === '/owner/menu' ? SHEET_MAX + 200000 : path === '/owner/work' ? Math.ceil(SHEET_MAX * 4 / 3) + 2000 : 20000;
 function parse(text) {
   let input; try { input = JSON.parse(text); } catch { throw new Refuse(400, 'bad_json'); }
   if (!input || typeof input !== 'object') throw new Refuse(400, 'bad_json');

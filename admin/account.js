@@ -1,7 +1,7 @@
 // 登入與業主帳號。業主用 Google 或帳號密碼；網站管理者用 GitHub，備用的是貼 Token。
 // 這裡也負責跟官網的儲存庫說話：gh() 讀寫 GitHub，業主的則由登入服務（cloudflare/owner-desk.js）代為讀寫，瀏覽器拿不到 GitHub 權杖。
 // 登入資料只存在使用者自己的瀏覽器。豆單本身的操作在 menu.js，更新官網在 publish.js。
-import {$, $$, ICON, esc, sleep, toast, busy, complain, copyText, day} from './common.js?v=20261231b';
+import {$, $$, ICON, esc, sleep, toast, busy, complain, copyText, day} from './common.js?v=20261231c';
 
 const TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1', USER_KEY = 'duras-admin-user-v1', OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1';
 const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1', ROUTE_KEY = 'duras-admin-route-v1', BYE_KEY = 'duras-admin-bye-v1';
@@ -338,6 +338,8 @@ function deskError(code, data) {
   if (code === 'weak_password') return {short: '密碼至少要 8 個字。', mix: '密碼要有英文字母，再加上數字或符號。', common: '這個密碼太常見，容易被猜到，請換一個。', account: '密碼不要跟帳號太像。'}[data.why] || '請換一個密碼。';
   if (code === 'google_unknown') return `${data.email || '這個 Google 帳號'}還沒有開通。請打開網站管理者傳給你的設定連結，在那裡按 Google 登入。`;
   if (code === 'refused') return `內容沒有通過檢查：${data.why || '有不能用的內容'}。`;
+  if (code === 'line_form') return data.why === 'id' ? 'Channel ID 是一串 10 個數字左右的號碼，請再看一次。' : 'Channel secret 是 32 個字的英文和數字，請整串複製。';
+  if (code === 'line_rejected') return `LINE 沒有接受這次更新${data.why ? `（${data.why}）` : ''}。原本的選單不受影響。`;
   if (code === 'other_account') return `GitHub 目前登入的是 @${data.login}，跟後台的 @${state.user} 不同。請先在 GitHub 換回 @${state.user}，再試一次。`;
   return {
     wrong_login: '帳號或密碼不對。', signed_out: '登入已到期，請重新登入。', invite_used: '這條設定連結已經用過或過期了。設定過的話，直接登入就好；還沒有的話，請網站管理者再傳一次。',
@@ -346,6 +348,8 @@ function deskError(code, data) {
     admin_only: '只有網站管理者可以做這件事，請用有管理權限的 GitHub 帳號登入。', not_linked: own ? '更新官網用的連線還沒設定好，請告訴網站管理者。你的豆單都還在。' : '還沒連結 GitHub。', link_broken: own ? '更新官網用的連線斷了，請網站管理者到「業主帳號」重新連結一次。你的豆單都還在。' : 'GitHub 連線斷了，請重新連結。',
     no_push: '這個 GitHub 帳號沒有寫入官網的權限。', github_unavailable: 'GitHub 暫時沒有回應，請稍後再試。', github_refused: own ? '官網不接受這次寫入，請告訴網站管理者。你的豆單都還在。' : 'GitHub 不讓後台寫入官網。請到 GitHub 的 Settings → Applications，在後台的 App 按 Configure，確認有選這個儲存庫，且 Contents 權限是「Read and write」，再試一次。',
     outdated: '官網剛好被其他人更新，請再試一次。', too_big: '檔案太大了，請換小一點的。', bad_photo: '這張照片的格式不能用，請換成 JPG 或 PNG。', bad_pdf: '豆單 PDF 沒有通過檢查，請再試一次。', no_menu: '這份豆單已經不在紀錄裡了。', menus_full: '豆單紀錄滿了，請先刪掉不用的。',
+    line_off: '還沒連結 LINE 官方帳號。', line_refused: 'LINE 說這組 Channel ID 和 Channel secret 不對。請回到 LINE 後台的「Messaging API」那一頁，兩個都重新複製一次。', line_not_bot: '這是別種服務的 Channel（例如 LINE 登入）。請用 LINE 官方帳號管理後台「Messaging API」那一頁的。', line_broken: 'LINE 的連結失效了，多半是 Channel secret 重新產生過，請重新連結一次。',
+    line_busy: 'LINE 說剛剛換太多次了，請過一陣子再試，最久一小時。原本的選單不受影響。', line_unavailable: 'LINE 暫時沒有回應，請稍後再試。原本的選單不受影響。', line_bad: '選單沒有通過檢查，請重新整理網頁再試一次。', line_need: '別台裝置剛好也在更新，請再試一次。',
     not_found: '登入服務正在更新，請一分鐘後再試。', server_error: '登入服務暫時出錯，請一分鐘後再試。', bad_verification_code: '授權碼已失效，請再試一次。'
   }[code] || `登入服務沒有回應${code ? '（' + code + '）' : ''}，請稍後再試。`;
 }
@@ -358,7 +362,7 @@ async function deskFetch(path, body, token, options = {}) {
   if (res.status >= 200 && res.status < 300) return res.text;
   let data = {}; try { data = JSON.parse(res.text); } catch { /* 非 JSON */ }
   const code = data.error || (path === 'read' ? 'github_unavailable' : '');      // 讀官網的檔案時，GitHub 回什麼就原樣轉回來，沒有錯誤代碼
-  const err = new ApiError(res.status, deskError(code, data), code);
+  const err = Object.assign(new ApiError(res.status, deskError(code, data), code), {why: data.why || ''});
   if (data.error === 'signed_out' && state.owner && token === state.owner.token) { forget(); state.expired = true; renderAccount(); }
   throw err;
 }
@@ -498,7 +502,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./vendor/qrcode.js?v=20261231b'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./vendor/qrcode.js?v=20261231c'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }

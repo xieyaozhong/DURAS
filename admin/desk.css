@@ -78,6 +78,29 @@ input[type=password]:focus{border-color:var(--wine);outline:none;box-shadow:0 0 
 .steps .done:before{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 3px #fff}
 #look{flex:1;width:100%;border:0;background:#fff}
 
+.steps .failed{color:var(--ink)}
+.steps .failed:before{border-color:var(--danger);background:linear-gradient(45deg,transparent 44%,var(--danger) 44% 56%,transparent 56%)}
+.steps+div .notice{margin:12px 0 0}
+
+/* ---------- LINE 圖文選單 ---------- */
+/* 按鈕疊在圖上對應的位置，跟在 LINE 裡一樣可以點 */
+[data-live=linemenu] .btn+.fine{margin-top:10px}
+.line-menu{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:#fff}
+.line-menu img{display:block;width:100%;height:auto}
+.line-menu button,.line-menu a{position:absolute}
+.line-menu :focus-visible{outline-offset:-3px}
+.line-menu.hold button,.line-menu.hold a{display:none}.line-menu.hold img{-webkit-touch-callout:default}
+@media (hover:hover){.line-menu button:hover,.line-menu a:hover{background:#7027300f}}
+.line-under{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 0 16px}
+.line-under .link{flex:none}
+#line-form h3{margin-bottom:4px}
+.line-steps{margin:8px 0 14px;padding-left:20px;list-style:decimal;font-size:14px;line-height:1.75}.line-steps li+li{margin-top:6px}.line-steps b{font-weight:600}
+#line-form .btn.wide{margin-top:14px}#line-form .btn+.fine{margin-top:10px}#line-form .form-error{margin:14px 0 0}
+.line-who{font-size:15px;color:var(--muted);overflow-wrap:anywhere}.line-who b{font-weight:600;color:var(--ink)}
+.line-who+.notice,.line-who+.fine,.line-ok{margin-top:12px}#line-state .notice+.fine{margin-top:0}
+.line-ok{display:flex;align-items:center;gap:7px;font-size:16px}.line-ok .ico{width:20px;height:20px;color:var(--ok);stroke-width:2}.line-ok+.fine{margin-top:4px}
+#line-state .more{margin-top:16px}
+
 /* ---------- 豆單紀錄 ---------- */
 .rec-filter{margin-bottom:8px}
 .rec-month h3{padding:14px 0 8px;font:normal 17px/1.4 var(--serif)}
