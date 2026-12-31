@@ -2,7 +2,7 @@ window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆單",
   "sheets": {
     "green": "menu-green.pdf?v=j6x9ogvpmgmf",
-    "roasting": "menu-roasting.pdf?v=1qrf82m1xzp6zj",
+    "roasting": "menu-roasting.pdf?v=1xm68n7otr2dz",
     "roasted": "menu-roasted.pdf?v=14o3iqq10jpg38"
   },
   "roasted": [
@@ -719,23 +719,138 @@ window.DURAS_CATALOG = {
   ],
   "roasting": [
     {
-      "id": "tw-roast-hope",
-      "name": "希望莊園",
-      "variety": "貝娜蒂娜",
-      "process": "蜜處理",
-      "origin": "薩爾瓦多",
-      "altitude": "1700m",
+      "id": "tw-roast-mybcbieu168",
+      "name": "綻放翡翠",
+      "variety": "藝伎",
+      "process": "日曬",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
       "weight": "公斤",
-      "price": 3200,
+      "price": 1700,
+      "notes": [
+        "白花",
+        "柑橘",
+        "莓果",
+        "接骨木",
+        "莓子酸"
+      ]
+    },
+    {
+      "id": "tw-roast-mybcbieu169",
+      "name": "帕卡金綻",
+      "variety": "帕卡瑪拉",
+      "process": "水洗",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "公斤",
+      "price": 1060,
+      "notes": [
+        "甜瓜",
+        "堅果",
+        "可可",
+        "檸檬",
+        "蔗糖甜"
+      ]
+    },
+    {
+      "id": "tw-roast-mybcbieu16a",
+      "name": "紅寶石",
+      "variety": "紅卡度艾",
+      "process": "厭氧",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "公斤",
+      "price": 1060,
+      "notes": [
+        "柑橘",
+        "莓果",
+        "梅子",
+        "砂糖"
+      ]
+    },
+    {
+      "id": "tw-roast-mybcbiev16b",
+      "name": "綻放92",
+      "variety": "黃卡杜艾",
+      "process": "日曬",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "公斤",
+      "price": 1030,
       "notes": [
         "花香",
-        "檸檬卡士達",
-        "櫻桃",
-        "桃子",
-        "甜橙",
-        "果酸優雅細緻"
-      ],
-      "series": "2026 COE No.1"
+        "柑橘",
+        "楊桃",
+        "莓果",
+        "紅糖",
+        "佛手柑"
+      ]
+    },
+    {
+      "id": "tw-roast-mybcbiev16c",
+      "name": "琥珀之冠",
+      "variety": "黃卡杜艾",
+      "process": "水洗",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "公斤",
+      "price": 1030,
+      "notes": [
+        "李子",
+        "堅果",
+        "巧克力",
+        "香草",
+        "楓糖"
+      ]
+    },
+    {
+      "id": "tw-roast-mybcbiev16d",
+      "name": "緋紅果韻",
+      "variety": "紅卡度艾",
+      "process": "日曬",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "公斤",
+      "price": 1030,
+      "notes": [
+        "莓果",
+        "葡萄",
+        "巧克力",
+        "桃子香"
+      ]
+    },
+    {
+      "id": "tw-roast-mybcbiev16e",
+      "name": "花漾金韻",
+      "variety": "卡度艾＋波旁",
+      "process": "水洗",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "公斤",
+      "price": 660,
+      "notes": [
+        "檸檬",
+        "可可",
+        "杏仁",
+        "棕糖"
+      ]
+    },
+    {
+      "id": "tw-roast-mybcbiev16f",
+      "name": "綻放珍藏",
+      "variety": "卡度艾＋波旁",
+      "process": "日曬",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "公斤",
+      "price": 660,
+      "notes": [
+        "葡萄",
+        "巧克力",
+        "可可茶",
+        "柑橘",
+        "口感飽和"
+      ]
     },
     {
       "id": "tw-roast-edward",
@@ -773,58 +888,6 @@ window.DURAS_CATALOG = {
         "柑橘"
       ],
       "soldOut": true
-    },
-    {
-      "id": "tw-roast-huakui",
-      "name": "花魁谷",
-      "variety": "原生種",
-      "process": "日曬",
-      "origin": "衣索比亞",
-      "altitude": "2300–2400m",
-      "weight": "公斤",
-      "price": 660,
-      "notes": [
-        "花香",
-        "山竹",
-        "佛手柑",
-        "藍莓",
-        "果汁感"
-      ]
-    },
-    {
-      "id": "tw-roast-kafeiya",
-      "name": "卡菲婭",
-      "variety": "藝伎",
-      "process": "水洗",
-      "origin": "衣索比亞",
-      "altitude": "1800–2000m",
-      "weight": "公斤",
-      "price": 650,
-      "notes": [
-        "檸檬",
-        "白柚",
-        "花茶香",
-        "紅糖",
-        "酸值細緻"
-      ]
-    },
-    {
-      "id": "tw-roast-huabeiguona",
-      "name": "花貝果娜",
-      "variety": "原生種",
-      "process": "水洗",
-      "origin": "衣索比亞",
-      "altitude": "2000–2200m",
-      "weight": "公斤",
-      "price": 550,
-      "notes": [
-        "茉莉花",
-        "杏桃",
-        "檸檬卡士達",
-        "橘子醬",
-        "可可",
-        "清爽的果酸"
-      ]
     },
     {
       "id": "tw-roast-rose-gesha",
@@ -896,6 +959,23 @@ window.DURAS_CATALOG = {
       ]
     },
     {
+      "id": "tw-roast-mybcbiev16g",
+      "name": "貝多芬",
+      "variety": "塔拉珠",
+      "process": "水洗",
+      "origin": "哥斯大黎加",
+      "altitude": "1900m",
+      "weight": "公斤",
+      "price": 700,
+      "notes": [
+        "綠葡萄",
+        "香草",
+        "草莓",
+        "甜瓜",
+        "柑橘香氣"
+      ]
+    },
+    {
       "id": "tw-roast-toraja",
       "name": "蘇拉威西拖拿加班賽",
       "variety": "S-795",
@@ -911,6 +991,79 @@ window.DURAS_CATALOG = {
         "花香",
         "body 醇厚香氣飽滿"
       ]
+    },
+    {
+      "id": "tw-roast-huakui",
+      "name": "花魁谷",
+      "variety": "原生種",
+      "process": "日曬",
+      "origin": "衣索比亞",
+      "altitude": "2300–2400m",
+      "weight": "公斤",
+      "price": 660,
+      "notes": [
+        "花香",
+        "山竹",
+        "佛手柑",
+        "藍莓",
+        "果汁感"
+      ]
+    },
+    {
+      "id": "tw-roast-kafeiya",
+      "name": "卡菲婭",
+      "variety": "藝伎",
+      "process": "水洗",
+      "origin": "衣索比亞",
+      "altitude": "1800–2000m",
+      "weight": "公斤",
+      "price": 650,
+      "notes": [
+        "檸檬",
+        "白柚",
+        "花茶香",
+        "紅糖",
+        "酸值細緻"
+      ]
+    },
+    {
+      "id": "tw-roast-hope",
+      "name": "希望莊園",
+      "variety": "貝娜蒂娜",
+      "process": "蜜處理",
+      "origin": "薩爾瓦多",
+      "altitude": "1700m",
+      "weight": "公斤",
+      "price": 3200,
+      "notes": [
+        "花香",
+        "檸檬卡士達",
+        "櫻桃",
+        "桃子",
+        "甜橙",
+        "果酸優雅細緻"
+      ],
+      "series": "2026 COE No.1",
+      "hidden": true
+    },
+    {
+      "id": "tw-roast-huabeiguona",
+      "name": "花貝果娜",
+      "variety": "原生種",
+      "process": "水洗",
+      "origin": "衣索比亞",
+      "altitude": "2000–2200m",
+      "weight": "公斤",
+      "price": 550,
+      "notes": [
+        "茉莉花",
+        "杏桃",
+        "檸檬卡士達",
+        "橘子醬",
+        "可可",
+        "清爽的果酸"
+      ],
+      "hidden": true
     }
   ],
   "roastingFee": {
