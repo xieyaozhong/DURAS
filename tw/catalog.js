@@ -2,9 +2,28 @@ window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆單",
   "sheets": {
     "green": "menu-green.pdf?v=j6x9ogvpmgmf",
-    "roasting": "menu-roasting.pdf?v=1qrf82m1xzp6zj"
+    "roasting": "menu-roasting.pdf?v=1qrf82m1xzp6zj",
+    "roasted": "menu-roasted.pdf?v=14o3iqq10jpg38"
   },
   "roasted": [
+    {
+      "id": "tw-mybazhk81i9",
+      "name": "自行車",
+      "variety": "藝伎",
+      "process": "水洗",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "半磅",
+      "price": 1200,
+      "notes": [
+        "橙花",
+        "檸檬",
+        "柑橘",
+        "接骨木",
+        "黃糖"
+      ],
+      "icon": "art-blossom"
+    },
     {
       "id": "tw-jade",
       "name": "綻放翡翠",
@@ -12,8 +31,8 @@ window.DURAS_CATALOG = {
       "process": "日曬",
       "origin": "宏都拉斯",
       "altitude": "1450–1750m",
-      "weight": "100g",
-      "price": null,
+      "weight": "半磅",
+      "price": 1200,
       "notes": [
         "白花",
         "柑橘",
@@ -29,8 +48,8 @@ window.DURAS_CATALOG = {
       "process": "日曬",
       "origin": "宏都拉斯",
       "altitude": "1450–1750m",
-      "weight": "120g",
-      "price": null,
+      "weight": "半磅",
+      "price": 700,
       "notes": [
         "花香",
         "柑橘",
@@ -41,52 +60,73 @@ window.DURAS_CATALOG = {
       ]
     },
     {
+      "id": "tw-mybazhk91ia",
+      "name": "紅寶石",
+      "variety": "紅卡度艾",
+      "process": "厭氧",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "半磅",
+      "price": 700,
+      "notes": [
+        "柑橘",
+        "莓果",
+        "莓子",
+        "砂糖"
+      ],
+      "icon": "art-red-plum"
+    },
+    {
+      "id": "tw-mybazhk91ib",
+      "name": "帕卡金綻",
+      "variety": "帕卡瑪拉",
+      "process": "水洗",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
+      "weight": "半磅",
+      "price": 700,
+      "notes": [
+        "甜瓜",
+        "堅果",
+        "可可",
+        "檸檬",
+        "蔗糖甜"
+      ],
+      "icon": "art-melon"
+    },
+    {
       "id": "tw-crimson-fruit",
       "name": "緋紅果韻",
       "variety": "紅卡度艾",
       "process": "日曬",
       "origin": "宏都拉斯",
       "altitude": "1450–1750m",
-      "weight": "120g",
-      "price": null,
+      "weight": "半磅",
+      "price": 700,
       "notes": [
-        "果",
+        "莓果",
         "葡萄",
         "巧克力",
         "桃子香"
       ]
     },
     {
-      "id": "tw-mozart",
-      "name": "莫札特",
-      "variety": "卡杜艾",
-      "process": "葡萄乾蜜處理",
-      "origin": "哥斯大黎加",
-      "altitude": "1800–1900m",
+      "id": "tw-mybazhk91ic",
+      "name": "琥珀之冠",
+      "variety": "黃卡杜艾",
+      "process": "水洗",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1750m",
       "weight": "半磅",
-      "price": null,
+      "price": 700,
       "notes": [
-        "紫葡萄及莓果汁的酸甜口感",
-        "瓜類甜味",
-        "酒釀發酵香氣"
-      ]
-    },
-    {
-      "id": "tw-huakui",
-      "name": "花魁谷",
-      "variety": "原生種",
-      "process": "日曬",
-      "origin": "衣索比亞",
-      "altitude": "2300–2400m",
-      "weight": "半磅",
-      "price": null,
-      "notes": [
-        "花香",
-        "山竹",
-        "佛手柑",
-        "藍莓",
-        "果汁感"
-      ]
+        "李子",
+        "堅果",
+        "巧克力",
+        "香草",
+        "楓糖"
+      ],
+      "icon": "art-chocolate"
     },
     {
       "id": "tw-golden-floral",
@@ -96,7 +136,7 @@ window.DURAS_CATALOG = {
       "origin": "宏都拉斯",
       "altitude": "1450–1750m",
       "weight": "半磅",
-      "price": null,
+      "price": 500,
       "notes": [
         "檸檬",
         "可可",
@@ -112,7 +152,7 @@ window.DURAS_CATALOG = {
       "origin": "宏都拉斯",
       "altitude": "1450–1750m",
       "weight": "半磅",
-      "price": null,
+      "price": 500,
       "notes": [
         "葡萄",
         "巧克力",
@@ -120,6 +160,93 @@ window.DURAS_CATALOG = {
         "柑橘",
         "口感飽和"
       ]
+    },
+    {
+      "id": "tw-mozart",
+      "name": "莫札特",
+      "variety": "卡杜艾",
+      "process": "葡萄乾蜜處理",
+      "origin": "哥斯大黎加",
+      "altitude": "1800–1900m",
+      "weight": "半磅",
+      "price": 600,
+      "notes": [
+        "紫葡萄及莓果汁的酸甜口感",
+        "瓜類甜味",
+        "酒釀發酵香氣"
+      ]
+    },
+    {
+      "id": "tw-mybazhk91id",
+      "name": "貝多芬",
+      "variety": "塔拉珠",
+      "process": "水洗",
+      "origin": "哥斯大黎加",
+      "altitude": "1900m",
+      "weight": "半磅",
+      "price": 600,
+      "notes": [
+        "綠葡萄",
+        "香草",
+        "草莓",
+        "甜瓜",
+        "柑橘香氣"
+      ],
+      "icon": "art-melon"
+    },
+    {
+      "id": "tw-huakui",
+      "name": "花魁谷",
+      "variety": "原生種",
+      "process": "日曬",
+      "origin": "衣索比亞",
+      "altitude": "2300–2400m",
+      "weight": "半磅",
+      "price": 600,
+      "notes": [
+        "花香",
+        "山竹",
+        "佛手柑",
+        "藍莓",
+        "果汁感"
+      ]
+    },
+    {
+      "id": "tw-mybazhk91ie",
+      "name": "卡菲婭",
+      "variety": "藝伎",
+      "process": "水洗",
+      "origin": "衣索比亞",
+      "altitude": "1800–2000m",
+      "weight": "半磅",
+      "price": 600,
+      "notes": [
+        "檸檬",
+        "白柚",
+        "花茶香",
+        "紅糖",
+        "蜜糖",
+        "酸值細緻"
+      ],
+      "icon": "art-lemon"
+    },
+    {
+      "id": "tw-mybazhk91if",
+      "name": "蘇拉威西托拿加班賽",
+      "variety": "S-795",
+      "process": null,
+      "origin": "印尼",
+      "altitude": "1600–2177m",
+      "weight": "半磅",
+      "price": 600,
+      "notes": [
+        "莓果",
+        "楓糖甜",
+        "柑橘甜酸",
+        "花香",
+        "body醇厚香氣飽滿"
+      ],
+      "icon": "art-elderflower"
     },
     {
       "id": "tw-fruit-begonna",
@@ -185,30 +312,42 @@ window.DURAS_CATALOG = {
   "dripBags": [
     {
       "id": "tw-drip-nov",
-      "name": "耳掛包",
+      "name": "水洗精品耳掛包",
       "variety": null,
       "origin": null,
       "process": null,
       "altitude": null,
       "notes": [],
-      "price": null,
-      "weight": "10 入"
+      "price": 400,
+      "weight": "10入*10g"
     },
     {
       "id": "tw-drip-gesha-nov",
-      "name": "藝伎耳掛包",
+      "name": "藝伎精品耳掛包",
       "variety": "藝伎",
       "origin": null,
       "process": null,
       "altitude": null,
       "notes": [],
-      "price": null,
-      "weight": "10 入"
+      "price": 500,
+      "weight": "10入*10g"
+    },
+    {
+      "id": "tw-drip-mybazhka1ig",
+      "name": "日曬精品耳掛包",
+      "variety": null,
+      "process": null,
+      "origin": null,
+      "altitude": null,
+      "weight": "10入*10g",
+      "price": 400,
+      "notes": [],
+      "icon": "art-drip-ivory"
     }
   ],
   "shipping": {
-    "threshold": null,
-    "sourceText": "台灣熟豆與耳掛運費請洽詢",
+    "threshold": 2000,
+    "sourceText": "滿 NT$2,000 免運",
     "scope": "台灣熟豆與耳掛",
     "currency": "TWD",
     "serviceArea": null
