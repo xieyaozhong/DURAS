@@ -160,7 +160,7 @@
     }
     first();
   }
-  each('[data-match]', b => { b.hidden = false; b.onclick = start; });
+  each('[data-match]', b => { b.hidden = false; b.setAttribute('aria-haspopup','dialog'); b.onclick = e => { e.preventDefault(); start(); }; });
 
   if (regional) setupFavorites();
   function setupFavorites() {

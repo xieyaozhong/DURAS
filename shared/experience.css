@@ -146,21 +146,6 @@
 .hero.pour-over { overflow: hidden }
 .nav a::after { transform-origin: left }
 .header { box-shadow: 0 4px 26px #30180408 }
-.service-link {
-  display: flex; position: absolute; bottom: 7%; right: 6%; align-items: center;
-  gap: 12px; font-size: 14px; letter-spacing: .11em; color: #fff2d8;
-  background: #180d08c7; border: 1px solid #f9dfb566; padding: 10px 18px 10px 14px;
-  backdrop-filter: blur(9px);
-}
-.service-link span { display: grid; place-items: center; color: #edc58c }
-.service-link .ico-ne { width: 18px; height: 18px; margin-left: 6px }
-.service-link:hover { background: #2b170c; border-color: #ffebcc }
-.service-link:hover .ico-ne { transform: translate(2px,-2px) }
-.service-link:hover .motif { transform: rotate(-6deg) }
-@media(max-width:800px) {
-  .service-link { bottom: 23px; right: 6%; padding: 7px 13px; gap: 8px; font-size: 13px }
-  .service-link .motif { width: 29px; height: 29px }
-}
 @media (min-width:801px) and (max-width:1230px) {
   .header .bag-label { display: none }
   .header-inner { gap: 12px }
@@ -264,8 +249,6 @@ html:has(dialog[open]) { overflow: hidden }
 }
 @media (prefers-reduced-motion:no-preference) {
   .cover .scenes img { transition: opacity .7s ease, scale .75s ease }
-  .service-link,.service-link svg { transition: transform .35s,background .3s,border-color .3s }
-  .service-link { animation: enter-copy .6s ease-out .25s both }
   .bag:has(#bag-count:not(:empty)) svg, .roast-add.on { animation: pulse .36s ease-out }
   .match-start,.keep,.panel-choices button,.tasting-panel a,.plates a::before,.coffee-visual { transition: background .25s,border-color .28s,color .25s,opacity .3s }
   .match-start svg,.chapters svg,.plate-line svg,.plates a > span svg,.enter svg,.reading-links .ico-ne,.keep svg,.panel-choices img { transition: transform .42s cubic-bezier(.15,.7,.35,1) }
