@@ -1,5 +1,5 @@
 // 豆單產生器：配色、Logo、豆單資料（官網商品 → 豆單、貼上文字 → 豆單）。
-import {SAMPLE} from './sync.js?v=20261231e';
+import {SAMPLE} from './sync.js?v=20270101a';
 
 /* ---------- 配色 ---------- */
 // accent 主色、gold 金線、ink 內文、muted 次要字、tint 淡底、line 細線、deep 深色底、glow 深色底上的主色
