@@ -1,11 +1,11 @@
 // 更新官網：把手上這份豆單換成官網的商品資料。先判斷是台灣還是大陸、列出會改的地方，使用者確認後才寫入。
 // 換算和判斷在 sync.js。一次更新是一個 commit：商品資料、可下載的豆單 PDF、給 LINE 自動回覆用的豆單圖片（台灣站）、商品照片、預先渲染的頁面，GitHub Pages 約一分鐘後就會更新。
 // 官網的頁面範本和 scripts/prerender.mjs 共用 scripts/prerender-core.js，兩邊寫出來的內容相同。
-import {$, ICON, esc, sleep, toast} from './common.js?v=20270101b';
-import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20270101b';
-import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20270101b';
-import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20270101b';
-import {lineFollows, followSite, openLine, answering} from './line.js?v=20270101b';
+import {$, ICON, esc, sleep, toast} from './common.js?v=20270101c';
+import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20270101c';
+import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20270101c';
+import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20270101c';
+import {lineFollows, followSite, openLine, answering} from './line.js?v=20270101c';
 
 const PR = window.DURAS_PRERENDER, box = $('#publish-body'), foot = $('#publish-foot'), dialog = $('#publish-dialog');
 export const parse = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)), write = catalog => 'window.DURAS_CATALOG = ' + JSON.stringify(catalog, null, 2) + ';\n';
