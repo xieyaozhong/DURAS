@@ -264,7 +264,8 @@ window.DURAS_CATALOG = {
         "橘子醬",
         "可可",
         "清爽的果酸"
-      ]
+      ],
+      "hidden": true
     },
     {
       "id": "tw-huehuetenango",
@@ -281,7 +282,8 @@ window.DURAS_CATALOG = {
         "榛果",
         "柑橘",
         "西洋梨"
-      ]
+      ],
+      "hidden": true
     },
     {
       "id": "tw-no13",
@@ -306,7 +308,8 @@ window.DURAS_CATALOG = {
           "weight": "一磅",
           "price": null
         }
-      ]
+      ],
+      "hidden": true
     }
   ],
   "dripBags": [
