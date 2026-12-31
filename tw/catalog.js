@@ -1,7 +1,7 @@
 window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆單",
   "sheets": {
-    "green": "menu-green.pdf?v=12978rimp4efr",
+    "green": "menu-green.pdf?v=1tcbyj81czm50g",
     "roasting": "menu-roasting.pdf?v=1r9eqfqjy7mgu",
     "roasted": "menu-roasted.pdf?v=14o3iqq10jpg38"
   },
@@ -678,7 +678,8 @@ window.DURAS_CATALOG = {
       "sourceNumber": null,
       "batch": "2026-11",
       "currency": "TWD",
-      "taxIncluded": false
+      "taxIncluded": false,
+      "hidden": true
     },
     {
       "id": "tw-green-2026-11-26",
