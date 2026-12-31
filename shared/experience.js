@@ -41,6 +41,20 @@
     if (!panel.open) panel.replaceChildren();
     notify();
   });
+  /* 手機的「返回」：開著視窗（品項介紹、詢價清單、兩步找咖啡、收藏）時，是關掉視窗、回到原來的位置，不會離開這一頁。
+     打開視窗時在瀏覽紀錄多放一格，關掉時退回去。退回需要一點時間，還沒退完就打開下一個的話，等退完再補一格。
+     從連結直接打開的介紹（?bean=）在這之前就開好了，不多放，按返回會回到原來的地方 */
+  const windows = () => [...document.querySelectorAll('dialog')].filter(d => d.open);
+  let leaving = false;
+  const goBack = () => { leaving = true; history.back(); };
+  const keepBack = () => {
+    const extra = !!history.state?.window;
+    if (!windows().length) { if (extra && !leaving) goBack(); }
+    else if (!extra) { leaving = false; try { history.pushState({window: true}, ''); } catch { /* 沒有這一格也能用，只是返回會離開 */ } }
+  };
+  if (history.state?.window) goBack();      // 開著視窗時重新整理
+  addEventListener('popstate', () => { if (leaving) { leaving = false; keepBack(); } else windows().forEach(d => d.close()); });
+  new MutationObserver(keepBack).observe(document.documentElement, {subtree: true, attributes: true, attributeFilter: ['open']});
   function draw(kicker, title, body, back) {
     panel.innerHTML = `<div class="panel-sheet">
       <div class="panel-top">
