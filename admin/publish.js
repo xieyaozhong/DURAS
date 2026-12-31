@@ -1,11 +1,11 @@
 // 更新官網：把手上這份豆單換成官網的商品資料。先判斷是台灣還是大陸、列出會改的地方，使用者確認後才寫入。
 // 換算和判斷在 sync.js。一次更新是一個 commit：商品資料、可下載的豆單 PDF、商品照片、預先渲染的頁面，GitHub Pages 約一分鐘後就會更新。
 // 官網的頁面範本和 scripts/prerender.mjs 共用 scripts/prerender-core.js，兩邊寫出來的內容相同。
-import {$, ICON, esc, sleep, toast} from './common.js?v=20261231d';
-import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20261231d';
-import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20261231d';
-import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20261231d';
-import {lineFollows, followSite, openLine} from './line.js?v=20261231d';
+import {$, ICON, esc, sleep, toast} from './common.js?v=20261231e';
+import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20261231e';
+import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20261231e';
+import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20261231e';
+import {lineFollows, followSite, openLine} from './line.js?v=20261231e';
 
 const PR = window.DURAS_PRERENDER, box = $('#publish-body'), foot = $('#publish-foot'), dialog = $('#publish-dialog');
 export const parse = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)), write = catalog => 'window.DURAS_CATALOG = ' + JSON.stringify(catalog, null, 2) + ';\n';
@@ -82,13 +82,17 @@ function addPhotos(made, ctx) {
 /* ---------- 先看看官網的樣子 ---------- */
 const runScripts = (scripts, globals) => { const names = Object.keys(globals); new Function(...names, scripts.join('\n;\n'))(...names.map(name => globals[name])); };
 async function look() {
-  const {region, cat, made} = job, frame = $('#look'), get = path => fetch(`../${path}`, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(path); return r.text(); }); frame.srcdoc = ''; $('#look-dialog').showModal();
+  const {region, cat, made} = job, frame = $('#look'), get = path => fetch(`../${path}`, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(path); return r.text(); }); frame.onload = null; frame.srcdoc = ''; $('#look-dialog').showModal();
   try {
-    const [app, siteConfig, icons] = await Promise.all([get(`${region}/app.js`), get(`${region}/site-config.js`), get('shared/product-icons.js')]), page = cat === 'roasting' ? 'roasting' : 'coffee';
-    let {html} = PR.renderApp({app, siteConfig, icons, catalog: write(made.catalog)}, page, runScripts, {category: cat}); html = html.replace(/data-category="(\w+)" aria-pressed="(?:true|false)"/g, (m, c) => `data-category="${c}" aria-pressed="${c === cat}"`);
-    for (const p of made.photos) html = html.split(`src="${p.path}"`).join(`src="${URL.createObjectURL(p.blob)}"`);
-    const base = new URL(`../${region}/`, location.href).href;
-    frame.srcdoc = `<!doctype html><html lang="${region === 'cn' ? 'zh-Hans' : 'zh-Hant'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}" target="_blank"><link rel="stylesheet" href="site.css"><link rel="stylesheet" href="premium.css"><link rel="stylesheet" href="../shared/roastery.css"><link rel="stylesheet" href="../shared/experience.css"><style>body{margin:0}a,button{pointer-events:none}</style></head><body data-region="${region}" data-page="${page}">${html}</body></html>`;
+    const [app, siteConfig, icons] = await Promise.all([get(`${region}/app.js`), get(`${region}/site-config.js`), get('shared/product-icons.js')]), page = cat === 'roasting' ? 'roasting' : 'coffee', mark = (html, name, now) => html.replace(new RegExp(`data-${name}="(\\w+)" aria-pressed="(?:true|false)"`, 'g'), (m, v) => `data-${name}="${v}" aria-pressed="${v === now}"`);
+    const draw = view => { let {html} = PR.renderApp({app, siteConfig, icons, catalog: write(made.catalog)}, page, runScripts, {category: cat, view}); html = mark(mark(html, 'category', cat), 'view', view); for (const p of made.photos) html = html.split(`src="${p.path}"`).join(`src="${URL.createObjectURL(p.blob)}"`); return html; };
+    // 先看豆單，這次換了圖片就先看圖卡。「豆單／圖卡」可以切換，其他按鈕只是樣子
+    const base = new URL(`../${region}/`, location.href).href, first = made.photos.length || made.changes.some(c => /換了圖片/.test(c.text)) ? 'cards' : 'list';
+    frame.onload = () => {
+      const d = frame.contentDocument, to = () => { const at = d.querySelector(page === 'roasting' ? '.bean-sheet' : '#catalog-toolbar'), top = d.querySelector('.header'); if (at) d.defaultView.scrollTo(0, at.getBoundingClientRect().top + d.defaultView.scrollY - (top ? top.offsetHeight : 0) - 16); }; to();
+      d.addEventListener('click', event => { const b = event.target.closest('[data-view]'); if (b) { d.body.innerHTML = draw(b.dataset.view); to(); } });
+    };
+    frame.srcdoc = `<!doctype html><html lang="${region === 'cn' ? 'zh-Hans' : 'zh-Hant'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${esc(base)}" target="_blank"><link rel="stylesheet" href="site.css"><link rel="stylesheet" href="premium.css"><link rel="stylesheet" href="../shared/roastery.css"><link rel="stylesheet" href="../shared/experience.css"><style>html{scroll-behavior:auto}body{margin:0}a,button{pointer-events:none}.view-switch button{pointer-events:auto}</style></head><body data-region="${region}" data-page="${page}">${draw(first)}</body></html>`;
   } catch { frame.srcdoc = '<p style="padding:24px;font:15px sans-serif">暫時沒辦法顯示，請確認網路後再試一次。</p>'; }
 }
 

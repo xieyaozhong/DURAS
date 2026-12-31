@@ -1,4 +1,4 @@
-// 業主更新官網前的內容檢查。業主的帳號只能改商品資料、豆單的月份與免運條件、代烘費、商品照片、可下載的豆單 PDF，
+// 業主更新官網前的內容檢查。業主的帳號只能改商品資料、豆單上的標題與說明、月份與免運條件、代烘費、商品照片、可下載的豆單 PDF，
 // 以及由商品資料產生的頁面；就算密碼外洩，也不能把程式碼、外部連結或其他檔案放進官網。
 // 不認得的寫法一律退回，寧可擋錯也不放行。
 
@@ -25,14 +25,16 @@ function checkValue(key, v) {
   if (PARTS[key]) return Array.isArray(v) && v.length <= 20 && v.every(x => x && typeof x === 'object' && !Array.isArray(x) && Object.entries(x).every(([k, y]) => PARTS[key].includes(k) && !Array.isArray(y) && checkValue(k, y)));
   return typeof v === 'number' ? Number.isFinite(v) : text(v);
 }
-// 商品以外可以跟著豆單改的設定：標題、到港月份、免運條件、代烘費、豆單 PDF。其他一律要跟官網目前的一樣
+// 商品以外可以跟著豆單改的設定：標題、到港月份、免運條件、代烘費、豆單上的字、豆單 PDF。其他一律要跟官網目前的一樣
 const swap = (a, b, keys) => { const rest = o => JSON.stringify(o && typeof o === 'object' ? {...o, ...Object.fromEntries(keys.map(k => [k, 0]))} : o); return !!a && typeof a === 'object' && !Array.isArray(a) && keys.every(k => k in a) && rest(a) === rest(b); };
+const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v), only = (v, keys) => isObject(v) && Object.keys(v).every(k => keys.includes(k));
 const MORE = {
   roastedHeading: v => text(v, 60), greenHeading: v => text(v, 60),
   greenArrivalMonth: v => v === null || (typeof v === 'string' && /^20\d\d-(?:0[1-9]|1[0-2])$/.test(v)),
   greenShippingThreshold: v => checkValue('price', v),
   roastingFee: (v, old) => swap(v, old, ['amount']) && checkValue('price', v.amount),
   shipping: (v, old) => swap(v, old, ['threshold', 'sourceText']) && checkValue('price', v.threshold) && text(v.sourceText, 60),
+  menus: v => only(v, SHEETS) && Object.values(v).every(m => only(m, ['title', 'headline', 'tagline', 'note', 'parts']) && ['title', 'headline', 'tagline', 'note'].every(k => text(m[k])) && Array.isArray(m.parts) && m.parts.length <= 60 && m.parts.every(x => only(x, ['at', 'name']) && checkValue('id', x.at) && text(x.name, 60))),
   sheets: v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([k, file]) => SHEETS.includes(k) && typeof file === 'string' && (file === '' || new RegExp(`^menu-${k}\\.pdf\\?v=[a-z0-9]{1,20}$`).test(file)))
 };
 export function checkCatalog(next, now) {
