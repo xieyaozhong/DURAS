@@ -1,17 +1,20 @@
 // LINE 官方帳號：連結之後可以做兩件事，都是跟著台灣站的豆單走。跟 LINE 連線由登入服務做（cloudflare/line-desk.js），Channel secret 只存在那裡。
-// - 自動回覆豆單圖片：客人問豆單，就回官網目前的圖片。在「完成」那一頁打開或關掉；圖片在更新官網時一起做好（publish.js），這裡不用再送。
+// - 自動回覆：客人問豆單，就回官網目前的圖片；新客人加入，送上介紹卡片。在「完成」那一頁打開或關掉；圖片在更新官網時一起做好（publish.js），這裡不用再送。
+//   怎麼問才算、卡片的內容，跟登入中繼用同一份（cloudflare/line-asks.js、line-cards.js），所以「試試看」和預覽就是客人會收到的樣子。
 // - 圖文選單：聊天室下方那塊選單。畫面和點選範圍在 line-menu.js；第一次由使用者看過樣子、按「放上 LINE」，之後更新台灣站時就一起換（publish.js 寫入官網後會叫 followSite）。
-import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20270101b';
-import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20270101b';
-import {siteData} from './data.js?v=20270101b';
-import {toCanvas} from './engine.js?v=20270101b';
-import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20270101b';
-import {CATS} from './sync.js?v=20270101b';
+import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20270101c';
+import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20270101c';
+import {siteData} from './data.js?v=20270101c';
+import {toCanvas} from './engine.js?v=20270101c';
+import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20270101c';
+import {CATS} from './sync.js?v=20270101c';
+import {KEYWORDS, WHICH, understand} from '../cloudflare/line-asks.js?v=20270101c';
+import {CARDS, factsOf} from '../cloudflare/line-cards.js?v=20270101c';
 
 const dialog = $('#line-dialog'), view = $('#line-view'), box = $('#line-state'), foot = $('#line-foot'), LIMIT = 980000;      // LINE 的圖片上限是 1 MB
 // state：登入服務說的情況（見 line-desk.js 的 state()）；want：照官網最新的資料，圖文選單應該長什麼樣子 [{cat, fp}]；pics：畫好的三張圖文選單；
-// shots：客人問豆單時會收到的圖片 {哪一份: [檔名]}；turning：正在打開或關掉自動回覆；then：連結好了接著做什麼
-const now = {state: null, trouble: '', want: null, handle: '', pics: null, cat: '', shots: {}, turning: '', error: '', wrong: '', then: ''}, watchers = [];
+// shots：客人問豆單時會收到的圖片 {哪一份: [檔名]}；facts：介紹卡片上的款數和最低價；trial：「試試看」打的那句話；turning：正在打開或關掉自動回覆；then：連結好了接著做什麼
+const now = {state: null, trouble: '', want: null, handle: '', pics: null, cat: '', shots: {}, facts: {}, trial: '', turning: '', error: '', wrong: '', then: ''}, watchers = [];
 export const onLine = fn => watchers.push(fn);
 const tell = () => { for (const fn of watchers) fn(); if (dialog.open) paint(); };
 
@@ -24,7 +27,7 @@ async function latest() {
 const seen = () => latest().catch(() => siteData('tw'));                                // 只是要看的話，儲存庫讀不到就用官網上的
 // 圖片和 PDF 要是同一次更新做的才算，跟 cloudflare/owner-check.js 的 sheetPics 一樣
 const shotsOf = (c, cat) => { const list = (c.sheetPics || {})[cat] || [], pdf = (c.sheets || {})[cat], version = file => String(file).split('?v=')[1]; return !pdf || list.every(file => version(file) === version(pdf)) ? list : []; };
-const note = data => { now.want = boardsFrom(data); now.shots = Object.fromEntries(now.want.map(b => [b.cat, shotsOf(data.catalog, b.cat)])); now.handle = ((data.site.platforms || []).find(p => p.id === 'line') || {}).handle || ''; };
+const note = data => { now.want = boardsFrom(data); now.shots = Object.fromEntries(now.want.map(b => [b.cat, shotsOf(data.catalog, b.cat)])); now.facts = factsOf(data.catalog); now.handle = ((data.site.platforms || []).find(p => p.id === 'line') || {}).handle || ''; };
 const asking = {}, ask = (action = 'status') => asking[action] ||= staff('line', {action}).then(s => { now.state = s; return s; }).finally(() => { delete asking[action]; });
 // 完成那一頁和這個視窗打開時都重新看一次。視窗打開時、自動回覆開著的時候，順便請登入服務跟 LINE 確認（check）
 let sure = false; const unheard = () => replying() && now.state.reply.hook !== 'ready';
@@ -72,9 +75,8 @@ export async function lineFollows() { if (!me() || !me().keeps) return false; tr
 // 官網寫入之後：用剛送出去的內容，把 LINE 上的選單一起換掉。自動回覆的圖片是客人問的時候才去官網拿，不用在這裡換
 export const followSite = async catalog => push({...await siteData('tw'), catalog}, true);
 
-/* ---------- 自動回覆豆單圖片 ---------- */
+/* ---------- 自動回覆 ---------- */
 const replying = () => !!(now.state && now.state.link && now.state.link.ok && now.state.reply && now.state.reply.on); export const answering = replying;
-const ASKS = {roasted: ['熟豆'], roasting: ['生豆代烘']}, quote = list => list.map(w => `「${esc(w)}」`).join('、');      // 還沒問到登入服務之前先用這個，真正的關鍵字在 line-desk.js
 // force：LINE 的訊息目前送到別的地方，也改成送來這裡
 export async function turnReply(force = false) {
   if (!me() || !me().keeps) { openAccount(); return; } const s = now.state; if (now.turning || (!s && !now.trouble)) return;
@@ -86,19 +88,30 @@ export async function turnReply(force = false) {
       if (err.code === 'line_taken') { if (!confirm(`客人的訊息目前送到 ${err.why}。改成送來這裡，那邊就收不到了。要改嗎？`)) return; now.state = await send({force: true}); }
       else { const real = !err.status || err.status >= 500 || err.code === 'line_broken' ? await ask().catch(() => null) : null; if (!real || !real.reply || real.reply.on !== on) throw err; }      // 斷線的話，看一下是不是其實已經改好了
     }
-    if (!on) toast('關掉了，客人不會再收到豆單圖片'); else if (!unheard()) toast('自動回覆打開了');
+    if (!on) toast('關掉了，客人不會再收到圖片和介紹卡片'); else if (!unheard()) toast('自動回覆打開了');
   } catch (err) { console.error(err); now.wrong = err.message; } finally { now.turning = ''; tell(); }
 }
+// 「試試看」：打一句客人會說的話，看會怎麼回
+const nameOf = cat => cat === 'roasted' ? '熟豆單' : cat === 'green' ? '到港生豆的豆單' : '生豆代烘的豆單';
+function guess(text) {
+  if (!text.trim()) return ''; const r = understand(text); if (!r) return `${ICON.none}不會自動回，留給你們自己回`;
+  return `${ICON.chat}${r.kind === 'which' ? `先問他「${esc(WHICH)}」` : r.kind === 'intro' ? '送上下面的介紹卡片' : `回${r.cats.map(nameOf).join('和')}，圖片加官網連結`}`;
+}
+document.addEventListener('input', event => { if (event.target.id !== 'line-try') return; now.trial = event.target.value; $('#line-guess').innerHTML = guess(now.trial); });
 function replyRow(at) {
-  const r = (now.state && now.state.reply) || {}, on = replying(), asks = r.asks || ASKS, open = document.querySelector('.line-pics[open]') ? ' open' : '', go = (act, text) => `<button type="button" class="btn" data-act="${act}">${text}</button>`;
-  const news = now.wrong && at !== 'broken' ? `<p class="form-error" role="alert">${esc(now.wrong)}</p>` : !on || now.turning ? '' : r.hook === 'moved' ? `<div class="notice"><p>LINE 的訊息被改成送到別的地方，現在客人只會收到文字，不會有圖片。</p><div class="btns">${go('reply-back', '改回來')}</div></div>`
+  const r = (now.state && now.state.reply) || {}, on = replying(), open = document.querySelector('.line-pics[open]') ? ' open' : '', go = (act, text) => `<button type="button" class="btn" data-act="${act}">${text}</button>`;
+  const news = now.wrong && at !== 'broken' ? `<p class="form-error" role="alert">${esc(now.wrong)}</p>` : !on || now.turning ? '' : r.hook === 'moved' ? `<div class="notice"><p>LINE 的訊息被改成送到別的地方，現在客人只會收到 LINE 後台設定的文字。</p><div class="btns">${go('reply-back', '改回來')}</div></div>`
     : r.hook !== 'ready' ? `<div class="notice"><p>還差一步：到 LINE 後台的「回應設定」打開「Webhook」，LINE 才會把客人的訊息送過來。打開後回到這裡，提醒就會消失。</p><div class="btns"><a class="btn" href="${setting('response')}" target="_blank" rel="noopener">打開回應設定</a></div></div>`
-    : `<p class="line-on">${ICON.check}開著，${r.sent ? `上次回覆是 ${clock(r.sent)}` : '還沒有客人問過'}</p>${r.lost ? `<div class="notice"><p>${clock(r.lost)} 有客人問豆單，圖片沒有回成功，只收到文字和連結。下一次回成功，這個提醒就會消失。</p></div>` : ''}`;
-  const shots = Object.keys(asks).map(cat => { const list = now.shots[cat] || [], name = CATS[cat].name; return `<figure><figcaption>傳${quote(asks[cat])}</figcaption>${list.length ? `<div>${list.map((file, i) => `<a href="../tw/assets/${esc(file)}" target="_blank" rel="noopener"><img src="../tw/assets/${esc(file)}" alt="${esc(name)}豆單，第 ${i + 1} 頁" width="150" height="212" loading="lazy"></a>`).join('')}</div>` : '<p class="fine">還沒有圖片，更新一次官網就會有。</p>'}</figure>`; }).join('');
-  return `<div class="line-row"><div><b id="reply-name">自動回覆豆單圖片</b><p class="fine">客人在 LINE 傳${Object.values(asks).map(w => quote(w.slice(0, 1))).join('或')}，就會收到官網目前的豆單圖片。更新台灣站，圖片跟著換。</p></div>
+    : `<p class="line-on">${ICON.check}開著，${r.sent ? `上次回覆是 ${clock(r.sent)}` : '還沒有客人問過'}</p>${r.lost ? `<div class="notice"><p>${clock(r.lost)} 有一次沒有回成功，客人只收到 LINE 後台設定的文字。下一次回成功，這個提醒就會消失。</p></div>` : ''}`;
+  const shots = ['roasted', 'green', 'roasting'].map(cat => { const list = now.shots[cat] || [], name = CATS[cat].name; return `<figure><figcaption>${esc(name)}</figcaption>${list.length ? `<div>${list.map((file, i) => `<a href="../tw/assets/${esc(file)}" target="_blank" rel="noopener"><img src="../tw/assets/${esc(file)}" alt="${esc(name)}豆單，第 ${i + 1} 頁" width="150" height="212" loading="lazy"></a>`).join('')}</div>` : '<p class="fine">還沒有圖片，更新一次官網就會有。</p>'}</figure>`; }).join('');
+  const cards = CARDS.map(c => `<li><a href="../${esc(c.page)}" target="_blank" rel="noopener"><img src="../${esc(c.photo)}" alt="" width="1000" height="650" loading="lazy"><b>${esc(c.title)}</b><small>${esc(c.text)}</small>${now.facts[c.id] ? `<em>${esc(now.facts[c.id])}</em>` : ''}<i>${esc(c.button)}</i></a></li>`).join('');
+  return `<div class="line-row"><div><b id="reply-name">自動回覆</b><ul class="line-does"><li>客人問豆單，回官網目前的圖片和連結</li><li>沒說哪一種，先問是生豆還是熟豆</li><li>新客人加入，送上介紹卡片</li></ul></div>
       <button type="button" class="switch" role="switch" data-act="reply" aria-checked="${now.turning ? now.turning === '打開中' : on}" aria-labelledby="reply-name"${now.turning ? ' aria-busy="true"' : at === 'wait' ? ' disabled' : ''}><i></i></button>
       ${now.turning ? `<p class="line-on"><span class="spin" aria-hidden="true"></span>${now.turning}</p>` : news}
-      <details class="more line-pics"${open}><summary>看客人會收到的圖片</summary>${shots}<p class="fine">文字和官網連結是 LINE 後台的「自動回應訊息」回的，那裡的關鍵字要跟這裡一樣。</p></details></div>`;
+      <details class="more line-pics"${open}><summary>看客人會收到什麼</summary>
+        <label class="field"><span>試試看，客人會怎麼問</span><input type="text" id="line-try" value="${esc(now.trial)}" placeholder="請問有豆單嗎" maxlength="60" autocomplete="off" enterkeyhint="done"></label><p class="line-guess" id="line-guess" aria-live="polite">${guess(now.trial)}</p>
+        <h3>豆單圖片</h3><div class="line-shots">${shots}</div><h3>新客人加入時的介紹卡片</h3><ul class="line-cards">${cards}</ul>
+        <p class="fine">更新台灣站，圖片、款數和價格都會跟著換。剛好傳${[...KEYWORDS.roasted.slice(0, 1), ...KEYWORDS.green, ...KEYWORDS.roasting.slice(0, 1)].map(w => `「${esc(w)}」`).join('')}時，文字和連結是 LINE 後台的「自動回應訊息」回的，請不要刪掉。</p></details></div>`;
 }
 
 /* ---------- 「完成」那一頁的區塊 ---------- */
