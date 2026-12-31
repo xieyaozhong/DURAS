@@ -1,9 +1,9 @@
 // 豆單紀錄：做過的豆單都留一份。存成圖片、PDF、列印或更新官網時自動存，不必另外按。
 // 先存在這台裝置（IndexedDB），登入後再送到後台（cloudflare/owner-desk.js 的 /owner/menu），換手機、換電腦都看得到；沒網路時下次再補送。
 // 內容和版型完全一樣的豆單算同一份，只補記「又做成了什麼」；改過再做就是新的一份。
-import {$, ICON, esc, toast, clock, database} from './common.js?v=20261230c';
-import {me, staff, onChange, openAccount} from './account.js?v=20261230c';
-import {SITES, CATS} from './sync.js?v=20261230c';
+import {$, ICON, esc, toast, clock, tidy, database} from './common.js?v=20261231a';
+import {me, staff, onChange, openAccount} from './account.js?v=20261231a';
+import {SITES, CATS} from './sync.js?v=20261231a';
 
 const db = database('duras-records', {records: {keyPath: 'id'}}), box = $('#records-body'), dialog = $('#records-dialog'), HERE_MAX = 60;
 const MADE = {png: '圖片', pdf: 'PDF', print: '列印', draft: '先存著'};
@@ -17,7 +17,6 @@ const newId = () => `${Date.now().toString(36)}-${[...crypto.getRandomValues(new
 
 /* ---------- 存一份 ---------- */
 // 內容指紋：品項、價格、文字和版型都一樣才會相同；品項的流水號、官網編號、官網圖片不會印在豆單上，不算
-const tidy = v => Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, tidy(v[k])]) : v;      // 欄位先後不同也算一樣
 export function fingerprint({doc, st}) {
   const {stamp, was, left, ...d} = doc, s = JSON.stringify(tidy([{...d, items: d.items.map(({id, ref, pic, ...i}) => i), extras: d.extras.map(({id, ref, ...x}) => x)}, st.template, st.format, st.logo, st.logoSize, st.logoColor, st.logoForm, st.show, st.by[st.template] || {}]));
   let a = 0x9e3779b9, b = 0x85ebca6b; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; b ^= b >>> 15; }

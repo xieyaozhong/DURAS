@@ -105,6 +105,7 @@ input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--wine)}
 .btn.warn{background:transparent;border-color:#d9a7a2;color:var(--danger)}
 .btn:disabled{opacity:.5}
 .btn.big{width:100%;min-height:52px;font-size:16px}
+.btn.small,.notice .btn{min-height:40px;padding:6px 14px;font-size:14px}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .link{min-height:44px;padding:4px 2px;font-size:14px;color:var(--wine);text-align:left}
 .file{position:relative;overflow:hidden}
@@ -157,7 +158,7 @@ input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--wine)}
 .x{display:grid;place-items:center;width:40px;height:44px;color:var(--muted)}
 .x .ico{width:18px;height:18px}
 .notice{margin:16px 0 0;padding:13px 14px;border:1px solid #ead7ae;border-radius:6px;background:#fff6e5;font-size:14px}
-.notice .btns{margin-top:10px}.notice .btn{min-height:40px;padding:6px 14px;font-size:14px}
+.notice .btns{margin-top:10px}.notice p,.fine,#why{text-wrap:pretty}
 .notice.bad{background:#fbeceb;border-color:#e6b4ae}
 
 /* 下一層 */

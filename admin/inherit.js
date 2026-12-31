@@ -1,7 +1,7 @@
 // 以前的「商品後台」會把還沒發布的修改存在裝置上。後台改成只有豆單產生器之後，把那些修改換算成豆單、放進豆單紀錄，不讓它們不見。
 // 每台裝置只做一次，做完就清掉舊資料。
-import {DOCS, docFrom, traceOf, siteData} from './data.js?v=20261230c';
-import {addPhoto} from './pictures.js?v=20261230c';
+import {DOCS, docFrom, traceOf, siteData} from './data.js?v=20261231a';
+import {addPhoto} from './pictures.js?v=20261231a';
 
 const MARK = 'duras-admin-drafts-v1', OLD = [MARK, 'duras-admin-view-v1', 'duras-admin-settings-v1'], parse = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 const read = () => new Promise((ok, no) => {
