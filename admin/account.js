@@ -1,7 +1,7 @@
 // 登入與業主帳號。業主用 Google 或帳號密碼；網站管理者用 GitHub，備用的是貼 Token。
 // 這裡也負責跟官網的儲存庫說話：gh() 讀寫 GitHub，業主的則由登入服務（cloudflare/owner-desk.js）代為讀寫，瀏覽器拿不到 GitHub 權杖。
 // 登入資料只存在使用者自己的瀏覽器。豆單本身的操作在 menu.js，更新官網在 publish.js。
-import {$, $$, ICON, esc, sleep, toast, busy, complain, day} from './common.js?v=20261231a';
+import {$, $$, ICON, esc, sleep, toast, busy, complain, copyText, day} from './common.js?v=20261231b';
 
 const TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1', USER_KEY = 'duras-admin-user-v1', OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1';
 const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1', ROUTE_KEY = 'duras-admin-route-v1', BYE_KEY = 'duras-admin-bye-v1';
@@ -379,7 +379,7 @@ export async function staff(path, body, options) {
 }
 function useOwner(owner) { tokenStore.clear(); loginStore.clear(); Object.assign(state, {token: '', user: '', login: null, canPush: null, isAdmin: false, branch: '', expired: false, unsure: false, owner}); }
 const ownerFrom = ({token, name, account, google, password, until}) => ({token, name, account, google, password, until});
-function ownerIn(data, stay) { useOwner(ownerFrom(data)); ownerStore.set(state.owner, stay); doorStore.set('owner'); if (stay) keepStorage(); renderAccount(); }
+function ownerIn(data, stay) { useOwner(ownerFrom(data)); ownerStore.set(state.owner, stay); doorStore.set('owner'); if (stay) keepStorage(); if (/^#invite=/.test(location.hash)) keepInvite(''); renderAccount(); }
 // 在背景確認登入，順便延長期限。連不上時保留登入
 function checkOwner() {
   const mine = state.owner;
@@ -439,16 +439,19 @@ function accountGoogle() {
 function addedWay(data) { state.owner = ownerFrom({...state.owner, ...data}); ownerStore.set(state.owner, ownerStore.remembered()); renderAccount(); }
 
 /* 業主打開設定連結 */
+// 連結裡的密碼不留在網址列。微信等 App 裡例外：用選單的「在瀏覽器打開」時要靠它帶過去，設定好或連結失效了才拿掉
+const keepInvite = invite => history.replaceState(null, '', adminUrl() + (invite && IN_APP ? '#invite=' + invite : ''));
 async function openSetup(invite) {
-  let who; try { who = await desk('invite', {token: invite}, ''); } catch (err) { if (state.owner) return; state.door = 'owner'; openAccount(err.message); return; }
+  let who; try { who = await desk('invite', {token: invite}, ''); } catch (err) { if (err.status >= 400 && err.status < 500) keepInvite(''); if (state.owner) return; state.door = 'owner'; openAccount(err.message); return; }
   state.invite = invite; $('#setup-title').textContent = who.ready ? '重設登入方式' : '設定登入帳號';
-  $('#setup-hello').textContent = who.ready ? `${who.name}，你好。重新設定後，原本的登入方式會失效，其他裝置也會登出。` : GOOGLE_ID ? `${who.name}，你好。按一下 Google 登入，就能在這裡做豆單，並把豆單更新到官網。` : `${who.name}，你好。設定好帳號密碼，就能在這裡做豆單，並把豆單更新到官網。`;
+  $('#setup-hello').textContent = who.ready ? `${who.name}，你好。重新設定後，原本的登入方式會失效，其他裝置也會登出。` : `${who.name}，你好。${GOOGLE_ID && !IN_APP ? '按一下 Google 登入' : '設一組帳號密碼'}，就能在這裡做豆單，並把豆單更新到官網。`;
   complain($('#setup-warn'), state.login || state.token ? `這台裝置登入的是 @${state.user || state.account}。這條連結是給${who.name}用的，在這裡設定會改成用${who.name}的帳號登入。` : ''); complain($('#setup-error'), '');
+  if (IN_APP) { $('#setup-outside .fine').textContent = `${APP_NAME}裡不能用 Google 登入。${IN_APP === 'line' ? '按下面的按鈕，用手機的瀏覽器打開這一頁' : '複製連結，到手機的瀏覽器貼上打開'}，就可以按 Google 登入。Google 在大陸連不到。`; $('#setup-copy').textContent = IN_APP === 'line' ? '用瀏覽器打開' : '複製連結'; }
   $('#setup-account').value = who.account; hidePassword('setup-password'); setupFor('invite'); if ($('#account-dialog').open) $('#account-dialog').close(); $('#setup-dialog').showModal();
   googleButton($('#setup-google'), $('#setup-error'), async proof => { const stay = $('#setup-stay').checked; ownerIn(await desk('setup', {token: state.invite, ...proof, stay}, ''), stay); state.invite = ''; toast(`設定好了，歡迎${state.owner.name}`); openPassword(); });
 }
 // 同一個視窗兩種用途：打開設定連結（invite），或登入後再加一組帳號密碼（add）
-function setupFor(use) { const add = use === 'add'; state.adding = add; $('#setup-google').hidden = add || !GOOGLE_ID; $('#setup-stay-line').hidden = add; $('#setup-later').hidden = !add; $('#setup-submit').textContent = add ? '設定' : '完成並登入'; }
+function setupFor(use) { const add = use === 'add'; state.adding = add; $('#setup-google').hidden = add || !GOOGLE_ID || !!IN_APP; $('#setup-outside').hidden = add || !GOOGLE_ID || !IN_APP; $('#setup-stay-line').hidden = add; $('#setup-later').hidden = !add; $('#setup-submit').textContent = add ? '設定' : '完成並登入'; }
 function openPassword() {
   $('#setup-title').textContent = '再設一組帳號密碼'; $('#setup-hello').textContent = 'Google 在大陸連不到。先設好一組帳號密碼，在大陸換手機或重新登入時就能用。';
   complain($('#setup-warn'), ''); complain($('#setup-error'), ''); $('#setup-account').value = ''; hidePassword('setup-password'); setupFor('add');
@@ -484,7 +487,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
     return `<li><div><b>${esc(o.name)}</b><small>${facts.filter(Boolean).join('，')}</small><label class="term">登入期限<select data-owner-term="${esc(o.id)}">${termOptions(o.term || 365)}</select></label></div><button type="button" class="link" data-owner="reset" data-id="${esc(o.id)}">${o.ready ? '重設登入' : '重傳連結'}</button><button type="button" class="link warn" data-owner="remove" data-id="${esc(o.id)}">移除</button></li>`;
   };
   box.innerHTML = `${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
-    ${invite ? `<section class="invite-card" id="invite-card"><h3>把這條連結傳給${esc(invite.name)}</h3><p class="fine">${esc(invite.name)}點開後，${GOOGLE_ID ? '按 Google 登入，或自己設定帳號密碼就可以' : '自己設定帳號和密碼就能登入'}。連結只能用一次，你不會看到密碼。${ownerPage ? '台灣、大陸都打得開。' : ''}</p><label class="term">連結期限<select id="invite-days">${termOptions(invite.days || 7)}</select></label><div class="qr" id="invite-qr" aria-hidden="true"></div><div class="btns">${navigator.share ? '<button type="button" class="btn" data-owner="share">傳給業主</button>' : ''}<button type="button" class="btn${navigator.share ? ' quiet' : ''}" data-owner="copy">複製連結</button></div></section>` : ''}
+    ${invite ? `<section class="invite-card" id="invite-card"><h3>把這條連結傳給${esc(invite.name)}</h3><p class="fine">${esc(invite.name)}點開後，${GOOGLE_ID ? '按 Google 登入，或自己設定帳號密碼就可以' : '自己設定帳號和密碼就能登入'}。${GOOGLE_ID ? '微信裡不能用 Google，直接設帳號密碼。' : ''}連結只能用一次，你不會看到密碼。${ownerPage ? '台灣、大陸都打得開。' : ''}</p><label class="term">連結期限<select id="invite-days">${termOptions(invite.days || 7)}</select></label><div class="qr" id="invite-qr" aria-hidden="true"></div><div class="btns">${navigator.share ? '<button type="button" class="btn" data-owner="share">傳給業主</button>' : ''}<button type="button" class="btn${navigator.share ? ' quiet' : ''}" data-owner="copy">複製連結</button></div></section>` : ''}
     ${down ? '<div class="notice"><p>更新官網用的 GitHub 連線斷了，業主暫時不能更新官網。</p><div class="btns"><button type="button" class="btn" data-owner="relink">重新連結</button></div></div>' : ''}
     ${owners.length ? `<ul class="owner-list">${owners.map(row).join('')}</ul>` : ''}
     ${ownerPage && owners.some(o => o.ready) ? `<p class="fine owner-page">業主平常的登入網址，台灣、大陸都打得開：<br><button type="button" class="link" data-owner="page">${esc(LOGIN_CONFIG.entrance.replace('https://', ''))}</button></p>` : ''}
@@ -495,7 +498,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./vendor/qrcode.js?v=20261231a'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./vendor/qrcode.js?v=20261231b'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }
@@ -530,11 +533,11 @@ $('#owners-body').addEventListener('change', async event => {
 async function ownerAction(action, id, button) {
   const who = ((state.owners && state.owners.owners) || []).find(o => o.id === id), invite = state.sharing;
   if (action === 'reload') { openOwners(); return; } if (action === 'relink') { startLogin({link: {}}); return; }
-  if (action === 'page') { try { await navigator.clipboard.writeText(LOGIN_CONFIG.entrance); toast('登入網址已複製'); } catch { prompt('業主的登入網址', LOGIN_CONFIG.entrance); } return; }
+  if (action === 'page') { if (await copyText(LOGIN_CONFIG.entrance)) toast('登入網址已複製'); else prompt('業主的登入網址', LOGIN_CONFIG.entrance); return; }
   if (action === 'share' || action === 'copy') {
     const url = inviteUrl(invite.token), text = `${invite.name}你好，這是 DURAS 官網後台的設定連結。點開後${GOOGLE_ID ? '按 Google 登入，或設定自己的帳號密碼' : '設定自己的帳號和密碼'}，就能做豆單，並把豆單更新到官網（${TERMS[invite.days || 7]}內有效，只能用一次）：\n${url}`;
     if (action === 'share') try { await navigator.share({text}); return; } catch (err) { if (err.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(action === 'share' ? text : url); toast('連結已複製，貼給業主就可以'); } catch { prompt('複製這條連結傳給業主', url); }
+    if (await copyText(action === 'share' ? text : url)) toast('連結已複製，貼給業主就可以'); else prompt('複製這條連結傳給業主', url);
     return;
   }
   if (action === 'remove' && !confirm(`移除「${who.name}」？移除後就不能登入，正在使用的裝置也會登出。已經更新到官網的內容和豆單紀錄不受影響。`)) return;
@@ -550,12 +553,13 @@ function loginFromForm() {
   if (typed && !account) { complain(error, '帳號名稱只會有英文、數字和「-」，也可以填註冊的 Email。'); $('#login-account').focus(); return; }
   setAccount(account); startLogin();
 }
-export function openOutside() {
-  const url = adminUrl(); if (IN_APP === 'line') { location.href = url + '?openExternalBrowser=1'; return; }
-  const done = () => toast('網址已複製，到 Safari 或 Chrome 貼上打開'); if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => toast(url)); else toast(url);
+// 在 App 裡改用手機的瀏覽器：LINE 可以直接叫出來，其他的只能複製網址。invite：還沒用的設定連結，一起帶過去
+export async function openOutside(invite = '') {
+  const url = adminUrl() + (invite || IN_APP === 'line' ? '?openExternalBrowser=1' : '') + (invite ? '#invite=' + invite : ''); if (IN_APP === 'line') { location.href = url; return; }
+  if (await copyText(url)) toast(`${invite ? '連結' : '網址'}已複製，到手機的瀏覽器貼上打開`); else prompt('複製這條網址，到手機的瀏覽器貼上打開', url);
 }
 const ACT = {
-  'account-button': () => openAccount(), 'login-pick': () => startLogin({pick: true}), 'login-switch': () => startLogin({pick: true}), 'manage-owners': () => { $('#account-dialog').close(); openOwners(); }, 'add-password': () => openPassword(), 'open-outside': () => openOutside(),
+  'account-button': () => openAccount(), 'login-pick': () => startLogin({pick: true}), 'login-switch': () => startLogin({pick: true}), 'manage-owners': () => { $('#account-dialog').close(); openOwners(); }, 'add-password': () => openPassword(), 'open-outside': () => openOutside(), 'setup-copy': () => openOutside(state.invite),
   'sign-out': () => { signOut(); toast('已登出'); }, 'show-token': () => { state.showTokenForm = true; renderAccount(); $('#token-input').focus(); }
 };
 document.addEventListener('click', event => {
@@ -593,7 +597,7 @@ if (vv) {
 // resumes：登入前想做的事（whenSignedIn 的 key → 要執行的），用 GitHub 登入離開頁面再回來時接著做
 export async function startAccount(resumes = {}) {
   const invite = LOGIN_CONFIG ? (location.hash.match(/^#invite=([\w-]{43})$/) || [])[1] : '';
-  if (invite || /openExternalBrowser/.test(location.search)) history.replaceState(null, '', adminUrl());
+  if (invite || /openExternalBrowser/.test(location.search)) keepInvite(invite);
   if (AT_ENTRANCE) $('#home-link a').href = LOGIN_CONFIG.home;
   renderAccount(); const message = await handleLoginCallback(); renderAccount();
   if (LOGIN_CONFIG && (state.owner || invite || state.door === 'owner')) road.pick().catch(() => {});      // 先找好路，登入時才不用等
