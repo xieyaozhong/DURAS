@@ -18,6 +18,13 @@ export function toast(text, action, fn, ms = 5200) {
   const top = $$('dialog[open]').at(-1) || document.body; if (t.parentNode !== top) top.append(t);
   t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, action ? ms : Math.max(2600, text.length * 130));
 }
+// 複製文字，回傳有沒有成功。微信等 App 裡的網頁常常不給用剪貼簿，所以先用舊的方式
+export async function copyText(text) {
+  const el = document.createElement('textarea'), back = document.activeElement; el.value = text; el.readOnly = true; el.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+  ($$('dialog[open]').at(-1) || document.body).append(el); el.focus({preventScroll: true}); el.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* 試下一種 */ } el.remove(); if (back && back !== document.body) back.focus({preventScroll: true});
+  if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch { /* 讓使用者自己複製 */ } return ok;
+}
 export const busy = async (button, text, fn) => { const label = button.innerHTML; button.disabled = true; button.textContent = text; try { return await fn(); } finally { button.disabled = false; button.innerHTML = label; } };
 export const complain = (el, message) => { el.textContent = message; el.hidden = !message; if (message) el.scrollIntoView({block: 'nearest'}); };
 export const day = t => new Date(t).toLocaleDateString('zh-TW', {...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : {year: 'numeric'}), month: 'numeric', day: 'numeric'});
