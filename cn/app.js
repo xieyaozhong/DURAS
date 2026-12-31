@@ -50,7 +50,7 @@ function packQuote(product, weight) {
   if (!Number.isFinite(offer.price)) return t('台幣價格及運費洽詢', '价格咨询');
   return cn ? (priceWord ? priceWord + ' ' : '') + money(offer.price) : money(offer.price) + (freeFrom === null ? '，運費洽詢' : '');
 }
-const country=p=>String(p.origin||'').trim().split(/[\s・]/)[0];      // 產地可以寫到產區，例如「哥斯达黎加 塔拉珠」；篩選時只看國家
+const country=p=>{const s=String(p.origin||'').trim();return Object.keys(ORIGIN_EN).find(name=>s.startsWith(name))||s.split(/[\s・]/)[0]};      // 產地可以寫到產區或莊園，例如「哥斯达黎加 塔拉珠」「牙買加克萊斯黛爾莊園」；篩選時只看國家
 const ORIGIN_EN={'巴拿馬':'PANAMA','巴拿马':'PANAMA','宏都拉斯':'HONDURAS','洪都拉斯':'HONDURAS','哥斯大黎加':'COSTA RICA','哥斯达黎加':'COSTA RICA','印尼':'INDONESIA','印度尼西亚':'INDONESIA','衣索比亞':'ETHIOPIA','衣索比亚':'ETHIOPIA','埃塞俄比亚':'ETHIOPIA','瓜地馬拉':'GUATEMALA','危地马拉':'GUATEMALA','哥倫比亞':'COLOMBIA','哥伦比亚':'COLOMBIA','肯亞':'KENYA','肯尼亚':'KENYA','巴西':'BRAZIL','秘魯':'PERU','秘鲁':'PERU','盧安達':'RWANDA','卢旺达':'RWANDA','薩爾瓦多':'EL SALVADOR','萨尔瓦多':'EL SALVADOR','尼加拉瓜':'NICARAGUA','墨西哥':'MEXICO','葉門':'YEMEN','也门':'YEMEN','坦尚尼亞':'TANZANIA','坦桑尼亚':'TANZANIA','台灣':'TAIWAN','台湾':'TAIWAN','雲南':'YUNNAN','云南':'YUNNAN','牙買加':'JAMAICA','牙买加':'JAMAICA','夏威夷':'HAWAII'};
 const originEN=p=>typeof p.originEn==='string'&&p.originEn.trim()?esc(p.originEn.trim().toUpperCase()):ORIGIN_EN[country(p)]||'DURAS SELECTION';
 /* 豆單：業主在後台更新的那一份，照紙本豆單的樣子排。品項、順序和價格讀商品資料，標題、標語、分類標題和頁尾的字讀 catalog.js 的 menus，
