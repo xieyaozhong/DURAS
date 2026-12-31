@@ -1,9 +1,9 @@
 // 豆單紀錄：做過的豆單都留一份。存成圖片、PDF、列印或更新官網時自動存，不必另外按。
 // 先存在這台裝置（IndexedDB），登入後再送到後台（cloudflare/owner-desk.js 的 /owner/menu），換手機、換電腦都看得到；沒網路時下次再補送。
 // 內容和版型完全一樣的豆單算同一份，只補記「又做成了什麼」；改過再做就是新的一份。
-import {$, ICON, esc, toast, clock, tidy, database} from './common.js?v=20261231c';
-import {me, staff, onChange, openAccount} from './account.js?v=20261231c';
-import {SITES, CATS} from './sync.js?v=20261231c';
+import {$, ICON, esc, toast, clock, tidy, database} from './common.js?v=20261231d';
+import {me, staff, onChange, openAccount} from './account.js?v=20261231d';
+import {SITES, CATS} from './sync.js?v=20261231d';
 
 const db = database('duras-records', {records: {keyPath: 'id'}}), box = $('#records-body'), dialog = $('#records-dialog'), HERE_MAX = 60;
 const MADE = {png: '圖片', pdf: 'PDF', print: '列印', draft: '先存著'};

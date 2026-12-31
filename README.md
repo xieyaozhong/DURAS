@@ -107,7 +107,7 @@
 
 在後台的「完成」→「LINE 圖文選單」操作：
 
-1. **連結（只要一次）**：[LINE 官方帳號管理後台](https://manager.line.biz/) → 設定 → Messaging API → 啟用 Messaging API，選擇或新增服務提供者（Provider，**選好之後不能更換**），再把同一頁的 Channel ID 和 Channel secret 貼到後台。需要官方帳號的「管理員」權限。
+1. **連結（只要一次）**：[LINE 官方帳號管理後台](https://manager.line.biz/) → 設定 → Messaging API → 啟用 Messaging API，選擇或新增服務提供者（Provider，**選好之後不能更換**），再把同一頁的 Channel ID 和 Channel secret 貼到後台。需要官方帳號的「管理員」權限；LINE 只在網頁版提供這個設定，手機 App 裡沒有。
 2. **放上 LINE**：先看過樣子再按。在 LINE 管理後台做的圖文選單會收起來，但不會被刪掉；停用這裡的選單，它就會回來。
 3. 之後每次更新台灣站，寫入官網後就接著換 LINE，只換有變的分頁。LINE 沒換成功不影響官網，可以在原地再試一次。
 

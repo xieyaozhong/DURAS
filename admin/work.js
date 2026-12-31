@@ -1,8 +1,8 @@
 // 做到一半的豆單：登入後，修改會自動存到後台（cloudflare/owner-desk.js 的 /owner/work），在微信、LINE、瀏覽器或別台裝置打開都能接著改。
 // 每次修改先存在這台裝置（menu.js），停一下再送出去；沒登入或沒網路時只存在裝置上，之後補送。
 // 兩台裝置都改過時逐格合併，各改各的都留著；同一格都改過就用比較晚的，另一份放進豆單紀錄。
-import {same} from './common.js?v=20261231c';
-import {me, staff, onChange} from './account.js?v=20261231c';
+import {same} from './common.js?v=20261231d';
+import {me, staff, onChange} from './account.js?v=20261231d';
 
 /* ---------- 合併（只做計算，不碰畫面和網路） ---------- */
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v), QUIET = new Set(['ref', 'v', 'stamp', 'was', 'left']);      // QUIET：不是使用者打的，不一樣也不用提

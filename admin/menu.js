@@ -2,20 +2,20 @@
 // 內容取自官網，先改在這台裝置（localStorage；自己上傳的 Logo 在 IndexedDB），登入後同時存到後台、換裝置接著改（work.js）。
 // 按「更新到官網」確認後才會改到官網（publish.js）。
 // 做好的豆單自動留一份在「豆單紀錄」（records.js）。登入在 account.js。
-import {$, $$, ICON, esc, toast, same, clock} from './common.js?v=20261231c';
-import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20261231c';
-import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20261231c';
-import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20261231c';
-import {FORMS} from './logo.js?v=20261231c';
-import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20261231c';
-import {SITES, CATS} from './sync.js?v=20261231c';
-import {IN_APP, APP_NAME, APP_CLEARS, me, onChange, openAccount, openOutside, startAccount} from './account.js?v=20261231c';
-import {target, placeName, compare, startPublish} from './publish.js?v=20261231c';
-import {fingerprint, keep, openRecords} from './records.js?v=20261231c';
-import {loadPhotos, addPhoto, pictureOf, pictureNow, openPictures} from './pictures.js?v=20261231c';
-import {onLine, checkLine, lineCard, openLine} from './line.js?v=20261231c';
-import {startWork, soon, caught} from './work.js?v=20261231c';
-import {inherit} from './inherit.js?v=20261231c';
+import {$, $$, ICON, esc, toast, same, clock} from './common.js?v=20261231d';
+import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20261231d';
+import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20261231d';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20261231d';
+import {FORMS} from './logo.js?v=20261231d';
+import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20261231d';
+import {SITES, CATS} from './sync.js?v=20261231d';
+import {IN_APP, APP_NAME, APP_CLEARS, me, onChange, openAccount, openOutside, startAccount} from './account.js?v=20261231d';
+import {target, placeName, compare, startPublish} from './publish.js?v=20261231d';
+import {fingerprint, keep, openRecords} from './records.js?v=20261231d';
+import {loadPhotos, addPhoto, pictureOf, pictureNow, openPictures} from './pictures.js?v=20261231d';
+import {onLine, checkLine, lineCard, openLine} from './line.js?v=20261231d';
+import {startWork, soon, caught} from './work.js?v=20261231d';
+import {inherit} from './inherit.js?v=20261231d';
 
 const VERSION = new URL(import.meta.url).search;      // 圖片跟著程式的版本號更新
 const panel = $('#panel'), stage = $('#stage'), box = $('#pages'), narrow = matchMedia('(max-width:899px)');
@@ -416,7 +416,7 @@ function draw() {
   mark();
 }
 const spot = () => narrow.matches ? scrollY : panel.scrollTop, setSpot = y => narrow.matches ? scrollTo(0, y) : panel.scrollTo(0, y);
-function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'done' && !same) checkLine(); if (tab === 'font' && !samples) import('./samples.js?v=20261231c').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
+function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'done' && !same) checkLine(); if (tab === 'font' && !samples) import('./samples.js?v=20261231d').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
 function openItem(id) { if (!ui.view) ui.keep = ui.tab === 'content' ? spot() : 0; ui.tab = 'content'; ui.view = {name: 'item', id}; draw(); setSpot(0); }
 function back() { ui.view = null; draw(); setSpot(ui.keep); mark(); }
 
@@ -491,7 +491,7 @@ async function output(kind) {
   if (ui.busy) return; ui.busy = kind; if (ui.made) ui.made.urls.forEach(u => URL.revokeObjectURL(u)); ui.made = null; draw();
   try {
     const out = await ready(), name = fileName(); await new Promise(r => setTimeout(r, 30)); let files, note;
-    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20261231c'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
+    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20261231d'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
     else {
       files = []; let w, h;
       for (let i = 0; i < out.pages.length; i++) { const p = out.pages[i], z = out.long ? Math.min(2, Math.sqrt(15.5e6 / (p.w * p.h)), 16000 / p.h) : 2480 / 2100, c = await toCanvas(p, z); w = c.width; h = c.height; files.push(new File([await pngOf(c)], `${name}${out.pages.length > 1 ? ` ${i + 1}` : ''}.png`, {type: 'image/png'})); c.width = c.height = 0; }
@@ -523,7 +523,7 @@ async function thumbnail(e) {
 }
 // 自己上傳的 Logo 存一份夠印的大小就好
 async function smaller(blob) { if (blob.size < 700000) return blob; const im = await createImageBitmap(blob), z = Math.min(1, 800 / Math.max(im.width, im.height)), [c, x] = canvasOf(Math.round(im.width * z), Math.round(im.height * z)); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return pngOf(c); }
-const sitePDF = async e => { const out = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20261231c'); return (await toPDF(out.pages, out.type, {title: fileName()})).blob; };
+const sitePDF = async e => { const out = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20261231d'); return (await toPDF(out.pages, out.type, {title: fileName()})).blob; };
 // 更新到官網：確認畫面和寫入在 publish.js
 function publish() {
   if (!entry()) return; const id = store.cur, e = JSON.parse(snap(entry())), fp = fingerprint(e);
