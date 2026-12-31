@@ -136,7 +136,7 @@ export class Type {
     for (const para of String(str ?? '').split('\n')) {
       let cur = '';
       for (const t of this.tokens(para)) {
-        if (cur && this.width((cur + t).trimEnd(), spec) > maxW) { lines.push(cur.trim()); cur = t.trimStart(); }
+        if (cur && this.width((cur + t).trimEnd(), spec) > maxW + .01) { lines.push(cur.trim()); cur = t.trimStart(); }      // .01：剛好縮到一樣寬的（fit）不要因為小數誤差多換一行
         else cur += t;
       }
       lines.push(cur.trim());

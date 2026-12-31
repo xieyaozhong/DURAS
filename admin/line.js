@@ -2,14 +2,14 @@
 // - 自動回覆：客人問豆單，就回官網目前的圖片；新客人加入，送上介紹卡片。在「完成」那一頁打開或關掉；圖片在更新官網時一起做好（publish.js），這裡不用再送。
 //   怎麼問才算、卡片的內容，跟登入中繼用同一份（cloudflare/line-asks.js、line-cards.js），所以「試試看」和預覽就是客人會收到的樣子。
 // - 圖文選單：聊天室下方那塊選單。畫面和點選範圍在 line-menu.js；第一次由使用者看過樣子、按「放上 LINE」，之後更新台灣站時就一起換（publish.js 寫入官網後會叫 followSite）。
-import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20270101c';
-import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20270101c';
-import {siteData} from './data.js?v=20270101c';
-import {toCanvas} from './engine.js?v=20270101c';
-import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20270101c';
-import {CATS} from './sync.js?v=20270101c';
-import {KEYWORDS, WHICH, understand} from '../cloudflare/line-asks.js?v=20270101c';
-import {CARDS, factsOf} from '../cloudflare/line-cards.js?v=20270101c';
+import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20270101d';
+import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20270101d';
+import {siteData} from './data.js?v=20270101d';
+import {toCanvas} from './engine.js?v=20270101d';
+import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20270101d';
+import {CATS} from './sync.js?v=20270101d';
+import {KEYWORDS, WHICH, understand} from '../cloudflare/line-asks.js?v=20270101d';
+import {CARDS, factsOf} from '../cloudflare/line-cards.js?v=20270101d';
 
 const dialog = $('#line-dialog'), view = $('#line-view'), box = $('#line-state'), foot = $('#line-foot'), LIMIT = 980000;      // LINE 的圖片上限是 1 MB
 // state：登入服務說的情況（見 line-desk.js 的 state()）；want：照官網最新的資料，圖文選單應該長什麼樣子 [{cat, fp}]；pics：畫好的三張圖文選單；

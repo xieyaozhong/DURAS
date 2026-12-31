@@ -1,6 +1,6 @@
 // 官網上的商品圖片：預設依風味自動配一張水彩插畫，也可以換成別的內建圖，或上傳實拍照片。
 // 只影響官網，不影響豆單本身。選好的圖記在品項的 pic：'auto'、'icon:<圖庫的鍵名>' 或 'photo:<編號>'；照片在更新官網時才上傳。
-import {$, esc, toast, database} from './common.js?v=20270101c';
+import {$, esc, toast, database} from './common.js?v=20270101d';
 
 const LIBRARY = window.DURAS_ICONS || {}, HOUSE = window.DURAS_HOUSE_ART || {}, SIDE = 1400, QUALITY = .85, FILE_MAX = 30 * 1024 * 1024;
 const db = database('duras-photos', {photos: {keyPath: 'id'}}), photos = new Map(), box = $('#picture-body'), dialog = $('#picture-dialog');

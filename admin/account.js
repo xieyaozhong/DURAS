@@ -1,7 +1,7 @@
 // 登入與業主帳號。業主用 Google 或帳號密碼；網站管理者用 GitHub，備用的是貼 Token。
 // 這裡也負責跟官網的儲存庫說話：gh() 讀寫 GitHub，業主的則由登入服務（cloudflare/owner-desk.js）代為讀寫，瀏覽器拿不到 GitHub 權杖。
 // 登入資料只存在使用者自己的瀏覽器。豆單本身的操作在 menu.js，更新官網在 publish.js。
-import {$, $$, ICON, esc, sleep, toast, busy, complain, copyText, day} from './common.js?v=20270101c';
+import {$, $$, ICON, esc, sleep, toast, busy, complain, copyText, day} from './common.js?v=20270101d';
 
 const TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1', USER_KEY = 'duras-admin-user-v1', OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1';
 const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1', ROUTE_KEY = 'duras-admin-route-v1', BYE_KEY = 'duras-admin-bye-v1';
@@ -504,7 +504,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./vendor/qrcode.js?v=20270101c'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./vendor/qrcode.js?v=20270101d'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }
