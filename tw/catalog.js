@@ -3,7 +3,7 @@ window.DURAS_CATALOG = {
   "sheets": {
     "green": "menu-green.pdf?v=1tcbyj81czm50g",
     "roasting": "menu-roasting.pdf?v=4iax1oe5jeql",
-    "roasted": "menu-roasted.pdf?v=17s6jp31lk5xpc"
+    "roasted": "menu-roasted.pdf?v=14ijs9dbhgs6n"
   },
   "roasted": [
     {
@@ -253,7 +253,7 @@ window.DURAS_CATALOG = {
       "variety": "S-795",
       "process": null,
       "origin": "印尼",
-      "altitude": "1600–2177m",
+      "altitude": "1600–2100m",
       "weight": "半磅",
       "price": 600,
       "notes": [
