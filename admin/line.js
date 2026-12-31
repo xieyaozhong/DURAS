@@ -1,11 +1,11 @@
 // LINE 圖文選單：讓 LINE 官方帳號聊天室下方那塊選單，跟官網上台灣站的豆單一樣。
 // 畫面和點選範圍在 line-menu.js；掛到 LINE 上由登入服務做（cloudflare/line-desk.js），Channel secret 只存在那裡。
 // 第一次由使用者看過樣子、按「放上 LINE」；之後更新台灣站時就一起換（publish.js 寫入官網後會叫 followSite）。
-import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20261231e';
-import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20261231e';
-import {siteData} from './data.js?v=20261231e';
-import {toCanvas} from './engine.js?v=20261231e';
-import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20261231e';
+import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20270101a';
+import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20270101a';
+import {siteData} from './data.js?v=20270101a';
+import {toCanvas} from './engine.js?v=20270101a';
+import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20270101a';
 
 const dialog = $('#line-dialog'), view = $('#line-view'), box = $('#line-state'), foot = $('#line-foot'), LIMIT = 980000;      // LINE 的圖片上限是 1 MB
 // state：登入服務說的情況（見 line-desk.js 的 state()）；want：照官網最新的資料應該長什麼樣子 [{cat, fp}]；pics：畫好的三張圖
@@ -94,8 +94,10 @@ function preview() {
   view.innerHTML = `<div class="line-menu"><img src="${p.url}" width="${SIZE.w}" height="${SIZE.h}" alt="${esc(p.name)}，${p.count} 款">${p.areas.map(a => a.do === 'tab' ? `<button type="button" data-line="tab:${a.to}" ${spot(a)}></button>` : a.do === 'ask' ? `<button type="button" data-line="hello" ${spot(a)}></button>` : `<a href="../tw/${esc(a.page)}" target="_blank" rel="noopener" ${spot(a)}></a>`).join('')}</div>
     <div class="line-under"><p class="fine">客人看到的就是這樣，分頁和按鈕都可以點點看。</p><button type="button" class="link" data-line="save">存成圖片</button></div>`;
 }
-const connect = (s, again) => `<form id="line-form" novalidate>${again ? '<h3>重新連結</h3><p class="fine">在 LINE 官方帳號管理後台的「設定」→「Messaging API」，複製現在的 Channel ID 和 Channel secret。</p>' : `<h3>連結 LINE 官方帳號，只要做一次</h3>
-    <ol class="line-steps"><li>用瀏覽器打開 <a href="https://manager.line.biz/" target="_blank" rel="noopener">LINE 官方帳號管理後台</a>（最好用電腦，手機 App 裡沒有這個設定），選你的帳號，按右上角的「設定」。要有「管理員」權限才能設定。</li><li>左邊選「Messaging API」，按「啟用 Messaging API」，照畫面選擇或新增服務提供者（Provider），再按「同意」。服務提供者<b>選好之後就不能換</b>，請用公司自己的；隱私權政策和服務條款可以留空。</li><li>同一頁會出現 Channel ID 和 Channel secret，複製貼到下面。</li></ol>`}
+// 官網上寫的是基本 ID（@ 加三個數字、五個字母）時，直接打開那個帳號的設定頁；付費換過的 ID 網址不一樣，就從首頁進去
+const direct = () => /^@\d{3}[a-z]{5}$/.test(now.handle), manager = text => `<a href="https://manager.line.biz/${direct() ? `account/${now.handle}/setting/messaging-api` : ''}" target="_blank" rel="noopener">${text}</a>`;
+const connect = (s, again) => `<form id="line-form" novalidate>${again ? `<h3>重新連結</h3><p class="fine">到 ${manager(direct() ? `${now.handle} 的 Messaging API 設定` : 'LINE 官方帳號管理後台')}${direct() ? '' : '的「設定」→「Messaging API」'}，複製現在的 Channel ID 和 Channel secret。</p>` : `<h3>連結 LINE 官方帳號，只要做一次</h3>
+    <ol class="line-steps">${direct() ? `<li>打開 ${manager(`${now.handle} 的 Messaging API 設定`)}，用管理這個帳號的 LINE 登入。手機 App 裡沒有這個設定，要用瀏覽器打開，最好用電腦。要有「管理員」權限才能設定。</li><li>` : `<li>用瀏覽器打開 ${manager('LINE 官方帳號管理後台')}（最好用電腦，手機 App 裡沒有這個設定），選你的帳號，按右上角的「設定」。要有「管理員」權限才能設定。</li><li>左邊選「Messaging API」，`}按「啟用 Messaging API」，照畫面選擇或新增服務提供者（Provider），再按「同意」。服務提供者<b>選好之後就不能換</b>，請用公司自己的；隱私權政策和服務條款可以留空。</li><li>同一頁會出現 Channel ID 和 Channel secret，複製貼到下面。</li></ol>`}
     <label class="field"><span>Channel ID</span><input type="text" id="line-id" inputmode="numeric" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
     <label class="field"><span>Channel secret</span><input type="text" id="line-secret" maxlength="60" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
     <p class="form-error" id="line-form-error" role="alert" hidden></p><button type="submit" class="btn wide" id="line-link">連結</button><p class="fine">Channel secret 會加密存在後台的登入服務，之後不會再顯示，也不會出現在網站上。連結時不會動到現在的選單。</p></form>`;
