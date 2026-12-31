@@ -1,7 +1,7 @@
 window.DURAS_CATALOG = {
-  "roastedHeading": "2026 年 11 月熟豆展场价",
+  "roastedHeading": "2026 年 11 月熟豆价目",
   "sheets": {
-    "roasted": "menu-roasted.pdf?v=1uvf23h15uc27w"
+    "roasted": "menu-roasted.pdf?v=1m5il3oee2mp3"
   },
   "roasted": [
     {
@@ -256,7 +256,7 @@ window.DURAS_CATALOG = {
       "altitude": null,
       "notes": [],
       "price": 100,
-      "weight": "10 入"
+      "weight": "10入*10g"
     },
     {
       "id": "cn-drip-gesha-nov",
@@ -267,7 +267,7 @@ window.DURAS_CATALOG = {
       "altitude": null,
       "notes": [],
       "price": 130,
-      "weight": "10 入"
+      "weight": "10入*10g"
     }
   ]
 };
