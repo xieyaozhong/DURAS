@@ -3,7 +3,7 @@ window.DURAS_CATALOG = {
   "sheets": {
     "green": "menu-green.pdf?v=1tcbyj81czm50g",
     "roasting": "menu-roasting.pdf?v=4iax1oe5jeql",
-    "roasted": "menu-roasted.pdf?v=14o3iqq10jpg38"
+    "roasted": "menu-roasted.pdf?v=193y2dlyy0r5n"
   },
   "roasted": [
     {
@@ -160,6 +160,23 @@ window.DURAS_CATALOG = {
         "柑橘",
         "口感飽和"
       ]
+    },
+    {
+      "id": "tw-mybdryrd11",
+      "name": "藍山",
+      "variety": "Typica",
+      "process": "水洗",
+      "origin": "牙買加克萊斯黛爾莊園",
+      "altitude": null,
+      "weight": "半磅",
+      "price": 1400,
+      "notes": [
+        "奶油",
+        "香草",
+        "牛奶糖",
+        "核桃堅果調性"
+      ],
+      "icon": "art-hazelnut"
     },
     {
       "id": "tw-mozart",
