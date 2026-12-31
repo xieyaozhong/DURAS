@@ -3,7 +3,7 @@ window.DURAS_CATALOG = {
   "sheets": {
     "green": "menu-green.pdf?v=1tcbyj81czm50g",
     "roasting": "menu-roasting.pdf?v=4iax1oe5jeql",
-    "roasted": "menu-roasted.pdf?v=193y2dlyy0r5n"
+    "roasted": "menu-roasted.pdf?v=17s6jp31lk5xpc"
   },
   "roasted": [
     {
@@ -169,7 +169,7 @@ window.DURAS_CATALOG = {
       "origin": "牙買加克萊斯黛爾莊園",
       "altitude": null,
       "weight": "半磅",
-      "price": 1400,
+      "price": 1600,
       "notes": [
         "奶油",
         "香草",
