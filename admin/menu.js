@@ -2,20 +2,20 @@
 // 內容取自官網，先改在這台裝置（localStorage；自己上傳的 Logo 在 IndexedDB），登入後同時存到後台、換裝置接著改（work.js）。
 // 按「更新到官網」確認後才會改到官網（publish.js）。
 // 做好的豆單自動留一份在「豆單紀錄」（records.js）。登入在 account.js。
-import {$, $$, ICON, esc, toast, same, clock} from './common.js?v=20270101c';
-import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20270101c';
-import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20270101c';
-import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20270101c';
-import {FORMS} from './logo.js?v=20270101c';
-import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20270101c';
-import {SITES, CATS} from './sync.js?v=20270101c';
-import {IN_APP, APP_NAME, APP_CLEARS, me, onChange, openAccount, openOutside, startAccount} from './account.js?v=20270101c';
-import {target, placeName, compare, startPublish, hasSheet} from './publish.js?v=20270101c';
-import {fingerprint, keep, openRecords} from './records.js?v=20270101c';
-import {loadPhotos, addPhoto, pictureOf, pictureNow, openPictures} from './pictures.js?v=20270101c';
-import {onLine, checkLine, lineCard, openLine, turnReply} from './line.js?v=20270101c';
-import {startWork, soon, caught} from './work.js?v=20270101c';
-import {inherit} from './inherit.js?v=20270101c';
+import {$, $$, ICON, esc, toast, same, clock} from './common.js?v=20270101d';
+import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20270101d';
+import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20270101d';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20270101d';
+import {FORMS} from './logo.js?v=20270101d';
+import {TEMPLATES, ARTS, SIZES, artFor, templateOf, resolveStyle, build, largest, logoCard, formsOf} from './templates.js?v=20270101d';
+import {SITES, CATS} from './sync.js?v=20270101d';
+import {IN_APP, APP_NAME, APP_CLEARS, me, onChange, openAccount, openOutside, startAccount} from './account.js?v=20270101d';
+import {target, placeName, compare, startPublish, hasSheet} from './publish.js?v=20270101d';
+import {fingerprint, keep, openRecords} from './records.js?v=20270101d';
+import {loadPhotos, addPhoto, pictureOf, pictureNow, openPictures} from './pictures.js?v=20270101d';
+import {onLine, checkLine, lineCard, openLine, turnReply} from './line.js?v=20270101d';
+import {startWork, soon, caught} from './work.js?v=20270101d';
+import {inherit} from './inherit.js?v=20270101d';
 
 const VERSION = new URL(import.meta.url).search;      // 圖片跟著程式的版本號更新
 const panel = $('#panel'), stage = $('#stage'), box = $('#pages'), narrow = matchMedia('(max-width:899px)');
@@ -45,7 +45,7 @@ function cleanStyle(s, region) {
     const o = (s.by || {})[t.id], q = {}; if (!o) continue;
     if (PALETTES.some(p => p.id === o.palette)) q.palette = o.palette; if (PAPERS.some(p => p.id === o.paper)) q.paper = o.paper;
     for (const k of ['title', 'body']) if (o[k] && cjkFont(o[k]).id === o[k]) q[k] = o[k]; if (o.latin && latinFont(o.latin).id === o.latin) q.latin = o.latin;
-    for (const k of ['scale', 'titleScale']) if (o[k]) q[k] = num(o[k], .5, 1.6); if (Object.keys(q).length) by[t.id] = q;
+    for (const k of ['size', 'scale', 'titleScale']) if (o[k] && num(o[k], .5, 2.5) !== 1) q[k] = num(o[k], .5, 2.5); if (Object.keys(q).length) by[t.id] = q;
   }
   return {template: templateOf(s.template).id, format: s.format === 'long' ? 'long' : 'a4', logo: s.logo === 'none' || uploads[s.logo] || (/^up-[\w-]{1,37}$/.test(s.logo) && me() && me().keeps) || LOGOS.some(l => l.id === s.logo) ? s.logo : f.logo, ...(typeof s.logoCut === 'boolean' ? {logoCut: s.logoCut} : {}), logoSize: num(s.logoSize, .4, 2), logoColor: ['mono', 'brand'].includes(s.logoColor) ? s.logoColor : '', logoForm: Object.hasOwn(FORMS, s.logoForm) ? s.logoForm : '', show: Object.fromEntries(Object.keys(SHOW).map(k => [k, (s.show || {})[k] !== false])), by};
 }
@@ -177,7 +177,7 @@ async function compose({doc, st}) {
   return {pages, type: own, long: st.format === 'long'};
 }
 let later; const renderSoon = () => { clearTimeout(later); later = setTimeout(render, 90); };
-function info(text) { const n = last ? last.pages.length : 0; $('#stage-info').textContent = text || (last ? last.long ? '長圖' : n > 1 ? `A4 共 ${n} 頁` : 'A4 1 頁' : ''); }
+function info(text) { const n = last ? last.pages.length : 0; $('#stage-info').textContent = text || (last ? last.long ? '長圖' : n > 1 ? `A4 共\u00a0${n}\u00a0頁` : 'A4 1 頁' : ''); }
 function fill(host, cls, pages) {
   if (host.firstElementChild && !host.firstElementChild.classList.contains(cls)) host.textContent = '';
   while (host.children.length > pages.length) host.lastElementChild.remove();
@@ -185,7 +185,7 @@ function fill(host, cls, pages) {
      if (n.svg !== s) { n.innerHTML = s; n.svg = s; } });
 }
 function paint(out) {
-  box.className = `pages${out.long ? ' is-long' : ''}${out.dark ? ' is-dark' : ''}`; fill(box, 'page', out.pages); fit(); mark();
+  box.className = `pages${out.long ? ' is-long' : ''}${out.dark ? ' is-dark' : ''}`; fill(box, 'page', out.pages); fit(); mark(); const note = $('#size-note'); if (note && note.textContent !== sizeNote()) note.textContent = sizeNote();
   if ($('#zoom').open) { $('#zoom-body').classList.toggle('is-dark', out.dark); fill($('#zoom-body'), 'zoom-page', out.pages); }
 }
 function fit() {
@@ -250,7 +250,7 @@ const TABS = {
     <section class="sec"><h2>版型</h2><div class="temps">${TEMPLATES.map(t => `<button type="button" class="opt temp" data-pick="template:${t.id}"${pressed(t.id === st.template)}><img src="thumbs/${set}-${t.id}.webp${VERSION}" width="360" height="509" alt="" decoding="sync">${t.name}</button>`).join('')}</div><p class="fine">${templateOf(st.template).hint}。每個版型會記住各自的顏色與字體。</p></section>
     <section class="sec"><h2>顏色</h2><div class="swatches">${PALETTES.map(p => `<button type="button" class="opt sw" data-pick="palette:${p.id}"${pressed(p.id === rs.palette)}><i style="background:linear-gradient(135deg,${p.accent} 0 50%,${p.gold} 50% 72%,${p.deep} 72%)"></i>${p.name}</button>`).join('')}</div>
       <p class="label">紙色</p><div class="swatches four">${PAPERS.map(p => `<button type="button" class="opt sw" data-pick="paper:${p.id}"${pressed(p.id === rs.paper)}><i style="background:${p.color || PALETTES.find(x => x.id === rs.palette).deep}"></i>${p.name}</button>`).join('')}</div></section>
-    <section class="sec"><h2>字的大小</h2>${range('mix.titleScale', '大標題', rs.titleScale || 1, .6, 1.4)}${range('mix.scale', '內文', rs.scale || 1, .8, 1.2)}<p class="fine">品項太多、一頁放不下時會自動縮小或分頁。</p>${touched ? '<div class="btns"><button type="button" class="btn quiet" data-act="base">恢復這個版型的建議搭配</button></div>' : ''}</section>`;
+    <section class="sec"><div class="btns"><button type="button" class="btn quiet" data-pick="tab:font">調整字的大小</button>${touched ? '<button type="button" class="btn quiet" data-act="base">恢復這個版型的建議搭配</button>' : ''}</div></section>`;
   },
   logo() {
     const {doc, st} = entry(), list = [...LOGOS].sort((a, b) => (b.for === doc.region) - (a.for === doc.region)), cur = logoNow(st), own = isPicture(cur), mine = Object.values(uploads), todo = st.logoColor === 'mono' ? [...LOGOS, ...mine].filter(l => isPicture(l) && !l.tint && !l.bad) : [];
@@ -271,7 +271,8 @@ const TABS = {
     const glyphs = s => s ? `<svg class="glyphs" viewBox="0 -222 ${s[0]} 286" aria-hidden="true"><path d="${s[1]}"/></svg>` : '<span class="glyphs"></span>';
     const words = ui.part === 'title' ? [doc.title, doc.headline, doc.tagline, doc.note, ...doc.items.map(i => i.name), ...doc.extras.map(x => x.name)] : [doc.contact, doc.qrLabel, ...doc.columns, ...doc.items.flatMap(i => [i.variety, i.process, i.altitude, i.origin, i.notes, i.tag, i.extra]), ...doc.extras.map(x => x.spec), ...Object.values(LABELS[r])];
     const row = f => { const miss = ui.part === 'latin' ? [] : missingIn(r, f.id, words.join('')), s = S && (ui.part === 'latin' ? S.latin[f.id] : S[ui.part][r][f.id]); return `<button type="button" class="opt font${f.id === 'none' ? ' plain' : ''}" data-pick="${ui.part}:${f.id}"${pressed(rs[ui.part] === f.id)}>${glyphs(s)}<b>${esc(f.name)}</b><small>${esc(f.hint)}</small>${miss.length ? `<small class="miss">缺「${esc(miss.slice(0, 6).join(''))}」${miss.length > 6 ? `等 ${miss.length} 個字` : ''}，會用思源字體補上</small>` : ''}</button>`; };
-    return `<section class="sec"><h2>推薦搭配</h2><div class="sets">${sets.map(([n, t, b, l]) => `<button type="button" class="opt set" data-pick="fonts:${t}.${b}.${l}"${pressed(rs.title === t && rs.body === b && rs.latin === l)}>${glyphs(S && S.title[r][t])}${glyphs(S && S.body[r][b])}${n}</button>`).join('')}</div></section>
+    return `${sizes()}
+    <section class="sec"><h2>推薦搭配</h2><div class="sets">${sets.map(([n, t, b, l]) => `<button type="button" class="opt set" data-pick="fonts:${t}.${b}.${l}"${pressed(rs.title === t && rs.body === b && rs.latin === l)}>${glyphs(S && S.title[r][t])}${glyphs(S && S.body[r][b])}${n}</button>`).join('')}</div></section>
     <section class="sec"><h2>自己選</h2>${seg([['part:title', '標題與品名', ui.part === 'title'], ['part:body', '內文', ui.part === 'body'], ['part:latin', '英文數字', ui.part === 'latin']], '要換哪一部分的字體')}<div class="fonts">${(ui.part === 'latin' ? LATIN_FONTS : fontsFor(r)).map(row).join('')}</div><p class="fine">全部都是可以商用、可以印刷的開放授權字體。</p></section>`;
   },
   done() {
@@ -285,6 +286,17 @@ const TABS = {
       <details class="more"><summary>用檔案帶到別台裝置</summary><div class="btns"><button type="button" class="btn quiet" data-act="draft">存成草稿檔</button><label class="btn quiet file"><input type="file" accept=".json,application/json" id="draft-file">打開草稿檔</label></div></details></section>`;
   }
 };
+/* 字的大小：內文的 100% 是自動排好的大小，往上放大時一頁放不下就分頁（templates.js 的 flow） */
+function sizes() {
+  const {st} = entry(), rs = resolveStyle(st), title = rs.titleScale || 1, text = rs.size || rs.scale || 1, long = st.format === 'long';
+  return `<section class="sec" data-sec="size"><h2>字的大小</h2>${range('mix.titleScale', '大標題', title, .6, 2)}${range('mix.size', '內文', text, SIZES.min, SIZES.max)}
+      <p class="fine" id="size-note">${sizeNote()}</p><div class="btns">${long ? '' : '<button type="button" class="btn quiet" data-act="largest">不加頁，放到最大</button>'}${title !== 1 || text !== 1 ? '<button type="button" class="btn quiet" data-act="size-base">回到 100%</button>' : ''}</div></section>`;
+}
+function sizeNote() {
+  const {st} = entry(), n = last ? last.pages.length : 1, long = st.format === 'long', near = !long && st.logo !== 'none' && ['table', 'night', 'folio', 'sheet'].includes(st.template);
+  return `${long ? '放大之後，長圖會跟著變長。' : n > 1 ? `現在排成 ${n} 頁，一頁放不下時會自動分頁。` : '100% 是自動排好的大小。放大到一頁放不下時，會自動分頁。'}${last && last.pages.full.title ? `大標題已經到版面能放的最大了${near ? '，把 Logo 縮小還能再大一點' : ''}。` : ''}`;
+}
+
 /* 跟官網的差別：ui.site 是 {to: 要更新到哪裡, n: 幾處不同, stop: 不能更新的原因, sheet: 官網的 PDF 和圖片就是這一份, bad: 讀不到官網} */
 const siteLine = () => { const s = ui.site; return !s ? '<p class="fine">對照官網中</p>' : s.bad ? '<p class="fine">暫時讀不到官網，先照常編輯。</p>' : s.stop || !s.to.sure ? '<p class="fine">改好後，到「完成」更新官網。</p>' : s.n ? `<p>有 <b>${s.n}</b> 處和${SITES[s.to.region]}不同</p><button type="button" class="btn" data-act="publish">更新到官網</button>` : `<p class="fine">和${SITES[s.to.region]}一樣。在這裡改好，就能更新到官網。</p>`; };
 function siteCard() {
@@ -416,7 +428,7 @@ function draw() {
   mark();
 }
 const spot = () => narrow.matches ? scrollY : panel.scrollTop, setSpot = y => narrow.matches ? scrollTo(0, y) : panel.scrollTo(0, y);
-function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'done' && !same) checkLine(); if (tab === 'font' && !samples) import('./samples.js?v=20270101c').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
+function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'done' && !same) checkLine(); if (tab === 'font' && !samples) import('./samples.js?v=20270101d').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
 function openItem(id) { if (!ui.view) ui.keep = ui.tab === 'content' ? spot() : 0; ui.tab = 'content'; ui.view = {name: 'item', id}; draw(); setSpot(0); }
 function back() { ui.view = null; draw(); setSpot(ui.keep); mark(); }
 
@@ -491,7 +503,7 @@ async function output(kind) {
   if (ui.busy) return; ui.busy = kind; if (ui.made) ui.made.urls.forEach(u => URL.revokeObjectURL(u)); ui.made = null; draw();
   try {
     const out = await ready(), name = fileName(); await new Promise(r => setTimeout(r, 30)); let files, note;
-    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20270101c'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
+    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20270101d'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
     else {
       files = []; let w, h;
       for (let i = 0; i < out.pages.length; i++) { const p = out.pages[i], z = out.long ? Math.min(2, Math.sqrt(15.5e6 / (p.w * p.h)), 16000 / p.h) : 2480 / 2100, c = await toCanvas(p, z); w = c.width; h = c.height; files.push(new File([await pngOf(c)], `${name}${out.pages.length > 1 ? ` ${i + 1}` : ''}.png`, {type: 'image/png'})); c.width = c.height = 0; }
@@ -525,7 +537,7 @@ async function thumbnail(e) {
 async function smaller(blob) { if (blob.size < 700000) return blob; const im = await createImageBitmap(blob), z = Math.min(1, 800 / Math.max(im.width, im.height)), [c, x] = canvasOf(Math.round(im.width * z), Math.round(im.height * z)); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return pngOf(c); }
 // 更新官網時一起放上去的豆單：可以下載的 PDF；withPics 的話還有圖片，一頁一張，給 LINE 自動回覆用（LINE 一次最多回五則）
 async function siteSheet(e, withPics) {
-  const {pages, type} = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20270101c'), pics = [];
+  const {pages, type} = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20270101d'), pics = [];
   if (withPics) try { for (const p of pages.slice(0, 5)) pics.push(await picOf(p)); } catch (err) { console.error(err); pics.length = 0; }
   return {pdf: (await toPDF(pages, type, {title: fileName()})).blob, pics};
 }
@@ -568,7 +580,7 @@ const itemOf = id => entry().doc.items.find(i => i.id === id);
 const tidyPrice = v => v.normalize('NFKC').replace(/^\s*(?:NT\$|US\$|[¥$])\s*/i, '').trim();
 function apply({doc, st}, path, v) {
   const [a, b, c, d] = path.split('.');
-  if (a === 'doc') doc[b] = v; else if (a === 'col') doc.columns[+b] = v; else if (a === 'mix') mixOf(st)[b] = +v; else if (a === 'st') st[b] = +v;
+  if (a === 'doc') doc[b] = v; else if (a === 'col') doc.columns[+b] = v; else if (a === 'mix') { const m = mixOf(st); if (b === 'size') delete m.scale; if (+v === 1) delete m[b]; else m[b] = +v; } else if (a === 'st') st[b] = +v;
   else if (a === 'extra') { const x = doc.extras.find(e => e.id === b); if (x) x[c] = c === 'price' ? tidyPrice(v) : v; }
   else if (a === 'item') { const i = doc.items.find(e => e.id === b); if (i) { if (c === 'price') i.prices[+d] = tidyPrice(v); else i[c] = v; } }
 }
@@ -579,7 +591,9 @@ panel.addEventListener('input', e => {
   remember(k); apply(entry(), k, t.value); touch(); tools(); if (t.type === 'range') t.nextElementSibling.value = Math.round(t.value * 100) + '%'; if (k.endsWith('.name') && $('#view-title')) $('#view-title').textContent = t.value || '未命名'; renderSoon(); siteSoon();
 });
 panel.addEventListener('change', e => {
-  const t = e.target; if (t.id === 'logo-file' && t.files[0]) addLogo(t.files[0]); else if (t.id === 'draft-file' && t.files[0]) openDraft(t.files[0]); else if (t.type === 'range' && ui.tab === 'style') draw(); t.type === 'file' && (t.value = '');
+  const t = e.target; if (t.id === 'logo-file' && t.files[0]) addLogo(t.files[0]); else if (t.id === 'draft-file' && t.files[0]) openDraft(t.files[0]); t.type === 'file' && (t.value = '');
+  // 字的大小：只換下面的按鈕，拉桿不重畫，用鍵盤調才不會中斷
+  if ((t.dataset.set || '').startsWith('mix.')) { const next = document.createElement('div'); next.innerHTML = sizes(); $('[data-sec=size] .btns', panel).replaceWith($('.btns', next)); }
 });
 const PICK = {
   doc: v => { ui.chosen = true; openDoc(v); }, tab: v => go(v), part: v => { ui.part = v; draw(); },
@@ -612,6 +626,11 @@ const ACT = {
   paste() { ui.keep = spot(); ui.view = {name: 'paste', text: ''}; draw(); setSpot(0); },
   import: () => take(true), 'import-add': () => take(false),
   base: () => { change('base', e => { delete e.st.by[e.st.template]; }); toast('已恢復建議搭配', '復原', undo); },
+  'size-base': () => { change('size-base', e => { const m = mixOf(e.st); delete m.size; delete m.scale; delete m.titleScale; }); toast('回到自動排好的大小', '復原', undo); },
+  largest() {
+    const {doc, st} = entry(), v = largest(typeFor(doc, resolveStyle(st)), doc, st, uploads); if (v <= 1) return toast('已經是不加頁的最大了');
+    change('largest', e => { const m = mixOf(e.st); delete m.scale; m.size = v; }); toast(`內文放大到 ${Math.round(v * 100)}%`, '復原', undo);
+  },
   recut(b) { const {st} = entry(), {cut} = uploads[b.dataset.id]; st.logoCut ??= cut; change('recut', e => { e.st.logoCut = !e.st.logoCut; }); },
   // 每一份用到它的豆單都換回預設的，不然登入後又會從後台拿回來
   'del-logo'(b) {
