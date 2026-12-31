@@ -22,6 +22,9 @@ export const busy = async (button, text, fn) => { const label = button.innerHTML
 export const complain = (el, message) => { el.textContent = message; el.hidden = !message; if (message) el.scrollIntoView({block: 'nearest'}); };
 export const day = t => new Date(t).toLocaleDateString('zh-TW', {...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : {year: 'numeric'}), month: 'numeric', day: 'numeric'});
 export const clock = t => `${day(t)} ${new Date(t).toLocaleTimeString('zh-TW', {hour: '2-digit', minute: '2-digit', hour12: false})}`;
+// 比較內容：欄位先後不同也算一樣，沒填的欄位不算
+export const tidy = v => Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, tidy(v[k])]) : v;
+export const same = (a, b) => JSON.stringify(tidy(a)) === JSON.stringify(tidy(b));
 // 本機的小資料庫。無痕視窗可能不能用，用到的地方都要能接受失敗
 export const database = (name, stores) => (store, mode, fn) => new Promise((ok, no) => {
   const r = indexedDB.open(name, 1); r.onupgradeneeded = () => { for (const [s, o] of Object.entries(stores)) r.result.createObjectStore(s, o); }; r.onerror = () => no(r.error);

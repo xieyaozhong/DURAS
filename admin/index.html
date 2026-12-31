@@ -11,13 +11,13 @@
 <link rel="icon" type="image/svg+xml" href="../tw/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="menu.css?v=20261230c">
-<link rel="stylesheet" href="desk.css?v=20261230c">
+<link rel="stylesheet" href="menu.css?v=20261231a">
+<link rel="stylesheet" href="desk.css?v=20261231a">
 <script defer src="../shared/product-icons.js"></script>
-<script defer src="../scripts/prerender-core.js?v=20261230c"></script>
-<script defer src="login-config.js?v=20261230c"></script>
-<script defer src="picks.js?v=20261230c"></script>
-<script type="module" src="menu.js?v=20261230c"></script>
+<script defer src="../scripts/prerender-core.js?v=20261231a"></script>
+<script defer src="login-config.js?v=20261231a"></script>
+<script defer src="picks.js?v=20261231a"></script>
+<script type="module" src="menu.js?v=20261231a"></script>
 </head>
 <body>
 <header class="top">
@@ -85,11 +85,12 @@
 <dialog class="win" id="account-dialog" aria-labelledby="account-title">
   <header class="win-head"><button type="button" class="tool close" data-close aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><h2 id="account-title" tabindex="-1" autofocus>登入</h2><span></span></header>
   <div class="win-body">
-    <div class="notice" id="in-app" hidden><p></p><div class="btns"><button type="button" class="btn" id="open-outside">用瀏覽器打開</button></div></div>
     <p class="form-error" id="account-error" role="alert" hidden></p>
+    <p id="why" hidden>登入後，修改會自動存到後台，在瀏覽器、微信或別台手機都能接著改。</p>
     <div id="account-connected" hidden>
       <p class="connected-as">已登入：<strong id="account-user"></strong></p>
       <p class="fine" id="account-method"></p>
+      <p class="fine" id="account-work">修改會自動存到後台。在別的手機、電腦或微信、LINE 裡登入同一個帳號，就能接著改。</p>
       <div id="ways" hidden>
         <h3>登入方式</h3>
         <div class="way"><b>Google</b><span id="way-google"></span></div>
@@ -105,7 +106,7 @@
       <label><input type="radio" name="door" value="owner"><span>業主</span></label>
       <label><input type="radio" name="door" value="github"><span>網站管理者</span></label>
     </div>
-    <div class="google" id="owner-google" hidden><div class="google-button"></div><p class="fine" hidden></p><p class="or"><span>或用帳號密碼</span></p></div>
+    <div class="google" id="owner-google" hidden><div class="google-button"></div><p class="fine" hidden></p><button type="button" class="btn quiet small" id="open-outside" hidden>複製網址</button><p class="or"><span>或用帳號密碼</span></p></div>
     <form id="owner-login" novalidate hidden>
       <label class="field"><span>帳號</span><input type="text" id="owner-account" name="username" maxlength="60" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <div class="field"><label for="owner-password"><span>密碼</span></label><div class="secret"><input id="owner-password" name="password" type="password" maxlength="200" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" data-peek="owner-password" aria-pressed="false">顯示</button></div></div>

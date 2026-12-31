@@ -1,28 +1,31 @@
 // 後台：豆單產生器的操作介面。
-// 內容取自官網，先改在這台裝置（localStorage；自己上傳的 Logo 在 IndexedDB），按「更新到官網」確認後才會改到官網（publish.js）。
+// 內容取自官網，先改在這台裝置（localStorage；自己上傳的 Logo 在 IndexedDB），登入後同時存到後台、換裝置接著改（work.js）。
+// 按「更新到官網」確認後才會改到官網（publish.js）。
 // 做好的豆單自動留一份在「豆單紀錄」（records.js）。登入在 account.js。
-import {$, $$, ICON, esc, toast} from './common.js?v=20261230c';
-import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20261230c';
-import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20261230c';
-import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20261230c';
-import {FORMS} from './logo.js?v=20261230c';
-import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20261230c';
-import {SITES, CATS} from './sync.js?v=20261230c';
-import {IN_APP, me, onChange, openOutside, startAccount} from './account.js?v=20261230c';
-import {target, placeName, compare, startPublish} from './publish.js?v=20261230c';
-import {fingerprint, keep, openRecords} from './records.js?v=20261230c';
-import {loadPhotos, pictureOf, pictureNow, openPictures} from './pictures.js?v=20261230c';
-import {inherit} from './inherit.js?v=20261230c';
+import {$, $$, ICON, esc, toast, same, clock} from './common.js?v=20261231a';
+import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20261231a';
+import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20261231a';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20261231a';
+import {FORMS} from './logo.js?v=20261231a';
+import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20261231a';
+import {SITES, CATS} from './sync.js?v=20261231a';
+import {IN_APP, APP_NAME, APP_CLEARS, me, onChange, openAccount, openOutside, startAccount} from './account.js?v=20261231a';
+import {target, placeName, compare, startPublish} from './publish.js?v=20261231a';
+import {fingerprint, keep, openRecords} from './records.js?v=20261231a';
+import {loadPhotos, addPhoto, pictureOf, pictureNow, openPictures} from './pictures.js?v=20261231a';
+import {startWork, soon, caught} from './work.js?v=20261231a';
+import {inherit} from './inherit.js?v=20261231a';
 
 const VERSION = new URL(import.meta.url).search;      // 圖片跟著程式的版本號更新
 const panel = $('#panel'), stage = $('#stage'), box = $('#pages'), narrow = matchMedia('(max-width:899px)');
 
 /* ---------- 狀態與儲存 ---------- */
-const KEY = 'duras_menu_v1', store = {cur: 'cn-roasted', docs: {}, fold: false}, ui = {tab: 'content', view: null, part: 'title', made: null, busy: '', news: {}, site: null, zoom: 1, keep: 0};
+// docs：每一份豆單 {doc 內容, st 版型, at 最後修改的時間（0 是從官網帶入後沒動過）, mark 上次跟後台一致時的樣子, w 這支瀏覽器最後存的時間}
+const KEY = 'duras_menu_v1', store = {cur: 'cn-roasted', docs: {}, fold: false}, ui = {tab: 'content', view: null, part: 'title', made: null, busy: '', news: {}, site: null, zoom: 1, keep: 0, chosen: false, wait: false};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.docs) Object.assign(store, s); } catch { /* 沒有舊資料或讀不到，從官網資料開始 */ }
 if (!DOCS.some(d => d.id === store.cur)) store.cur = 'cn-roasted';
 const SHOW = {variety: true, process: true, altitude: true, origin: true, notes: true, price: true, no: true};
-// logoColor：空白是預設（內建 Logo 搭配版型、自己上傳的用原色），mono 單色、brand 原色；logoForm：空白是照版型的建議
+// logoColor：空白是預設（內建 Logo 搭配版型、自己上傳的用原色），mono 單色、brand 原色；logoForm：空白是照版型的建議；logoCut：自己上傳的要不要去白底
 const freshStyle = region => ({template: 'table', format: 'a4', logo: region === 'cn' ? 'plaque-ljh' : 'plaque-duras', logoSize: 1, logoColor: '', logoForm: '', show: {...SHOW}, by: {}});
 // 存檔與草稿檔可能是舊版、壞掉或別人給的：只留下認得的欄位，其餘用預設值
 const str = (v, n = 600) => String(v ?? '').slice(0, n), key = v => /^[\w-]{1,40}$/.test(v) ? v : uid(), arr = v => Array.isArray(v) ? v : [], ref = o => /^[\w-]{1,80}$/.test(o.ref) ? {ref: o.ref} : {};      // ref：官網上的商品編號
@@ -43,28 +46,51 @@ function cleanStyle(s, region) {
     for (const k of ['title', 'body']) if (o[k] && cjkFont(o[k]).id === o[k]) q[k] = o[k]; if (o.latin && latinFont(o.latin).id === o.latin) q.latin = o.latin;
     for (const k of ['scale', 'titleScale']) if (o[k]) q[k] = num(o[k], .5, 1.6); if (Object.keys(q).length) by[t.id] = q;
   }
-  return {template: templateOf(s.template).id, format: s.format === 'long' ? 'long' : 'a4', logo: s.logo === 'none' || uploads[s.logo] || LOGOS.some(l => l.id === s.logo) ? s.logo : f.logo, logoSize: num(s.logoSize, .4, 2), logoColor: ['mono', 'brand'].includes(s.logoColor) ? s.logoColor : '', logoForm: Object.hasOwn(FORMS, s.logoForm) ? s.logoForm : '', show: Object.fromEntries(Object.keys(SHOW).map(k => [k, (s.show || {})[k] !== false])), by};
+  return {template: templateOf(s.template).id, format: s.format === 'long' ? 'long' : 'a4', logo: s.logo === 'none' || uploads[s.logo] || (/^up-[\w-]{1,37}$/.test(s.logo) && me() && me().keeps) || LOGOS.some(l => l.id === s.logo) ? s.logo : f.logo, ...(typeof s.logoCut === 'boolean' ? {logoCut: s.logoCut} : {}), logoSize: num(s.logoSize, .4, 2), logoColor: ['mono', 'brand'].includes(s.logoColor) ? s.logoColor : '', logoForm: Object.hasOwn(FORMS, s.logoForm) ? s.logoForm : '', show: Object.fromEntries(Object.keys(SHOW).map(k => [k, (s.show || {})[k] !== false])), by};
 }
 const entry = () => store.docs[store.cur];
 const mixOf = st => (st.by[st.template] ||= {});
-let saveTimer;
-function write() { clearTimeout(saveTimer); saveTimer = 0; try { localStorage.setItem(KEY, JSON.stringify(store)); $('#saved').textContent = '已自動儲存'; } catch { $('#saved').textContent = '無法自動儲存'; } }
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(write, 300); };
-addEventListener('pagehide', () => saveTimer && write());
+let saveTimer, kept = true, where = 'here';      // kept：這台裝置能不能存。where：後台那邊的狀態，見 work.js 的 show
+const HERE = `已存在${APP_NAME ? APP_NAME + '裡' : '這台裝置'}`;
+function paintSaved() {
+  const el = $('#saved'), text = where === 'saved' ? '已存到後台' : where === 'saving' ? '儲存中' : !kept ? '無法自動儲存' : where === 'here' ? HERE : '先存在這台裝置';
+  el.setAttribute('aria-live', where === 'later' || !kept ? 'polite' : 'off'); if (el.textContent !== text) el.textContent = text;      // 報讀軟體只念出了狀況的時候
+}
+function write() { clearTimeout(saveTimer); saveTimer = 0; catchTabs(); let ok = true; try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { ok = false; } if (ok !== kept) { kept = ok; if (IN_APP && ui.tab === 'content' && !ui.view) calmDraw(); } paintSaved(); }
+// id：內容有變的那一份；只是換一份看、收起預覽就不用給
+const persist = id => { if (store.docs[id]) store.docs[id].w = Date.now(); clearTimeout(saveTimer); saveTimer = setTimeout(write, 150); }, flush = () => { if (saveTimer) write(); };
+// 使用者改了這份豆單：記下時間、存起來，登入的話也送到後台
+const touch = (id = store.cur) => { if (store.docs[id]) store.docs[id].at = Date.now(); persist(id); soon(); };
+const sheetOf = e => ({doc: e.doc, st: e.st}), snap = e => JSON.stringify(sheetOf(e));
+// 換成另一份內容，跟後台對照用的記號留著
+const swap = (id, {doc, st}) => { store.docs[id] = {...store.docs[id], doc, st}; touch(id); };
+// 換成別的地方改好的內容（後台、另一個分頁）
+function adopt(id, sheet, more) {
+  const old = store.docs[id]; if (old && same(sheetOf(old), sheet)) { Object.assign(old, more); return; }
+  store.docs[id] = {...sheet, ...more}; past[id] = []; future[id] = []; if (store.cur !== id) return;
+  lastKey = ''; ui.made = null; ui.news[id] = false; if (ui.view && ui.view.id && !sheet.doc.items.some(i => i.id === ui.view.id)) ui.view = null; tools(); calmDraw(); render(); siteSoon();
+}
+// 同一支瀏覽器開了兩個後台（兩個分頁、微信的浮窗）：每一份都用比較晚存的，才不會互相蓋掉
+function catchTabs() {
+  let disk = null; try { disk = JSON.parse(localStorage.getItem(KEY)).docs; } catch { /* 還沒存過，或這裡不能存 */ }
+  for (const [id, e] of Object.entries(disk || {})) if (e && e.w > ((store.docs[id] || {}).w || 0)) try { adopt(id, clean(e), {at: e.at, mark: e.mark, w: e.w}); } catch { /* 壞掉的不要 */ }
+}
+addEventListener('pagehide', flush); addEventListener('storage', e => { if (e.key === KEY) catchTabs(); }); addEventListener('focus', catchTabs); addEventListener('pageshow', e => { if (e.persisted) catchTabs(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else catchTabs(); });
 
 /* 復原、重做：每次變更前先存一份，連續打字算同一次 */
 const past = {}, future = {}; let lastKey = '', lastAt = 0;
-function change(key, fn, {quiet = false} = {}) {
-  const h = past[store.cur] ||= [], now = Date.now();
-  if (key !== lastKey || now - lastAt > 1500 || !h.length) { h.push(JSON.stringify(entry())); if (h.length > 80) h.shift(); }
+function remember(key) {
+  const h = past[store.cur] ||= [], now = Date.now(); if (key !== lastKey || now - lastAt > 1500 || !h.length) { h.push(snap(entry())); if (h.length > 80) h.shift(); }
   lastKey = key; lastAt = now; future[store.cur] = []; ui.made = null;
-  fn(entry()); persist(); tools(); if (!quiet) draw(); render(); siteSoon();
 }
+// auto：不是使用者改的（自動跟上官網），不算修改
+function change(key, fn, {auto = false} = {}) { remember(key); fn(entry()); if (!auto) touch(); else { persist(store.cur); if (entry().at) soon(); } tools(); draw(); render(); siteSoon(); }
 function travel(from, to) {
   const h = from[store.cur] || []; if (!h.length) return;
-  (to[store.cur] ||= []).push(JSON.stringify(entry())); store.docs[store.cur] = JSON.parse(h.pop()); lastKey = ''; ui.made = null;
+  (to[store.cur] ||= []).push(snap(entry())); swap(store.cur, JSON.parse(h.pop())); lastKey = ''; ui.made = null;
   if (ui.view && ui.view.id && !entry().doc.items.some(i => i.id === ui.view.id)) ui.view = null;
-  persist(); tools(); draw(); render(); siteSoon();
+  tools(); draw(); render(); siteSoon();
 }
 const undo = () => travel(past, future), redo = () => travel(future, past);
 function tools() { $('[data-act=undo]').disabled = !(past[store.cur] || []).length; $('[data-act=redo]').disabled = !(future[store.cur] || []).length; }
@@ -114,11 +140,13 @@ async function addLogo(file) {
   try {
     toast('處理圖片中'); const raw = file.size > 6e6 ? (await trimLogo(file, false)).blob : file, rec = {id: 'up-' + uid(), name: (file.name || '我的 Logo').replace(/\.[^.]+$/, '').slice(0, 24), raw, ...await trimLogo(raw, true)};
     holdLogo(rec); let kept = true; try { await idb('readwrite', s => s.put(rec)); } catch { kept = false; }
-    change('logo', e => { e.st.logo = rec.id; }); toast(kept ? '已換成你上傳的 Logo' : '已套用。這個瀏覽器不能保存圖片，關閉後需要重新上傳');
+    change('logo', e => { e.st.logo = rec.id; e.st.logoCut = rec.cut; }); toast(kept ? '已換成你上傳的 Logo' : '已套用。這個瀏覽器不能保存圖片，關閉後需要重新上傳');
   } catch { toast('這個檔案打不開，請改用 PNG、JPG 或 SVG 圖片'); }
 }
-async function recut(id) {
-  const u = uploads[id]; try { const rec = {id, name: u.name, raw: u.raw, ...await trimLogo(u.raw, !u.cut)}; holdLogo(rec); try { await idb('readwrite', s => s.put(rec)); } catch { /* 只影響下次開啟 */ } draw(); render(); } catch { toast('圖片處理失敗，請重新上傳'); }
+// 照這份豆單的設定去白底或留著
+async function recut(u, cut) {
+  try { const rec = {id: u.id, name: u.name, raw: u.raw, ...await trimLogo(u.raw, cut)}; holdLogo(rec); try { await idb('readwrite', s => s.put(rec)); } catch { /* 只影響下次開啟 */ } if (ui.tab === 'logo' && !ui.view) calmDraw(); }
+  catch { u.can = false; toast('圖片處理失敗，請重新上傳'); }
 }
 
 /* ---------- 排版與預覽 ---------- */
@@ -126,7 +154,8 @@ let type = null, typeKey = '', last = null, seq = 0;
 const typeFor = (doc, rs) => { const k = [doc.region, rs.title, rs.body, rs.latin].join(); if (k !== typeKey) { type = new Type(facesFor(doc.region, rs)); typeKey = k; } return type; };
 const logoNow = st => uploads[st.logo] || LOGOS.find(l => l.id === st.logo), isPicture = l => !!l && !formsOf(l.id).length;      // isPicture：只有圖檔、沒有向量畫法
 async function render() {
-  const e = entry(); if (!e) return null; const my = ++seq, {doc, st} = e, lg = logoNow(st); let out;
+  const e = entry(); if (!e) return null; const my = ++seq, {doc, st} = e; let lg = logoNow(st), out;
+  if (lg && lg.raw && lg.can && typeof st.logoCut === 'boolean' && lg.cut !== st.logoCut) { await recut(lg, st.logoCut); if (my !== seq) return null; lg = logoNow(st); }
   if (isPicture(lg) && st.logoColor === 'mono' && !lg.tint) { try { await shade(lg); } catch { /* 做不出單色版就用原圖 */ } if (my !== seq) return null; }
   const t = typeFor(doc, resolveStyle(st));
   const make = () => { out = {pages: build(t, doc, st, uploads), type: t, long: st.format === 'long', dark: resolveStyle(st).paper === 'dark'}; };
@@ -197,7 +226,7 @@ function beanRow(i, doc) {
 const TABS = {
   content() {
     const {doc, st} = entry(), n = doc.items.filter(i => i.type !== 'section'), off = n.filter(i => !i.on).length, site = doc.id !== 'blank', L = LABELS.tw;
-    return `${IN_APP ? `<section class="sec"><div class="notice"><p>你正在 ${IN_APP === 'line' ? 'LINE' : 'App'} 裡面開後台，登入和修改不會被記住。</p><div class="btns"><button type="button" class="btn" data-act="outside">${IN_APP === 'line' ? '用瀏覽器打開' : '複製網址'}</button></div></div></section>` : ''}<section class="sec" data-sec="doc"><h2>要做哪一份豆單</h2><div class="chips docs" role="group" aria-label="豆單">${DOCS.map(d => chip('doc:' + d.id, d.name, d.id === doc.id)).join('')}</div>
+    return `${IN_APP && !(me() && me().keeps) ? `<section class="sec"><div class="notice"><p>${kept ? `現在的修改只存在${APP_NAME}裡${APP_CLEARS ? '，登出微信就會清掉' : ''}。` : '這裡存不了修改，關掉就會不見。'}登入後會自動存到後台，換瀏覽器或換手機都能接著改。</p><div class="btns"><button type="button" class="btn" data-act="login">登入</button><button type="button" class="btn quiet" data-act="outside">${IN_APP === 'line' ? '用瀏覽器打開' : '複製網址'}</button></div></div></section>` : ''}<section class="sec" data-sec="doc"><h2>要做哪一份豆單</h2><div class="chips docs" role="group" aria-label="豆單">${DOCS.map(d => chip('doc:' + d.id, d.name, d.id === doc.id)).join('')}</div>
       ${ui.news[doc.id] ? '<div class="notice"><p>官網在這份豆單之後更新過。</p><div class="btns"><button type="button" class="btn" data-act="sync">帶入官網最新的</button><button type="button" class="btn quiet" data-act="sync-skip">維持這份</button></div></div>' : site ? `<div class="sync" data-live="line">${siteLine()}</div>` : `<p class="label">用字</p>${seg([['region:tw', '繁體', doc.region === 'tw'], ['region:cn', '简体', doc.region === 'cn']], '用字')}`}</section>
     <section class="sec" data-sec="title"><h2>標題</h2>${input('doc.title', '大標題', doc.title)}${input('doc.headline', '副標題', doc.headline)}${input('doc.tagline', '標語', doc.tagline)}</section>
     <section class="sec" data-sec="items"><div class="sec-head"><h2>品項</h2><p class="fine">${n.length} 款${off ? `，隱藏 ${off} 款` : ''}${coarse.matches && doc.items.length > 1 ? '，長按可以拖曳排序' : ''}</p></div>
@@ -231,10 +260,10 @@ const TABS = {
     const inks = own ? [['ink:', '原色', now.ink === 'brand'], ['ink:mono', '單色', now.ink === 'mono']] : cur && [['ink:', '搭配版型', now.ink === 'match'], ['ink:mono', '單色', now.ink === 'mono'], ['ink:brand', '原色', now.ink === 'brand']];
     const tip = !cur ? '' : now.ink === 'match' ? '跟著版型的配色與紙色，換版型時會一起換。' : now.ink === 'mono' ? own ? '依深淺轉成版型的顏色，底色單純的 Logo 效果最好。' : '整個 Logo 只用一個顏色，單色印刷或燙金都適合。' : own ? '' : now.photo ? '用原本的圖片，建議印在 A4 以內。' : '用 Logo 原本的顏色。';
     return `<section class="sec"><h2>選擇 Logo</h2><div class="logos">${list.map(l => card(l.id, l.name, pic(l.id))).join('')}${mine.map(l => `<div class="logo-wrap">${card(l.id, l.name, pic(l.id))}<button type="button" class="del" data-act="del-logo" data-id="${l.id}" aria-label="刪除 ${esc(l.name)}">${ICON.x}</button></div>`).join('')}
-      <label class="opt logo file"><input type="file" accept="image/*" id="logo-file">${blank(ICON.up)}<span class="logo-name">上傳其他 Logo</span></label>${card('none', '不放 Logo', blank(ICON.none))}</div>${cur && !own ? '<p class="fine">版型裡的外框與花紋，會跟著這款 Logo 換樣式。</p>' : ''}</section>
+      <label class="opt logo file"><input type="file" accept="image/*" id="logo-file">${blank(ICON.up)}<span class="logo-name">上傳其他 Logo</span></label>${card('none', '不放 Logo', blank(ICON.none))}</div>${!cur && st.logo !== 'none' ? '<p class="fine">這份豆單的 Logo 是在別台裝置上傳的，這裡還沒收到。可以重新上傳，或選別的。</p>' : ''}${cur && !own ? '<p class="fine">版型裡的外框與花紋，會跟著這款 Logo 換樣式。</p>' : ''}</section>
     ${cur ? `<section class="sec"><h2>顏色</h2>${seg(inks, 'Logo 顏色')}${tip ? `<p class="fine">${tip}</p>` : ''}</section>
     ${best ? `<section class="sec"><h2>造型</h2><div class="logos">${forms.map(f => `<button type="button" class="opt logo" data-pick="form:${f}"${pressed(f === now.form)}>${pic(cur.id, f)}<span class="logo-name">${FORMS[f]}${f === best ? '<small>建議</small>' : ''}</span></button>`).join('')}</div><p class="fine">換版型時會自動用建議的造型；選了別的，就固定用你選的。</p></section>` : ''}
-    <section class="sec">${range('st.logoSize', '大小', st.logoSize || 1, .5, 1.6)}${cur.can ? `<div class="btns"><button type="button" class="toggle" data-act="recut" data-id="${cur.id}"${pressed(cur.cut)}>${ICON.check}去除白色背景</button></div>` : ''}</section>` : ''}`;
+    <section class="sec">${range('st.logoSize', '大小', st.logoSize || 1, .5, 1.6)}${cur.can ? `<div class="btns"><button type="button" class="toggle" data-act="recut" data-id="${cur.id}"${pressed(st.logoCut ?? cur.cut)}>${ICON.check}去除白色背景</button></div>` : ''}</section>` : ''}`;
   },
   font() {
     const {doc, st} = entry(), rs = resolveStyle(st), r = doc.region, S = samples, sets = SETS.filter(s => cjkFont(s[1])[r] && cjkFont(s[2])[r]);
@@ -369,10 +398,11 @@ function found(r, n, also) {
     <ul class="found">${r.items.slice(0, 60).map(i => `<li>${esc(i.name)}　${esc(i.prices.filter(Boolean).join(' / ') || '沒有價格')}<br><small>${esc([i.variety, i.process, i.altitude, i.origin, i.tag, i.extra].filter(Boolean).join('、'))}${i.notes ? '<br>' + esc(i.notes) : ''}</small></li>`).join('')}</ul>`;
 }
 
+const page = () => ui.view ? VIEWS[ui.view.name](ui.view) : TABS[ui.tab]();
 function draw() {
   if (!entry()) return; const sx = ($('.sets', panel) || {}).scrollLeft, a = document.activeElement, key = a && panel.contains(a) ? (a.dataset.pick ? `[data-pick="${CSS.escape(a.dataset.pick)}"]` : a.dataset.act ? `[data-act="${a.dataset.act}"]${a.dataset.id ? `[data-id="${a.dataset.id}"]` : ''}` : '') : '';
   if (ui.view && ui.view.id && !entry().doc.items.some(i => i.id === ui.view.id)) ui.view = null;
-  panel.innerHTML = ui.view ? VIEWS[ui.view.name](ui.view) : TABS[ui.tab]();
+  panel.innerHTML = page(); ui.wait = false;
   if (sx) { const s = $('.sets', panel); if (s) s.scrollLeft = sx; }
   if (key) { const b = $(key, panel); if (b) b.focus({preventScroll: true}); }
   for (const b of $$('#tabs button')) b.setAttribute('aria-current', b.dataset.tab === ui.tab);
@@ -384,17 +414,18 @@ function draw() {
   mark();
 }
 const spot = () => narrow.matches ? scrollY : panel.scrollTop, setSpot = y => narrow.matches ? scrollTo(0, y) : panel.scrollTo(0, y);
-function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'font' && !samples) import('./samples.js?v=20261230c').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
+function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'font' && !samples) import('./samples.js?v=20261231a').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
 function openItem(id) { if (!ui.view) ui.keep = ui.tab === 'content' ? spot() : 0; ui.tab = 'content'; ui.view = {name: 'item', id}; draw(); setSpot(0); }
 function back() { ui.view = null; draw(); setSpot(ui.keep); mark(); }
 
 /* ---------- 切換豆單、官網資料 ---------- */
+const clean = ({doc, st}) => { const d = cleanDoc(doc); return {doc: d, st: cleanStyle(st, d.region)}; }, tidyUp = id => Object.assign(store.docs[id], clean(store.docs[id]));
 async function openDoc(id) {
   store.cur = id; ui.view = null; ui.made = null; ui.site = null; ui.news[id] = false; lastKey = ''; tools();
-  if (store.docs[id]) try { const {doc, st} = store.docs[id]; store.docs[id] = {doc: cleanDoc(doc), st: cleanStyle(st, doc.region)}; } catch { delete store.docs[id]; }
+  if (store.docs[id]) try { tidyUp(id); } catch { delete store.docs[id]; }
   if (!store.docs[id]) {
     last = null; box.className = 'pages'; box.innerHTML = '<p class="stage-note">載入豆單中</p>'; panel.innerHTML = '';
-    try { const doc = await docFromSite(id); if (store.cur !== id) return; store.docs[id] = {doc, st: freshStyle(doc.region)}; }
+    try { const doc = await docFromSite(id); if (store.cur !== id) return; store.docs[id] ||= {doc, st: freshStyle(doc.region), at: 0}; }
     catch { if (store.cur !== id) return; box.innerHTML = '<p class="stage-note">讀不到官網資料，請檢查網路</p>'; panel.innerHTML = `<section class="sec"><h2>要做哪一份豆單</h2><div class="chips">${DOCS.map(d => chip('doc:' + d.id, d.name, d.id === id)).join('')}</div><div class="notice bad"><p>讀不到官網的商品資料。連上網路後再試一次，或先用「空白」豆單。</p><div class="btns"><button type="button" class="btn" data-pick="doc:${id}">再試一次</button></div></div></section>`; return; }
   }
   const e = entry(); persist(); draw(); setSpot(0); render(); checkSite();
@@ -403,9 +434,10 @@ async function openDoc(id) {
 }
 // 官網在這份豆單之後更新過：內容其實一樣，或這份之後沒有改過，就直接跟上；改過的話請使用者選
 async function catchUp(id) {
-  const e = entry(), m = DOCS.find(d => d.id === id), doc = await docFromSite(id), {catalog} = await siteData(m.region); if (store.cur !== id || entry() !== e || !e.doc.stamp || doc.stamp === e.doc.stamp) return;
-  if (!compare(e, catalog, m).changes.length) { level(e.doc, doc.stamp); persist(); return; }
-  if (e.doc.was && e.doc.was === traceOf(e.doc)) { change('site', () => refresh(e, doc, catalog, m)); toast('已帶入官網最新的內容', '復原', undo); return; }
+  await caught(); if (store.cur !== id || !entry()) return;                      // 先跟後台那份對過，再看官網
+  const e = entry(), m = DOCS.find(d => d.id === id), doc = await docFromSite(id), {catalog} = await siteData(m.region); if (store.cur !== id) return; if (entry() !== e) return catchUp(id); if (!e.doc.stamp || doc.stamp === e.doc.stamp) return;
+  if (!compare(e, catalog, m).changes.length) { level(e.doc, doc.stamp); persist(id); return; }
+  if (e.doc.was && e.doc.was === traceOf(e.doc)) { change('site', () => refresh(e, doc, catalog, m), {auto: true}); toast('已帶入官網最新的內容', '復原', undo); return; }
   ui.news[id] = true; paintSite(); if (ui.tab === 'content' && !ui.view) draw();
 }
 // 換成官網最新的品項、價格、月份與免運條件；標語、聯絡資訊、插畫和版型留著
@@ -422,6 +454,30 @@ async function fromSite(all) {
   } catch { toast('讀不到官網資料，請檢查網路後再試'); }
 }
 
+/* ---------- 做到一半的豆單跟著帳號走（work.js） ---------- */
+const atSite = async id => { const doc = await docFromSite(id); return {doc, st: freshStyle(doc.region)}; };
+// 正在打字的時候整頁重畫，鍵盤會收起來：先換別列和每一格裡的字，離開那一格再重畫。剛打的那一格不動；正在拖曳的話，放開再畫
+let composing = false; panel.addEventListener('compositionstart', () => { composing = true; }); panel.addEventListener('compositionend', () => { composing = false; });
+const lateDraw = () => { if (!ui.wait) return; if (dragging) setTimeout(lateDraw, 400); else if (!isText(document.activeElement)) { const y = spot(); draw(); setSpot(y); } };
+function calmDraw() {
+  if (dragging) { ui.wait = true; setTimeout(lateDraw, 400); return; }
+  const name = el => el.dataset.set ? `[data-set="${CSS.escape(el.dataset.set)}"]` : el.dataset.alt ? `[data-alt="${el.dataset.alt}"]` : el.id ? '#' + el.id : '', f = document.activeElement, busy = isText(f) && panel.contains(f) && name(f), next = document.createElement('div');
+  if (busy) next.innerHTML = page(); if (!busy || !$(busy, next)) { draw(); return; } ui.wait = true;
+  for (const li of $$('#beans [data-id]', next)) { const now = $(`#beans [data-id="${li.dataset.id}"]`, panel); if (li.matches('li') && now && !now.contains(f)) now.replaceWith(li); }
+  for (const el of $$('[data-set],[data-alt]', next)) { const now = $(name(el), panel); if (now && now.value !== el.value && !(now === f && (composing || Date.now() - lastAt < 3000))) now.value = el.value; }
+}
+// state：見 work.js。news：這次跟後台對過之後，換掉了哪些
+function showWork(state, news) {
+  where = state; paintSaved(); if (!news.length) return;
+  const name = id => DOCS.find(d => d.id === id).name, here = news.find(n => n.id === store.cur), last = news.filter(n => n.how === 'take').sort((a, b) => b.at - a.at)[0];
+  if (news.some(n => n.lost)) toast('別台裝置也改過同一格，這裡用比較晚改的，另一份放在豆單紀錄', '打開紀錄', ACT.records, 12000);
+  else if (here) toast(here.how === 'join' ? '已合併你在別台裝置改的內容' : `已接著你 ${clock(here.at)} 改的內容`);
+  else if (!last || $('dialog[open]')) return;                                      // 正在更新官網或看別的視窗，不打斷
+  // 這台裝置還沒動過：直接打開上次改的那一份。已經在做別份的話，讓他自己決定
+  else if (!ui.chosen && !ui.view && !(entry() && entry().at)) { openDoc(last.id); toast(`已接著你 ${clock(last.at)} 改的${name(last.id)}`); }
+  else toast(`${name(last.id)}有你 ${clock(last.at)} 改的內容`, '打開', () => PICK.doc(last.id));
+}
+
 /* ---------- 輸出 ---------- */
 const fileName = () => { const {doc} = entry(); return ([doc.title, doc.headline].filter(Boolean).join(' ') || '豆單').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); };
 async function ready() {
@@ -433,7 +489,7 @@ async function output(kind) {
   if (ui.busy) return; ui.busy = kind; if (ui.made) ui.made.urls.forEach(u => URL.revokeObjectURL(u)); ui.made = null; draw();
   try {
     const out = await ready(), name = fileName(); await new Promise(r => setTimeout(r, 30)); let files, note;
-    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20261230c'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
+    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20261231a'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
     else {
       files = []; let w, h;
       for (let i = 0; i < out.pages.length; i++) { const p = out.pages[i], z = out.long ? Math.min(2, Math.sqrt(15.5e6 / (p.w * p.h)), 16000 / p.h) : 2480 / 2100, c = await toCanvas(p, z); w = c.width; h = c.height; files.push(new File([await pngOf(c)], `${name}${out.pages.length > 1 ? ` ${i + 1}` : ''}.png`, {type: 'image/png'})); c.width = c.height = 0; }
@@ -451,7 +507,7 @@ async function print() {
 /* ---------- 豆單紀錄 ---------- */
 // 自動留一份：豆單的內容、版型、縮圖，還有自己上傳的 Logo。做不出縮圖也照存
 async function record(kind, site, from = entry()) {
-  const e = JSON.parse(JSON.stringify(from)), to = target(e), u = uploads[e.st.logo];
+  const e = JSON.parse(snap(from)), to = target(e), u = uploads[e.st.logo];
   try {
     await keep(kind, {
       fp: fingerprint(e), site, meta: {title: e.doc.title, headline: e.doc.headline, region: to.region, cat: to.cat, count: e.doc.items.filter(i => i.type !== 'section' && i.on).length},
@@ -465,13 +521,13 @@ async function thumbnail(e) {
 }
 // 自己上傳的 Logo 存一份夠印的大小就好
 async function smaller(blob) { if (blob.size < 700000) return blob; const im = await createImageBitmap(blob), z = Math.min(1, 800 / Math.max(im.width, im.height)), [c, x] = canvasOf(Math.round(im.width * z), Math.round(im.height * z)); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return pngOf(c); }
-const sitePDF = async e => { const out = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20261230c'); return (await toPDF(out.pages, out.type, {title: fileName()})).blob; };
+const sitePDF = async e => { const out = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20261231a'); return (await toPDF(out.pages, out.type, {title: fileName()})).blob; };
 // 更新到官網：確認畫面和寫入在 publish.js
 function publish() {
-  if (!entry()) return; const id = store.cur, e = JSON.parse(JSON.stringify(entry())), fp = fingerprint(e);
+  if (!entry()) return; const id = store.cur, e = JSON.parse(snap(entry())), fp = fingerprint(e);
   startPublish({entry: e, fp, sheet: () => sitePDF(e), pictures: pictureOf, onDone({region, cat, catalog, ids, left}) {
     const m = DOCS.find(d => d.id === id), now = store.docs[id]; catalogs[region] = catalog;
-    if (now) { for (const i of now.doc.items) { if (ids.has(i.id)) { i.ref = ids.get(i.id); const sent = e.doc.items.find(x => x.id === i.id); if (sent && i.pic === sent.pic) delete i.pic; } } if (m.cat === cat && m.region === region) { now.doc.left = left; level(now.doc, stampOf(beansFrom(catalog, cat), catalog)); } ui.news[id] = false; persist(); }
+    if (now) { for (const i of now.doc.items) { if (ids.has(i.id)) { i.ref = ids.get(i.id); const sent = e.doc.items.find(x => x.id === i.id); if (sent && i.pic === sent.pic) delete i.pic; } } if (m.cat === cat && m.region === region) { now.doc.left = left; level(now.doc, stampOf(beansFrom(catalog, cat), catalog)); } ui.news[id] = false; touch(id); }
     record('site', {region, cat}, now || e); if (store.cur === id) { ui.site = null; draw(); checkSite(); }
   }});
 }
@@ -479,7 +535,7 @@ function publish() {
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); };
 const dataURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 async function draft() {
-  const e = entry(), u = uploads[e.st.logo], o = {app: 'duras-menu', v: 1, entry: e}; if (u) o.logo = {name: u.name, cut: u.cut, raw: await dataURL(u.raw)};
+  const e = entry(), u = uploads[e.st.logo], o = {app: 'duras-menu', v: 1, entry: sheetOf(e)}; if (u) o.logo = {name: u.name, cut: u.cut, raw: await dataURL(u.raw)};
   const name = fileName() + ' 草稿.json', f = new File([JSON.stringify(o)], name, {type: 'application/json'}); if (narrow.matches && canShare([f])) { try { await navigator.share({files: [f]}); return; } catch (x) { if (x.name === 'AbortError') return; } } save(f, name);
 }
 // 換掉之前，做到一半、還沒留過紀錄的先存一份；跟官網一樣的不用存
@@ -487,9 +543,9 @@ async function rescue(old) { try { const to = target(old), {catalog} = await sit
 // 放進對應的那一份來編輯；原本做到一半的可以復原，也先留一份在紀錄裡。was 清掉：特地打開的舊豆單，不自動換成官網最新的。logo：{name, raw 或 data, cut}
 async function putIn({doc, st, logo}) {
   const d = cleanDoc(doc), pic = async u => { if (!/^data:image\/[\w.+-]+;base64,/.test(u)) throw 0; return (await fetch(u)).blob(); }, s = {...st};
-  if (logo && !(uploads[s.logo] && logo.data)) { const raw = await pic(logo.raw || logo.data), rec = {id: 'up-' + uid(), name: str(logo.name, 24), raw, ...await trimLogo(raw, !!logo.cut)}; holdLogo(rec); s.logo = rec.id; try { await idb('readwrite', x => x.put(rec)); } catch { /* 只影響下次開啟 */ } }
+  if (logo && !(uploads[s.logo] && logo.data)) { const raw = await pic(logo.raw || logo.data), rec = {id: 'up-' + uid(), name: str(logo.name, 24), raw, ...await trimLogo(raw, !!logo.cut)}; holdLogo(rec); s.logo = rec.id; s.logoCut = rec.cut; try { await idb('readwrite', x => x.put(rec)); } catch { /* 只影響下次開啟 */ } }
   const old = store.docs[d.id]; d.was = ''; if (old) await rescue(old);
-  store.docs[d.id] = {doc: d, st: cleanStyle(s, d.region)}; if (old) (past[d.id] ||= []).push(JSON.stringify(old)); future[d.id] = []; ui.tab = 'content'; await openDoc(d.id); return !!old;
+  if (old) (past[d.id] ||= []).push(snap(old)); future[d.id] = []; swap(d.id, {doc: d, st: cleanStyle(s, d.region)}); ui.tab = 'content'; await openDoc(d.id); return !!old;
 }
 async function openDraft(file) {
   try { const o = JSON.parse(await file.text()); if (o.app !== 'duras-menu') throw 0; const old = await putIn({...o.entry, logo: o.logo}); toast('已打開草稿', old ? '復原' : '', undo); } catch { toast('這不是豆單草稿檔'); }
@@ -508,22 +564,21 @@ panel.addEventListener('input', e => {
   const t = e.target; if (t.id === 'paste') { ui.view.text = t.value; clearTimeout(later); later = setTimeout(() => { const r = parseMenu(t.value), n = r.items.length; $('#found').innerHTML = t.value.trim() ? found(r, n, [r.headline && '標題', r.extras.length && `${r.extras.length} 項耳掛`, r.ship && '免運條件'].filter(Boolean)) : ''; }, 160); return; }
   if (t.dataset.alt) { e.stopPropagation(); readAltitude(t); return; }
   const k = t.dataset.set; if (!k) return; markPicks(t);
-  const h = past[store.cur] ||= [], now = Date.now(); if (k !== lastKey || now - lastAt > 1500 || !h.length) { h.push(JSON.stringify(entry())); if (h.length > 80) h.shift(); } lastKey = k; lastAt = now; future[store.cur] = []; ui.made = null;
-  apply(entry(), k, t.value); persist(); tools(); if (t.type === 'range') t.nextElementSibling.value = Math.round(t.value * 100) + '%'; if (k.endsWith('.name') && $('#view-title')) $('#view-title').textContent = t.value || '未命名'; renderSoon(); siteSoon();
+  remember(k); apply(entry(), k, t.value); touch(); tools(); if (t.type === 'range') t.nextElementSibling.value = Math.round(t.value * 100) + '%'; if (k.endsWith('.name') && $('#view-title')) $('#view-title').textContent = t.value || '未命名'; renderSoon(); siteSoon();
 });
 panel.addEventListener('change', e => {
   const t = e.target; if (t.id === 'logo-file' && t.files[0]) addLogo(t.files[0]); else if (t.id === 'draft-file' && t.files[0]) openDraft(t.files[0]); else if (t.type === 'range' && ui.tab === 'style') draw(); t.type === 'file' && (t.value = '');
 });
 const PICK = {
-  doc: v => openDoc(v), tab: v => go(v), part: v => { ui.part = v; draw(); },
+  doc: v => { ui.chosen = true; openDoc(v); }, tab: v => go(v), part: v => { ui.part = v; draw(); },
   region: v => change('region', ({doc, st}) => { const cn = v === 'cn'; if (doc.region === v) return; if (doc.title === (cn ? '獨樂思' : '龙津壕')) doc.title = cn ? '龙津壕' : '獨樂思'; if (doc.headline === (cn ? '精品咖啡豆單' : '精品咖啡豆单')) doc.headline = cn ? '精品咖啡豆单' : '精品咖啡豆單'; if (st.logo === (cn ? 'plaque-duras' : 'plaque-ljh')) st.logo = cn ? 'plaque-ljh' : 'plaque-duras'; Object.assign(doc, {region: v, currency: cn ? '¥' : 'NT$', qr: cn ? 'wechat' : 'line', qrLabel: QR[cn ? 'wechat' : 'line'].label[v]}); }),
   template: v => change('template', e => { e.st.template = v; }), format: v => change('format', e => { e.st.format = v; }), palette: v => change('palette', e => { mixOf(e.st).palette = v; }), paper: v => change('paper', e => { mixOf(e.st).paper = v; }),
-  logo: v => change('logo', e => { e.st.logo = v; }), ink: v => change('ink', e => { e.st.logoColor = v; }), form: v => change('form', e => { e.st.logoForm = v === logoCard(e.st, e.st.logo, '', uploads).form ? '' : v; }), title: v => change('title', e => { mixOf(e.st).title = v; }), body: v => change('body', e => { mixOf(e.st).body = v; }), latin: v => change('latin', e => { mixOf(e.st).latin = v; }),
+  logo: v => change('logo', e => { e.st.logo = v; if (uploads[v]) e.st.logoCut = uploads[v].cut; }), ink: v => change('ink', e => { e.st.logoColor = v; }), form: v => change('form', e => { e.st.logoForm = v === logoCard(e.st, e.st.logo, '', uploads).form ? '' : v; }), title: v => change('title', e => { mixOf(e.st).title = v; }), body: v => change('body', e => { mixOf(e.st).body = v; }), latin: v => change('latin', e => { mixOf(e.st).latin = v; }),
   fonts: v => change('fonts', e => { const [title, body, latin] = v.split('.'); Object.assign(mixOf(e.st), {title, body, latin}); }), currency: v => change('currency', e => { e.doc.currency = v; }), show: v => change('show', e => { e.st.show[v] = e.st.show[v] === false; }),
   qr: v => change('qr', ({doc}) => { doc.qr = v; doc.qrLabel = QR[v].label[doc.region]; }), art: v => change('art', () => { itemOf(ui.view.id).art = v; })
 };
 const ACT = {
-  undo, redo, back, publish, png: () => output('png'), pdf: () => output('pdf'), print, draft, outside: () => openOutside(),
+  undo, redo, back, publish, png: () => output('png'), pdf: () => output('pdf'), print, draft, login: () => openAccount(), outside: () => openOutside(),
   records: () => openRecords({undo, open: async sheet => { try { await putIn(sheet); return true; } catch (err) { console.error(err); return false; } }}),
   async later() { await record('draft'); toast(me() && me().keeps ? '存好了，在別台裝置登入也看得到' : '存在這台裝置了，登入後會存到後台'); },
   bring() { ui.keep = spot(); ui.view = {name: 'bring'}; draw(); setSpot(0); },
@@ -531,7 +586,7 @@ const ACT = {
   picture() { const i = itemOf(ui.view.id), {doc} = entry(); openPictures(i, pictureNow(i, productOf(i, doc), doc.region), value => change('picture', () => { itemOf(i.id).pic = value; })); },
   reset: () => fromSite(true), sync: () => fromSite(false),
   fold() { store.fold = !store.fold; persist(); draw(); fit(); }, item: b => openItem(b.dataset.id), step(b) { const l = entry().doc.items, n = l.findIndex(i => i.id === ui.view.id) + +b.dataset.n; if (l[n]) { ui.view.id = l[n].id; draw(); setSpot(0); } },
-  'sync-skip'() { const id = store.cur; docFromSite(id).then(d => { if (store.cur !== id) return; entry().doc.stamp = d.stamp; ui.news[id] = false; persist(); draw(); paintSite(); }).catch(() => {}); },
+  'sync-skip'() { const id = store.cur; docFromSite(id).then(d => { if (store.cur !== id) return; entry().doc.stamp = d.stamp; ui.news[id] = false; touch(); draw(); paintSite(); }).catch(() => {}); },
   show: b => change('show-item', () => { const i = itemOf(b.dataset.id); i.on = !i.on; }),
   add() { const i = newItem(); change('add', e => e.doc.items.push(i)); openItem(i.id); const f = $('[data-set$=".name"]', panel); if (f) f.focus(); },
   'add-sec'() { const i = newSection('新的分類'); change('add', e => e.doc.items.push(i)); openItem(i.id); const f = $('[data-set$=".name"]', panel); if (f) { f.focus(); f.select(); } },
@@ -545,8 +600,12 @@ const ACT = {
   paste() { ui.keep = spot(); ui.view = {name: 'paste', text: ''}; draw(); setSpot(0); },
   import: () => take(true), 'import-add': () => take(false),
   base: () => { change('base', e => { delete e.st.by[e.st.template]; }); toast('已恢復建議搭配', '復原', undo); },
-  recut: b => recut(b.dataset.id),
-  'del-logo'(b) { const id = b.dataset.id, u = uploads[id], was = entry().st.logo === id; delete uploads[id]; idb('readwrite', s => s.delete(id)).catch(() => {}); if (was) entry().st.logo = freshStyle(entry().doc.region).logo; persist(); draw(); render(); toast('已刪除 Logo', '復原', () => { uploads[id] = u; idb('readwrite', s => s.put({id, name: u.name, raw: u.raw, blob: u.blob, w: u.w, h: u.h, can: u.can, cut: u.cut})).catch(() => {}); if (was) entry().st.logo = id; persist(); draw(); render(); }); },
+  recut(b) { const {st} = entry(), {cut} = uploads[b.dataset.id]; st.logoCut ??= cut; change('recut', e => { e.st.logoCut = !e.st.logoCut; }); },
+  // 每一份用到它的豆單都換回預設的，不然登入後又會從後台拿回來
+  'del-logo'(b) {
+    const id = b.dataset.id, u = uploads[id], users = Object.keys(store.docs).filter(k => store.docs[k].st.logo === id), use = logo => { for (const k of users) { const e = store.docs[k]; if (e) { e.st.logo = logo || freshStyle(e.doc.region).logo; touch(k); } } draw(); render(); };
+    delete uploads[id]; idb('readwrite', s => s.delete(id)).catch(() => {}); use(''); toast('已刪除 Logo', '復原', () => { uploads[id] = u; idb('readwrite', s => s.put({id, name: u.name, raw: u.raw, blob: u.blob, w: u.w, h: u.h, can: u.can, cut: u.cut})).catch(() => {}); use(id); });
+  },
   async share(b) {
     const now = Date.now(), all = ui.made.files; if (now - (ui.sharedAt || 0) < 800) return; ui.sharedAt = now;
     try { await navigator.share({files: b && b.dataset.n ? [all[+b.dataset.n]] : all}); } catch (e) { if (e.name === 'NotAllowedError') toast('點一下圖片，就能存到相簿'); else if (e.name !== 'AbortError') toast('無法開啟分享，請改按「下載」'); }
@@ -580,6 +639,7 @@ $('#zoom').addEventListener('click', e => { if (e.target === e.currentTarget) e.
 const isText = t => t && t.matches && t.matches('input[type=text],input[type=url],textarea');
 panel.addEventListener('focusin', e => { if (narrow.matches && isText(e.target)) document.body.classList.add('typing'); });
 panel.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) document.body.classList.remove('typing'); }, 150));
+panel.addEventListener('focusout', () => setTimeout(lateDraw, 400));
 panel.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.isComposing && e.target.matches('.field input')) { e.preventDefault(); const l = $$('.field input:not([type=hidden])', panel), n = l[l.indexOf(e.target) + 1]; if (n) n.focus(); else e.target.blur(); return; }
   if (e.key === 'Enter' && e.target.matches('.prices input')) { const l = $$('.prices input', panel), n = l[l.indexOf(e.target) + 1]; e.preventDefault(); if (n) n.focus(); else e.target.blur(); }
@@ -612,7 +672,7 @@ function startDrag(e, li, grip) {
   const place = () => { const dy = y - y0 + spot() - base; if (Math.abs(dy) > 3) moved = true; li.style.transform = `translateY(${dy}px)`; const mid = rects[from].top + H / 2 + dy; to = from; all.forEach((n, i) => { if (i < from && mid < rects[i].top + rects[i].h / 2) to = Math.min(to, i); if (i > from && mid > rects[i].top + rects[i].h / 2) to = Math.max(to, i); }); all.forEach((n, i) => { if (n !== li) n.style.transform = i >= to && i < from ? `translateY(${H}px)` : i <= to && i > from ? `translateY(${-H}px)` : ''; }); };
   const tick = () => { const top = narrow.matches ? stage.getBoundingClientRect().bottom : panel.getBoundingClientRect().top, bottom = narrow.matches ? innerHeight - 70 : panel.getBoundingClientRect().bottom, v = y < top + 56 ? -(top + 56 - y) / 5 : y > bottom - 56 ? (y - bottom + 56) / 5 : 0; if (v) { setSpot(spot() + Math.max(-14, Math.min(14, v))); place(); } raf = requestAnimationFrame(tick); };
   const move = ev => { y = ev.clientY; place(); };
-  const end = ev => { dragging = false; cancelAnimationFrame(raf); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); li.classList.remove('drag'); ul.classList.remove('sorting'); all.forEach(n => { n.style.transform = ''; }); if (ev.type === 'pointerup' && moved && to !== from) change('sort', ({doc}) => { const [x] = doc.items.splice(from, 1); doc.items.splice(to, 0, x); }); };
+  const end = ev => { dragging = false; cancelAnimationFrame(raf); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); li.classList.remove('drag'); ul.classList.remove('sorting'); all.forEach(n => { n.style.transform = ''; }); if (ev.type !== 'pointerup' || !moved || to === from) return; const id = li.dataset.id, next = all.map(n => n.dataset.id).filter(k => k !== id)[to]; change('sort', ({doc: {items: l}}) => { const n = l.findIndex(i => i.id === id); if (n < 0) return; const [x] = l.splice(n, 1), k = l.findIndex(i => i.id === next); l.splice(k < 0 ? l.length : k, 0, x); }); };
   li.classList.add('drag'); ul.classList.add('sorting'); grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end); raf = requestAnimationFrame(tick);
 }
 
@@ -626,7 +686,22 @@ panel.addEventListener('pointerup', e => { const b = e.target.closest('.shot'); 
 
 narrow.addEventListener('change', () => { document.body.classList.toggle('desk', !narrow.matches); fit(); }); document.body.classList.toggle('desk', !narrow.matches);
 $('#print').addEventListener('click', e => e.stopPropagation()); addEventListener('afterprint', () => { $('#print').textContent = ''; });
-onChange(() => { if (entry() && ui.tab === 'done' && !ui.view) draw(); });
+onChange(() => { if (entry() && (ui.tab === 'done' || (IN_APP && ui.tab === 'content')) && !ui.view) calmDraw(); });
 const opened = Promise.allSettled([loadLogos(), loadPhotos()]).then(() => openDoc(store.cur));
 opened.then(() => inherit(doc => record('draft', null, {doc, st: freshStyle(doc.region)}))).then(n => { if (n) toast('以前還沒發布的修改，已經放進豆單紀錄', '打開', ACT.records, 15000); }).catch(console.error);
+let sorted = null;
+startWork({
+  all: () => new Map(Object.entries(store.docs).map(([id, e]) => [id, {sheet: sheetOf(e), at: e.at || 0, mark: e.mark}])),
+  // 以前存的沒有記修改時間：跟官網一模一樣的當作沒動過，其他都當作改過
+  ready: () => sorted ||= opened.then(async () => { for (const id of Object.keys(store.docs)) { try { tidyUp(id); } catch { delete store.docs[id]; continue; } const e = store.docs[id]; if (e.at === undefined) { const now = await atSite(id).catch(() => null); e.at ??= now && fingerprint(e) === fingerprint(now) && !e.doc.items.some(i => i.pic) ? 0 : 1; } } }),
+  clean, flush, busy: () => dragging, show: showWork, site: async id => id === 'blank' ? null : atSite(id), lost: (id, sheet) => record('draft', null, sheet),
+  mark(id, mark) { if (store.docs[id]) { store.docs[id].mark = mark; persist(id); } }, put(id, sheet, at, mark) { adopt(id, sheet, {at, mark}); persist(id); },
+  needs: ({doc, st}) => [...new Set([...(/^up-/.test(st.logo) ? [st.logo] : []), ...doc.items.filter(i => /^photo:/.test(i.pic)).map(i => 'ph-' + i.pic.slice(6))])],
+  has: file => file.startsWith('ph-') ? !!pictureOf('photo:' + file.slice(3)) : !!uploads[file],
+  async pack(file) { const u = uploads[file], b = u ? await smaller(u.raw) : pictureOf('photo:' + file.slice(3)).blob, url = await dataURL(b); return {kind: u ? 'logo' : 'photo', name: u ? u.name : '', cut: !!u && u.cut, type: b.type || 'image/png', data: url.slice(url.indexOf(',') + 1)}; },
+  async hold(file, {kind, name, cut, type, data}) {
+    const raw = await (await fetch(`data:${type};base64,${data}`)).blob(); if (kind === 'photo') { await addPhoto(raw, file.slice(3)); return; }
+    const rec = {id: file, name, raw, ...await trimLogo(raw, cut)}; holdLogo(rec); try { await idb('readwrite', s => s.put(rec)); } catch { /* 只影響下次開啟 */ } if (entry() && entry().st.logo === file) render();
+  }
+});
 startAccount({publish: () => opened.then(publish)});

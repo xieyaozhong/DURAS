@@ -1,14 +1,17 @@
 // 登入與業主帳號。業主用 Google 或帳號密碼；網站管理者用 GitHub，備用的是貼 Token。
 // 這裡也負責跟官網的儲存庫說話：gh() 讀寫 GitHub，業主的則由登入服務（cloudflare/owner-desk.js）代為讀寫，瀏覽器拿不到 GitHub 權杖。
 // 登入資料只存在使用者自己的瀏覽器。豆單本身的操作在 menu.js，更新官網在 publish.js。
-import {$, $$, ICON, esc, sleep, toast, busy, complain, day} from './common.js?v=20261230c';
+import {$, $$, ICON, esc, sleep, toast, busy, complain, day} from './common.js?v=20261231a';
 
 const TOKEN_KEY = 'duras-admin-token-v1', LOGIN_KEY = 'duras-admin-login-v1', USER_KEY = 'duras-admin-user-v1', OAUTH_KEY = 'duras-admin-oauth-v2', ACCOUNT_KEY = 'duras-admin-account-v1';
 const OWNER_KEY = 'duras-admin-owner-v1', DOOR_KEY = 'duras-admin-door-v1', ROUTE_KEY = 'duras-admin-route-v1', BYE_KEY = 'duras-admin-bye-v1';
-// 在 LINE、微信等 App 裡打開網頁時，登入與豆單不會跟手機的瀏覽器共用，也可能不保留
-export const IN_APP = /\bLine\//i.test(navigator.userAgent) ? 'line' : /FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent) ? 'other' : '';
+// 在微信、LINE 等 App 裡打開網頁時，存在裝置上的東西跟手機的瀏覽器是分開的，App 登出或清除資料時會一起不見
+export const IN_APP = /MicroMessenger/i.test(navigator.userAgent) ? 'wechat' : /\bLine\//i.test(navigator.userAgent) ? 'line' : /FBAN|FBAV|Instagram|Barcelona|\bQQ\/|Weibo|DingTalk|aweme|BytedanceWebview|xhsdiscover/i.test(navigator.userAgent) ? 'other' : '';
+export const APP_NAME = {wechat: '微信', line: ' LINE ', other: '這個 App '}[IN_APP] || '';
 // iPhone、iPad 的瀏覽器和 Mac 的 Safari：連續 7 天沒打開網站，會清掉網頁自己存的資料
 const APPLE = /iP(?:hone|ad|od)/.test(navigator.userAgent) || (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent));
+// iPhone 的微信：登出微信時，會清掉所有網頁自己存的資料（微信的開發文件寫的）
+export const APP_CLEARS = IN_APP === 'wechat' && APPLE;
 
 /* ---------- 設定與這台裝置記住的登入 ---------- */
 const REPO = (() => { const host = location.hostname.match(/^([^.]+)\.github\.io$/i), first = location.pathname.split('/').filter(Boolean)[0]; return host && first && first !== 'admin' ? {owner: host[1], repo: first} : {owner: 'xieyaozhong', repo: 'DURAS'}; })();
@@ -185,7 +188,7 @@ function renderAccount() {
   const person = state.owner, connected = signedIn(), byGitHub = !LOGIN_CONFIG || state.door === 'github';
   $('#account-button').classList.toggle('on', connected); $('#account-label').textContent = person ? person.name : connected ? '@' + state.user : '登入';
   $('#account-title').textContent = connected ? '帳號' : LOGIN_CONFIG ? '登入' : '連結 GitHub';
-  $('#in-app').hidden = connected || !IN_APP; $('#in-app p').textContent = `你正在 ${IN_APP === 'line' ? 'LINE' : 'App'} 裡面開後台，登入和修改不會被記住。`; $('#in-app .btn').textContent = IN_APP === 'line' ? '用瀏覽器打開' : '複製網址';
+  $('#why').hidden = connected || !LOGIN_CONFIG; $('#account-work').hidden = !connected || !me().keeps; $('#open-outside').hidden = !IN_APP; $('#open-outside').textContent = IN_APP === 'line' ? '用瀏覽器打開' : '複製網址';
   $('#account-connected').hidden = !connected; $('#door').hidden = connected || !LOGIN_CONFIG || AT_ENTRANCE; $('#home-link').hidden = !AT_ENTRANCE;
   $$('#door input').forEach(el => { el.checked = el.value === state.door; });
   $('#owner-login').hidden = connected || byGitHub; $('#owner-google').hidden = connected || byGitHub || !GOOGLE_ID; $('#ways').hidden = !person || !GOOGLE_ID;
@@ -196,8 +199,8 @@ function renderAccount() {
   $('#login-section').hidden = connected || !LOGIN_CONFIG || !byGitHub; $('#login-account').value = state.account; renderLoginButton();
   $('#token-area').hidden = connected || !byGitHub || (!!LOGIN_CONFIG && !state.showTokenForm); $('#show-token').hidden = !!state.showTokenForm; $('#login-setup-hint').hidden = connected || !!LOGIN_CONFIG;
   $('#login-switch').hidden = !LOGIN_CONFIG || !!person; $('#manage-owners').hidden = !!person || !state.login || !state.isAdmin;
-  const kept = until => `這台裝置會保持登入到 ${new Date(until).toLocaleDateString('zh-TW', {year: 'numeric', month: 'numeric', day: 'numeric'})}。`, forgets = '這支瀏覽器如果連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。';
-  $('#account-method').textContent = person ? (ownerStore.remembered() ? kept(person.until) + (AT_ENTRANCE || !APPLE ? '' : ENTRANCE_PAGE ? `iPhone 的瀏覽器如果連續 7 天沒打開後台，會提早登出；改從 ${LOGIN_CONFIG.entrance.replace('https://', '')} 進來就不會。` : forgets) : '沒有勾選保持登入，關掉這個分頁就會登出。') + (road.now === 'entrance' && !AT_ENTRANCE ? '目前經由備用入口連線。' : '')
+  const kept = until => `這台裝置會保持登入到 ${new Date(until).toLocaleDateString('zh-TW', {year: 'numeric', month: 'numeric', day: 'numeric'})}。`, forgets = `${APP_CLEARS ? '登出微信，或' : '這支瀏覽器如果'}連續 7 天沒打開後台，會清掉登入資料，那時要再登入一次。`;
+  $('#account-method').textContent = person ? (ownerStore.remembered() ? kept(person.until) + (APP_CLEARS ? forgets : AT_ENTRANCE || !APPLE ? '' : ENTRANCE_PAGE ? `iPhone 的瀏覽器如果連續 7 天沒打開後台，會提早登出；改從 ${LOGIN_CONFIG.entrance.replace('https://', '')} 進來就不會。` : forgets) : '沒有勾選保持登入，關掉這個分頁就會登出。') + (road.now === 'entrance' && !AT_ENTRANCE ? '目前經由備用入口連線。' : '')
     : !state.login ? '用 GitHub Token 連結。做過的豆單只會存在這台裝置。' : loginStore.remembered() ? '這台裝置會保持登入，半年內開過後台就會自動續期。' + (APPLE ? forgets : '') : '沒有勾選保持登入，關掉這個分頁就會登出。';
   $('#account-user').textContent = person ? person.name + (person.account ? `（帳號 ${person.account}）` : '') : '@' + state.user;
   $('#account-repo').hidden = !!person || state.canPush !== false; $('#howto-repo').textContent = `${REPO.owner}/${REPO.repo}`;
@@ -349,9 +352,9 @@ function deskError(code, data) {
 // 從備用入口的網址打開時，登入碼另外存一份在 cookie（只有伺服器讀得到），所以跟登入有關的都從同一個網址走。
 // iPhone 的 Safari 連續 7 天沒打開網站會清掉網頁自己存的登入碼，cookie 不會被清，登入才能保持到期限
 const SIGNING = new Set(['login', 'google', 'setup', 'me', 'back', 'logout']), HEAVY = new Set(['photo', 'pdf', 'publish', 'menu']);
-async function deskFetch(path, body, token) {
+async function deskFetch(path, body, token, options = {}) {
   // 設定、加登入方式和更新官網不自動重送，免得做兩次；檔案大的多等一下
-  const res = await relay('/owner/' + path, {token, body: AT_ENTRANCE && SIGNING.has(path) ? {keep: true, ...body} : body, via: AT_ENTRANCE && SIGNING.has(path) ? 'entrance' : '', again: !['setup', 'add', 'publish'].includes(path), ms: HEAVY.has(path) ? 90000 : 25000});
+  const res = await relay('/owner/' + path, {token, body: AT_ENTRANCE && SIGNING.has(path) ? {keep: true, ...body} : body, via: AT_ENTRANCE && SIGNING.has(path) ? 'entrance' : '', again: !['setup', 'add', 'publish'].includes(path), ms: HEAVY.has(path) ? 90000 : 25000, ...options});
   if (res.status >= 200 && res.status < 300) return res.text;
   let data = {}; try { data = JSON.parse(res.text); } catch { /* 非 JSON */ }
   const code = data.error || (path === 'read' ? 'github_unavailable' : '');      // 讀官網的檔案時，GitHub 回什麼就原樣轉回來，沒有錯誤代碼
@@ -359,7 +362,7 @@ async function deskFetch(path, body, token) {
   if (data.error === 'signed_out' && state.owner && token === state.owner.token) { forget(); state.expired = true; renderAccount(); }
   throw err;
 }
-export const desk = async (path, body, token = state.owner ? state.owner.token : '') => JSON.parse(await deskFetch(path, body, token));
+export const desk = async (path, body, token = state.owner ? state.owner.token : '', options) => JSON.parse(await deskFetch(path, body, token, options));
 // 讀官網目前的檔案。登入中繼剛好在更新時會斷一下，再試一次就好
 async function deskRead(path, {method = 'GET', raw = false} = {}) {
   if (method !== 'GET') throw new ApiError(400, deskError('refused', {}), 'refused');
@@ -368,11 +371,11 @@ async function deskRead(path, {method = 'GET', raw = false} = {}) {
     catch (err) { if (attempt >= 2 || !state.owner || (err.status && err.status < 500)) throw err; await sleep(700 * (attempt + 1)); }
   }
 }
-// 業主和用 GitHub 登入的人都能做的事（豆單紀錄），或只有網站管理者能做的（業主帳號）
-export async function staff(path, body) {
-  if (state.owner) return desk(path, body); if (state.login && dueSoon(state.login)) await refreshLogin(state.login.accessToken).catch(() => {});
-  try { return await desk(path, body, state.token); }
-  catch (err) { if (err.status !== 401 || !state.login) throw err; await refreshLogin(state.token); return desk(path, body, state.token); }
+// 業主和用 GitHub 登入的人都能做的事（豆單紀錄、做到一半的豆單），或只有網站管理者能做的（業主帳號）
+export async function staff(path, body, options) {
+  if (state.owner) return desk(path, body, state.owner.token, options); if (state.login && dueSoon(state.login)) await refreshLogin(state.login.accessToken).catch(() => {});
+  try { return await desk(path, body, state.token, options); }
+  catch (err) { if (err.status !== 401 || !state.login) throw err; await refreshLogin(state.token); return desk(path, body, state.token, options); }
 }
 function useOwner(owner) { tokenStore.clear(); loginStore.clear(); Object.assign(state, {token: '', user: '', login: null, canPush: null, isAdmin: false, branch: '', expired: false, unsure: false, owner}); }
 const ownerFrom = ({token, name, account, google, password, until}) => ({token, name, account, google, password, until});
@@ -415,7 +418,7 @@ const b64url = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replac
 async function googleButton(where, complainTo, use) {
   if (!GOOGLE_ID || where.hidden) return;
   const box = where.querySelector('.google-button'), note = where.querySelector('.fine'), turn = where.turn = {}, show = text => { box.hidden = !!text; note.hidden = !text; note.textContent = text; where.classList.toggle('off', !!text); };
-  if (IN_APP) { show('要用 Google 登入，請先用手機的瀏覽器打開這一頁。'); return; }
+  if (IN_APP) { show(where.id === 'owner-google' ? 'App 裡不能用 Google 登入，請用帳號密碼。還沒設密碼的話，先用手機的瀏覽器打開後台，用 Google 登入，再按右上角的名字加一組。' : '要用 Google 登入，請先用手機的瀏覽器打開這一頁。'); return; }
   show(''); box.className = 'google-button waiting'; box.textContent = '載入 Google 登入⋯';
   let google; try { google = await loadGoogle(); } catch { if (where.turn === turn) show('這裡連不到 Google（大陸的網路會擋），請用帳號密碼。'); return; }
   const secret = b64url(crypto.getRandomValues(new Uint8Array(32))), nonce = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))));
@@ -492,7 +495,7 @@ function renderOwners(info, {error = '', invite = null} = {}) {
 }
 async function drawQr(text) {
   try {
-    const {default: qrcode} = await import('./vendor/qrcode.js?v=20261230c'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
+    const {default: qrcode} = await import('./vendor/qrcode.js?v=20261231a'), code = qrcode(0, 'M'), box = $('#invite-qr'); code.addData(text); code.make(); if (!box) return;
     const n = code.getModuleCount(); let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
     box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges"><path d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z" fill="#fff"/><path d="${d}" fill="#2d2520"/></svg><p class="fine">在旁邊的話，也可以用業主的手機掃描。</p>`;
   } catch { /* 沒有 QR Code 也能傳連結 */ }

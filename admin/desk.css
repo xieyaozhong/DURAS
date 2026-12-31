@@ -21,7 +21,7 @@
 .loading .spin{width:16px;height:16px;color:var(--wine)}
 .form-error{margin:0 0 14px;padding:10px 12px;border:1px solid #e6b4ae;border-radius:6px;background:#fbeceb;color:var(--danger);font-size:14px}
 .notice{margin:0 0 16px}
-.sec .notice{margin:16px 0 0}
+.sec .notice{margin:16px 0 0}.sec>.notice:first-child{margin-top:0}
 input[type=password],.win input[type=text]{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--field);border-radius:6px;background:#fff;font-size:16px;line-height:1.5;-webkit-appearance:none;appearance:none}
 input[type=password]:focus{border-color:var(--wine);outline:none;box-shadow:0 0 0 3px #70273022}
 .link.warn,.fine.warn{color:var(--danger)}
@@ -110,6 +110,7 @@ input[type=password]:focus{border-color:var(--wine);outline:none;box-shadow:0 0 
 
 /* ---------- 登入與業主帳號 ---------- */
 .connected-as{font-size:16px;overflow-wrap:anywhere}
+#why{margin-bottom:16px;font-size:15px;line-height:1.65}#account-work{margin-top:4px}#open-outside{margin-top:10px}
 #account-method{margin-top:4px}
 .seg.radio{margin-bottom:18px}
 .seg.radio label{position:relative}.seg.radio input{position:absolute;inset:0;opacity:0}

@@ -1,5 +1,6 @@
 // 業主帳號：讓沒有 GitHub 的業主，用 Google 帳號或自己的帳號密碼登入後台（豆單產生器），把豆單更新到官網。
 // 豆單紀錄：後台做過的豆單都留一份在這裡，業主和網站管理者看到的是同一份。
+// 做到一半的豆單：每個帳號各存各的，在微信、LINE、瀏覽器或別台裝置登入都能接著改。
 //
 // - 網站管理者（儲存庫擁有者，或有 admin 權限的 GitHub 帳號）在後台新增業主，得到一條只能用一次的設定連結。
 //   業主打開連結，按 Google 登入，或自己設定帳號密碼；管理者看不到密碼。
@@ -15,6 +16,8 @@
 //   photo:<sha>      剛上傳、等著發布的照片；pdf:<sha> 是等著發布的豆單 PDF
 //   menu:<編號>      豆單紀錄的清單：名稱、哪一站、幾款、做成什麼、誰做的；thumb:<編號> 是縮圖
 //   sheet:<編號>     那一份豆單本身：內容、版型、自己上傳的 Logo
+//   work:<誰>:<哪一份> 做到一半的豆單：內容與版型。誰：業主是 o.<id>，用 GitHub 登入的是 g.<帳號>
+//   file:<誰>:<編號>  裡面用到的圖：自己上傳的 Logo、要放上官網的照片；pack:<誰> 是這些圖的清單
 //   lock             加密信封（box.js）用的一對鑰匙，第一次用到時產生
 //
 // 端點（POST、JSON；需要登入的帶 Authorization: Bearer <登入碼>）：
@@ -31,6 +34,7 @@
 //   /owner/pdf       登入中 {data}                     → {sha} 豆單 PDF，只收豆單產生器做的
 //   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove, sheets} → {sha}
 //   /owner/menu      登入中，或 Bearer 為 GitHub 登入權杖 {action: list|get|put|mark|remove|restore, …} 豆單紀錄
+//   /owner/work      跟 menu 一樣的人 {action: list|put|file|pack, …} 做到一半的豆單
 //   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove|term|extend, …}
 //   /owner/ping      試試看連不連得到。經過 /box 而且帶著登入 cookie 時多回 kept: true，用來確認轉送的主機有把 cookie 送過來
 //   /owner/key       → {key} 加密信封用的公鑰
@@ -49,7 +53,7 @@ const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const VISIT = 12 * HOUR, ROUNDS = 100000;      // VISIT：沒勾選保持登入。ROUNDS：Workers 允許的上限
 const TERMS = [7, 30, 90, 180, 365], days = (v, fallback) => TERMS.includes(v) ? v : fallback;      // 登入期限與設定連結期限可以選的天數，最長一年
 const BODY_MAX = 7 * 1024 * 1024, PHOTO_MAX = 4 * 1024 * 1024, OWNERS_MAX = 20, DEVICES_MAX = 10;
-const MENUS_MAX = 2000, SHEET_MAX = 1.8 * 1024 * 1024, THUMB_MAX = 90000, MADE = ['png', 'pdf', 'print', 'draft'];      // 資料庫一格最多 2 MB，豆單存成 UTF-8（直接存中文字串會佔兩倍）
+const MENUS_MAX = 2000, SHEET_MAX = 1.8 * 1024 * 1024, THUMB_MAX = 90000, MADE = ['png', 'pdf', 'print', 'draft'], WORK_MAX = 400 * 1024, FILES_MAX = 40;      // 資料庫一格最多 2 MB，豆單存成 UTF-8（直接存中文字串會佔兩倍）
 
 class Refuse extends Error {
   constructor(status, code, more) { super(code); this.status = status; this.code = code; this.more = more; }
@@ -107,7 +111,8 @@ export class OwnerDesk extends DurableObject {
     if (path === 'setup') return signed(await this.setup(input));
     if (path === 'back' && passed) { const me = kept && await this.who(kept).catch(() => null); return me ? ok({token: kept, ...about(me.owner, me.until)}) : {status: 200, data: {}, cookie: ['', 0]}; }
     if (path === 'admin') return ok(await this.admin(input, bearer));
-    if (path === 'menu') return ok(await this.menus(input, await this.staff(bearer)));
+    if (path === 'menu') return ok(await this.menus(input, (await this.staff(bearer)).name));
+    if (path === 'work') return ok(await this.work(input, (await this.staff(bearer)).who));
     const me = await this.who(bearer);
     if (path === 'me') return me.stay ? signed(about(me.owner, me.until)) : ok(about(me.owner, me.until));
     if (path === 'add') return ok(about(await this.add(input, me.owner.id), me.until));
@@ -258,10 +263,10 @@ export class OwnerDesk extends DurableObject {
     if (this.bosses.size > 20) this.bosses.clear(); this.bosses.set(key, {login, admin, until: Date.now() + 5 * MINUTE});
     return login;
   }
-  // 後台的使用者：業主，或用 GitHub 登入、可以寫入官網的人。回傳顯示用的稱呼
+  // 後台的使用者：業主，或用 GitHub 登入、可以寫入官網的人。name 是顯示用的稱呼，who 用來分開存各人做到一半的豆單
   async staff(token) {
-    if (/^gh[a-z]_\w+$/.test(token)) return '@' + await this.boss(token, true);
-    return (await this.who(token)).owner.name;
+    if (/^gh[a-z]_\w+$/.test(token)) { const login = await this.boss(token, true); return {name: '@' + login, who: 'g.' + login.toLowerCase()}; }
+    const {owner} = await this.who(token); return {name: owner.name, who: 'o.' + owner.id};
   }
   async admin(input, bearer) {
     const boss = await this.boss(bearer), owner = typeof input.id === 'string' ? await this.db.get('owner:' + input.id) : null; let invite;
@@ -287,7 +292,7 @@ export class OwnerDesk extends DurableObject {
         for (const [k, s] of await this.db.list({prefix: 'session:'})) if (s.owner === owner.id && s.stay) await this.db.put(k, {...s, until: s.at + input.term * DAY});
         break;
       }
-      case 'remove': if (!owner) throw new Refuse(404, 'no_owner'); await this.db.delete('owner:' + owner.id); await this.kick(owner.id); break;
+      case 'remove': if (!owner) throw new Refuse(404, 'no_owner'); await this.db.delete('owner:' + owner.id); await this.kick(owner.id); await this.forget('o.' + owner.id); break;
       default: throw new Refuse(400, 'bad_request');
     }
     const link = await this.db.get('link');
@@ -447,6 +452,40 @@ export class OwnerDesk extends DurableObject {
     }
   }
 
+  /* ---------- 做到一半的豆單 ---------- */
+  // 每存一次 rev 就換新。送來的 base 不是目前這一份，表示別台裝置先存過了：把目前的還給他，由後台合併好再送（admin/work.js）。at 是使用者修改的時間
+  async work(input, who) {
+    const now = Date.now(), home = `work:${who}:`, id = typeof input.id === 'string' && /^[a-z]{2,12}(?:-[a-z]{2,12})?$/.test(input.id) ? input.id : '', file = typeof input.file === 'string' && /^[\w-]{1,40}$/.test(input.file) ? input.file : '';
+    const whole = (k, w) => ({id: k, rev: w.rev, at: w.at, sheet: JSON.parse(new TextDecoder().decode(w.data))}), all = async () => [...await this.db.list({prefix: home})].map(([k, w]) => [k.slice(home.length), w]), pack = async () => await this.db.get('pack:' + who) || {};
+    switch (input.action) {
+      // have：{哪一份: 他手上的 rev}，一樣的就不用再送一次內容
+      case 'list': { const have = input.have && typeof input.have === 'object' ? input.have : {}; return {who, now, work: (await all()).map(([k, w]) => have[k] === w.rev ? {id: k, rev: w.rev, at: w.at} : whole(k, w)), files: Object.keys(await pack())}; }
+      case 'put': {
+        if (!id || !input.sheet || typeof input.sheet !== 'object' || typeof input.base !== 'string') throw new Refuse(400, 'bad_request');
+        const old = await this.db.get(home + id), data = bytes(JSON.stringify(input.sheet)); if (data.length > WORK_MAX) throw new Refuse(413, 'too_big');
+        if ((old ? old.rev : '') !== input.base) return {who, now, stale: old ? whole(id, old) : {id, rev: ''}};
+        if (!old && (await all()).length >= 12) throw new Refuse(409, 'too_many');
+        const at = Math.floor(Number(input.at)), next = {rev: ticket().slice(0, 12), at: at > 1.7e12 && at < now ? at : now, files: [...new Set((Array.isArray(input.files) ? input.files : []).filter(f => typeof f === 'string' && /^[\w-]{1,40}$/.test(f)))].slice(0, 100), data};
+        await this.db.put(home + id, next); return {who, now, rev: next.rev, at: next.at};
+      }
+      case 'file': { const f = file && await this.db.get(`file:${who}:${file}`); if (!f) throw new Refuse(404, 'no_file'); return {file, kind: f.kind, name: f.name, cut: f.cut, type: f.type, data: b64(f.data)}; }
+      case 'pack': {
+        let data; try { data = unb64(input.data); } catch { throw new Refuse(400, 'bad_photo'); }
+        if (!file || !data.length || !['logo', 'photo'].includes(input.kind) || !/^image\/[\w.+-]{1,20}$/.test(input.type)) throw new Refuse(400, 'bad_photo'); if (data.length > SHEET_MAX) throw new Refuse(413, 'too_big');
+        if (Object.keys(await pack()).length >= FILES_MAX) await this.unpack(who); const list = await pack(); if (!list[file] && Object.keys(list).length >= FILES_MAX) throw new Refuse(409, 'too_many');
+        await this.db.put({[`file:${who}:${file}`]: {kind: input.kind, name: cleanName(input.name), cut: input.cut === true, type: input.type, data}, ['pack:' + who]: {...list, [file]: now}}); return {file};
+      }
+      default: throw new Refuse(400, 'bad_request');
+    }
+  }
+  // 清掉沒有豆單在用的圖。剛上傳一天內的先留著，用到它的豆單可能還在路上
+  async unpack(who, old = DAY) {
+    const list = await this.db.get('pack:' + who); if (!list) return; const used = new Set([...(await this.db.list({prefix: `work:${who}:`})).values()].flatMap(w => w.files || []));
+    const dead = Object.keys(list).filter(f => !used.has(f) && Date.now() - list[f] >= old); if (!dead.length) return;
+    for (const f of dead) delete list[f]; await this.db.delete(dead.map(f => `file:${who}:${f}`)); await this.db.put('pack:' + who, list);
+  }
+  async forget(who) { const works = [...(await this.db.list({prefix: `work:${who}:`})).keys()]; if (works.length) await this.db.delete(works); await this.unpack(who, 0); await this.db.delete('pack:' + who); }
+
   /* ---------- 每週整理 ---------- */
   async keep() {
     const now = Date.now(), dead = [];
@@ -455,12 +494,13 @@ export class OwnerDesk extends DurableObject {
     for (const prefix of ['photo:', 'pdf:']) for (const [k, until] of await this.db.list({prefix})) if (until < now) dead.push(k);
     for (const [k, m] of await this.db.list({prefix: 'menu:'})) if (m.gone && now - m.gone > 30 * DAY) dead.push(k, 'sheet:' + m.id, 'thumb:' + m.id);
     for (let i = 0; i < dead.length; i += 100) await this.db.delete(dead.slice(i, i + 100));
+    for (const k of (await this.db.list({prefix: 'pack:'})).keys()) await this.unpack(k.slice(5));
     const link = await this.db.get('link');
     if (link && !link.broken && now - link.renewed > 3 * DAY) await this.renew().catch(() => {});
   }
 }
 
-const limit = path => ['/owner/photo', '/owner/pdf', '/owner/publish'].includes(path) ? BODY_MAX : path === '/owner/menu' ? SHEET_MAX + 200000 : 20000;
+const limit = path => ['/owner/photo', '/owner/pdf', '/owner/publish'].includes(path) ? BODY_MAX : path === '/owner/menu' ? SHEET_MAX + 200000 : path === '/owner/work' ? Math.ceil(SHEET_MAX * 4 / 3) + 2000 : 20000;
 function parse(text) {
   let input; try { input = JSON.parse(text); } catch { throw new Refuse(400, 'bad_json'); }
   if (!input || typeof input !== 'object') throw new Refuse(400, 'bad_json');
