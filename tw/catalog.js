@@ -2,7 +2,7 @@ window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆單",
   "sheets": {
     "green": "menu-green.pdf?v=j6x9ogvpmgmf",
-    "roasting": "menu-roasting.pdf?v=1xm68n7otr2dz",
+    "roasting": "menu-roasting.pdf?v=1r9eqfqjy7mgu",
     "roasted": "menu-roasted.pdf?v=14o3iqq10jpg38"
   },
   "roasted": [
