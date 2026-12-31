@@ -530,7 +530,7 @@ body { -webkit-font-smoothing: antialiased }
 }
 .source-strip[hidden] { display: none }
 .view-switch { display: flex; flex: none; align-self: stretch; margin-left: auto; border: 1px solid #cfc2b2; background: #fffdf8 }
-#result-count { white-space: nowrap }
+#result-count { white-space: nowrap; margin: 0 }
 .view-switch button { min-height: 44px; padding: 0 17px; font-size: 14px; letter-spacing: .06em; white-space: nowrap }
 .view-switch button[aria-pressed="true"] { background: var(--wine); color: var(--paper) }
 /* 放不下的時候：三欄級距價格改排在風味下面，「加入詢價」改排在價格下面 */
