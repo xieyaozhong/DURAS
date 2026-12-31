@@ -2,7 +2,7 @@ window.DURAS_CATALOG = {
   "roastedHeading": "2026 年 11 月熟豆單",
   "sheets": {
     "green": "menu-green.pdf?v=1tcbyj81czm50g",
-    "roasting": "menu-roasting.pdf?v=1r9eqfqjy7mgu",
+    "roasting": "menu-roasting.pdf?v=4iax1oe5jeql",
     "roasted": "menu-roasted.pdf?v=14o3iqq10jpg38"
   },
   "roasted": [
@@ -874,78 +874,6 @@ window.DURAS_CATALOG = {
       ]
     },
     {
-      "id": "tw-roast-amber-garden",
-      "name": "琥珀花園",
-      "variety": "藝伎",
-      "process": "日曬",
-      "origin": "宏都拉斯",
-      "altitude": "1450–1700m",
-      "weight": "公斤",
-      "price": 900,
-      "notes": [
-        "白花",
-        "佛手柑",
-        "楊桃",
-        "莓果",
-        "柑橘"
-      ],
-      "soldOut": true
-    },
-    {
-      "id": "tw-roast-rose-gesha",
-      "name": "玫瑰寶貝藝伎",
-      "variety": null,
-      "process": "水洗",
-      "origin": "瓜地馬拉",
-      "altitude": "1400–1600m",
-      "weight": "公斤",
-      "price": 560,
-      "notes": [
-        "覆盆子",
-        "巧克力",
-        "柑橘酸甜",
-        "莓果",
-        "明亮的酸值"
-      ],
-      "soldOut": true
-    },
-    {
-      "id": "tw-roast-morning-dew",
-      "name": "晨露莊園",
-      "variety": "鐵皮卡",
-      "process": "水洗",
-      "origin": "瓜地馬拉",
-      "altitude": "1500–1700m",
-      "weight": "公斤",
-      "price": 600,
-      "notes": [
-        "巧克力",
-        "堅果",
-        "漿果",
-        "李子",
-        "白花香"
-      ],
-      "soldOut": true
-    },
-    {
-      "id": "tw-roast-pink-bourbon",
-      "name": "粉紅波旁",
-      "variety": null,
-      "process": "水洗",
-      "origin": "瓜地馬拉",
-      "altitude": "1500–1700m",
-      "weight": "公斤",
-      "price": 550,
-      "notes": [
-        "月桂香",
-        "黑莓",
-        "青葡萄",
-        "水蜜桃香氣",
-        "楓糖甜"
-      ],
-      "soldOut": true
-    },
-    {
       "id": "tw-roast-mozart",
       "name": "莫札特",
       "variety": "卡杜拉",
@@ -1027,6 +955,162 @@ window.DURAS_CATALOG = {
         "紅糖",
         "酸值細緻"
       ]
+    },
+    {
+      "id": "tw-roast-mybdma68dj",
+      "name": "藍山",
+      "variety": "Typica",
+      "process": "水洗",
+      "origin": "牙買加克萊斯黛爾莊園",
+      "altitude": null,
+      "weight": "公斤",
+      "price": 2800,
+      "notes": [
+        "奶油",
+        "香草",
+        "牛奶糖",
+        "核桃堅果調性"
+      ]
+    },
+    {
+      "id": "tw-roast-mybdma68dk",
+      "name": "草莓莫西托",
+      "variety": "卡杜拉",
+      "process": "特殊水洗",
+      "origin": "哥倫比亞",
+      "altitude": "1700m",
+      "weight": "公斤",
+      "price": 600,
+      "notes": [
+        "草莓",
+        "熱帶水果",
+        "咖啡糖"
+      ]
+    },
+    {
+      "id": "tw-roast-mybdma68dl",
+      "name": "百香果莫西托",
+      "variety": "卡杜拉",
+      "process": "特殊水洗",
+      "origin": "哥倫比亞",
+      "altitude": "1700m",
+      "weight": "公斤",
+      "price": 600,
+      "notes": [
+        "百香果",
+        "芒果",
+        "萊姆"
+      ]
+    },
+    {
+      "id": "tw-roast-mybdma68dm",
+      "name": "晨霧野莓",
+      "variety": null,
+      "process": null,
+      "origin": null,
+      "altitude": null,
+      "weight": "公斤",
+      "price": 700,
+      "notes": [
+        "莓果",
+        "草莓",
+        "藍莓",
+        "蔗糖",
+        "水果茶"
+      ]
+    },
+    {
+      "id": "tw-roast-mybdma68dn",
+      "name": "伯爵花園",
+      "variety": null,
+      "process": null,
+      "origin": null,
+      "altitude": null,
+      "weight": "公斤",
+      "price": 700,
+      "notes": [
+        "香瓜",
+        "柚子",
+        "伯爵茶",
+        "蔗糖",
+        "綠茶"
+      ]
+    },
+    {
+      "id": "tw-roast-amber-garden",
+      "name": "琥珀花園",
+      "variety": "藝伎",
+      "process": "日曬",
+      "origin": "宏都拉斯",
+      "altitude": "1450–1700m",
+      "weight": "公斤",
+      "price": 900,
+      "notes": [
+        "白花",
+        "佛手柑",
+        "楊桃",
+        "莓果",
+        "柑橘"
+      ],
+      "soldOut": true,
+      "hidden": true
+    },
+    {
+      "id": "tw-roast-rose-gesha",
+      "name": "玫瑰寶貝藝伎",
+      "variety": null,
+      "process": "水洗",
+      "origin": "瓜地馬拉",
+      "altitude": "1400–1600m",
+      "weight": "公斤",
+      "price": 560,
+      "notes": [
+        "覆盆子",
+        "巧克力",
+        "柑橘酸甜",
+        "莓果",
+        "明亮的酸值"
+      ],
+      "soldOut": true,
+      "hidden": true
+    },
+    {
+      "id": "tw-roast-morning-dew",
+      "name": "晨露莊園",
+      "variety": "鐵皮卡",
+      "process": "水洗",
+      "origin": "瓜地馬拉",
+      "altitude": "1500–1700m",
+      "weight": "公斤",
+      "price": 600,
+      "notes": [
+        "巧克力",
+        "堅果",
+        "漿果",
+        "李子",
+        "白花香"
+      ],
+      "soldOut": true,
+      "hidden": true
+    },
+    {
+      "id": "tw-roast-pink-bourbon",
+      "name": "粉紅波旁",
+      "variety": null,
+      "process": "水洗",
+      "origin": "瓜地馬拉",
+      "altitude": "1500–1700m",
+      "weight": "公斤",
+      "price": 550,
+      "notes": [
+        "月桂香",
+        "黑莓",
+        "青葡萄",
+        "水蜜桃香氣",
+        "楓糖甜"
+      ],
+      "soldOut": true,
+      "hidden": true
     },
     {
       "id": "tw-roast-hope",
