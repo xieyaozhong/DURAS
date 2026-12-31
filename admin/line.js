@@ -1,15 +1,17 @@
-// LINE 圖文選單：讓 LINE 官方帳號聊天室下方那塊選單，跟官網上台灣站的豆單一樣。
-// 畫面和點選範圍在 line-menu.js；掛到 LINE 上由登入服務做（cloudflare/line-desk.js），Channel secret 只存在那裡。
-// 第一次由使用者看過樣子、按「放上 LINE」；之後更新台灣站時就一起換（publish.js 寫入官網後會叫 followSite）。
-import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20270101a';
-import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20270101a';
-import {siteData} from './data.js?v=20270101a';
-import {toCanvas} from './engine.js?v=20270101a';
-import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20270101a';
+// LINE 官方帳號：連結之後可以做兩件事，都是跟著台灣站的豆單走。跟 LINE 連線由登入服務做（cloudflare/line-desk.js），Channel secret 只存在那裡。
+// - 自動回覆豆單圖片：客人問豆單，就回官網目前的圖片。在「完成」那一頁打開或關掉；圖片在更新官網時一起做好（publish.js），這裡不用再送。
+// - 圖文選單：聊天室下方那塊選單。畫面和點選範圍在 line-menu.js；第一次由使用者看過樣子、按「放上 LINE」，之後更新台灣站時就一起換（publish.js 寫入官網後會叫 followSite）。
+import {$, ICON, esc, busy, clock, complain, toast} from './common.js?v=20270101b';
+import {IN_APP, me, staff, readFile, onChange, openAccount} from './account.js?v=20270101b';
+import {siteData} from './data.js?v=20270101b';
+import {toCanvas} from './engine.js?v=20270101b';
+import {boardsFrom, layout, SIZE, HELLO} from './line-menu.js?v=20270101b';
+import {CATS} from './sync.js?v=20270101b';
 
 const dialog = $('#line-dialog'), view = $('#line-view'), box = $('#line-state'), foot = $('#line-foot'), LIMIT = 980000;      // LINE 的圖片上限是 1 MB
-// state：登入服務說的情況（見 line-desk.js 的 state()）；want：照官網最新的資料應該長什麼樣子 [{cat, fp}]；pics：畫好的三張圖
-const now = {state: null, trouble: '', want: null, handle: '', pics: null, cat: ''}, watchers = [];
+// state：登入服務說的情況（見 line-desk.js 的 state()）；want：照官網最新的資料，圖文選單應該長什麼樣子 [{cat, fp}]；pics：畫好的三張圖文選單；
+// shots：客人問豆單時會收到的圖片 {哪一份: [檔名]}；turning：正在打開或關掉自動回覆；then：連結好了接著做什麼
+const now = {state: null, trouble: '', want: null, handle: '', pics: null, cat: '', shots: {}, turning: '', error: '', wrong: '', then: ''}, watchers = [];
 export const onLine = fn => watchers.push(fn);
 const tell = () => { for (const fn of watchers) fn(); if (dialog.open) paint(); };
 
@@ -20,16 +22,19 @@ async function latest() {
   const text = await readFile('tw/catalog.js'); return {...data, catalog: JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))};
 }
 const seen = () => latest().catch(() => siteData('tw'));                                // 只是要看的話，儲存庫讀不到就用官網上的
-const note = data => { now.want = boardsFrom(data); now.handle = ((data.site.platforms || []).find(p => p.id === 'line') || {}).handle || ''; };
+// 圖片和 PDF 要是同一次更新做的才算，跟 cloudflare/owner-check.js 的 sheetPics 一樣
+const shotsOf = (c, cat) => { const list = (c.sheetPics || {})[cat] || [], pdf = (c.sheets || {})[cat], version = file => String(file).split('?v=')[1]; return !pdf || list.every(file => version(file) === version(pdf)) ? list : []; };
+const note = data => { now.want = boardsFrom(data); now.shots = Object.fromEntries(now.want.map(b => [b.cat, shotsOf(data.catalog, b.cat)])); now.handle = ((data.site.platforms || []).find(p => p.id === 'line') || {}).handle || ''; };
 const asking = {}, ask = (action = 'status') => asking[action] ||= staff('line', {action}).then(s => { now.state = s; return s; }).finally(() => { delete asking[action]; });
-// 完成那一頁和這個視窗打開時都重新看一次。視窗打開時順便請登入服務跟 LINE 確認（check）
+// 完成那一頁和這個視窗打開時都重新看一次。視窗打開時、自動回覆開著的時候，順便請登入服務跟 LINE 確認（check）
+let sure = false; const unheard = () => replying() && now.state.reply.hook !== 'ready';
 export async function checkLine() {
-  if (!me() || !me().keeps) { now.state = null; now.trouble = ''; tell(); return; }
-  try { const [data] = await Promise.all([seen(), ask(dialog.open ? 'check' : 'status')]); note(data); now.trouble = ''; } catch (err) { now.trouble = err.message; }
+  if (!me() || !me().keeps) { now.state = null; now.trouble = now.wrong = ''; sure = false; tell(); try { note(await siteData('tw')); tell(); } catch { /* 沒有預覽也沒關係 */ } return; }
+  try { const [data] = await Promise.all([seen(), ask(dialog.open ? 'check' : 'status')]); note(data); now.trouble = ''; if (!dialog.open && replying() && (unheard() || !sure)) { tell(); await ask('check'); } sure = true; } catch (err) { now.trouble = err.message; }
   tell(); if (dialog.open && now.pics && now.want && String(now.pics.map(p => p.fp)) !== String(now.want.map(b => b.fp))) show();      // 官網剛更新過：預覽跟著換
 }
-onChange(() => { now.state = null; now.trouble = ''; if (dialog.open || $('[data-live=linemenu]')) checkLine(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && dialog.open && now.state && !foot.dataset.busy) checkLine(); });      // 去 LINE 後台改完設定再回來
+onChange(() => { now.state = null; now.trouble = now.wrong = ''; sure = false; if (dialog.open || $('[data-live=linemenu]')) checkLine(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && now.state && !foot.dataset.busy && !now.turning && (dialog.open || (unheard() && $('[data-live=linemenu]')))) checkLine(); });      // 去 LINE 後台改完設定再回來
 const differs = (s, want) => want.some(b => s.tabs[b.cat] !== b.fp) || Object.keys(s.tabs).some(cat => !want.some(b => b.cat === cat)), behind = (s, want) => !!s.late || differs(s, want);
 const whyOld = () => differs(now.state, now.want) ? '官網更新過，LINE 上還是舊的。' : now.state.late === 'chat' ? `聊天功能${now.state.link.chat ? '打開' : '關掉'}了，再更新一次，「詢問訂購」才會跟著改。` : '上次沒有換完，再更新一次就好。';
 // none 還沒連結、off 連結了還沒放、same 一樣、old 官網更新過、broken 連結失效、wait 查看中
@@ -64,22 +69,58 @@ async function push(data, following = false) {
 }
 // 開始更新官網時先問：LINE 上有沒有放（可能是別台裝置放的）。問不到就照上次知道的
 export async function lineFollows() { if (!me() || !me().keeps) return false; try { return (await ask()).on; } catch { return !!now.state && now.state.on; } }
-// 官網寫入之後：用剛送出去的內容，把 LINE 上的一起換掉
+// 官網寫入之後：用剛送出去的內容，把 LINE 上的選單一起換掉。自動回覆的圖片是客人問的時候才去官網拿，不用在這裡換
 export const followSite = async catalog => push({...await siteData('tw'), catalog}, true);
+
+/* ---------- 自動回覆豆單圖片 ---------- */
+const replying = () => !!(now.state && now.state.link && now.state.link.ok && now.state.reply && now.state.reply.on); export const answering = replying;
+const ASKS = {roasted: ['熟豆'], roasting: ['生豆代烘']}, quote = list => list.map(w => `「${esc(w)}」`).join('、');      // 還沒問到登入服務之前先用這個，真正的關鍵字在 line-desk.js
+// force：LINE 的訊息目前送到別的地方，也改成送來這裡
+export async function turnReply(force = false) {
+  if (!me() || !me().keeps) { openAccount(); return; } const s = now.state; if (now.turning || (!s && !now.trouble)) return;
+  if (!s) { checkLine(); return; } if (!s.link || !s.link.ok) { openLine('reply'); return; } if (!s.reply) { now.wrong = '登入服務正在更新，請一分鐘後再試。'; tell(); return; }
+  const on = force || !s.reply.on, send = more => staff('line', {action: 'reply', on, ...more}, {ms: 60000, again: false}); now.turning = on ? '打開中' : '關掉中'; now.wrong = ''; tell();
+  try {
+    try { now.state = await send(force ? {force: true} : {}); }
+    catch (err) {
+      if (err.code === 'line_taken') { if (!confirm(`客人的訊息目前送到 ${err.why}。改成送來這裡，那邊就收不到了。要改嗎？`)) return; now.state = await send({force: true}); }
+      else { const real = !err.status || err.status >= 500 || err.code === 'line_broken' ? await ask().catch(() => null) : null; if (!real || !real.reply || real.reply.on !== on) throw err; }      // 斷線的話，看一下是不是其實已經改好了
+    }
+    if (!on) toast('關掉了，客人不會再收到豆單圖片'); else if (!unheard()) toast('自動回覆打開了');
+  } catch (err) { console.error(err); now.wrong = err.message; } finally { now.turning = ''; tell(); }
+}
+function replyRow(at) {
+  const r = (now.state && now.state.reply) || {}, on = replying(), asks = r.asks || ASKS, open = document.querySelector('.line-pics[open]') ? ' open' : '', go = (act, text) => `<button type="button" class="btn" data-act="${act}">${text}</button>`;
+  const news = now.wrong && at !== 'broken' ? `<p class="form-error" role="alert">${esc(now.wrong)}</p>` : !on || now.turning ? '' : r.hook === 'moved' ? `<div class="notice"><p>LINE 的訊息被改成送到別的地方，現在客人只會收到文字，不會有圖片。</p><div class="btns">${go('reply-back', '改回來')}</div></div>`
+    : r.hook !== 'ready' ? `<div class="notice"><p>還差一步：到 LINE 後台的「回應設定」打開「Webhook」，LINE 才會把客人的訊息送過來。打開後回到這裡，提醒就會消失。</p><div class="btns"><a class="btn" href="${setting('response')}" target="_blank" rel="noopener">打開回應設定</a></div></div>`
+    : `<p class="line-on">${ICON.check}開著，${r.sent ? `上次回覆是 ${clock(r.sent)}` : '還沒有客人問過'}</p>${r.lost ? `<div class="notice"><p>${clock(r.lost)} 有客人問豆單，圖片沒有回成功，只收到文字和連結。下一次回成功，這個提醒就會消失。</p></div>` : ''}`;
+  const shots = Object.keys(asks).map(cat => { const list = now.shots[cat] || [], name = CATS[cat].name; return `<figure><figcaption>傳${quote(asks[cat])}</figcaption>${list.length ? `<div>${list.map((file, i) => `<a href="../tw/assets/${esc(file)}" target="_blank" rel="noopener"><img src="../tw/assets/${esc(file)}" alt="${esc(name)}豆單，第 ${i + 1} 頁" width="150" height="212" loading="lazy"></a>`).join('')}</div>` : '<p class="fine">還沒有圖片，更新一次官網就會有。</p>'}</figure>`; }).join('');
+  return `<div class="line-row"><div><b id="reply-name">自動回覆豆單圖片</b><p class="fine">客人在 LINE 傳${Object.values(asks).map(w => quote(w.slice(0, 1))).join('或')}，就會收到官網目前的豆單圖片。更新台灣站，圖片跟著換。</p></div>
+      <button type="button" class="switch" role="switch" data-act="reply" aria-checked="${now.turning ? now.turning === '打開中' : on}" aria-labelledby="reply-name"${now.turning ? ' aria-busy="true"' : at === 'wait' ? ' disabled' : ''}><i></i></button>
+      ${now.turning ? `<p class="line-on"><span class="spin" aria-hidden="true"></span>${now.turning}</p>` : news}
+      <details class="more line-pics"${open}><summary>看客人會收到的圖片</summary>${shots}<p class="fine">文字和官網連結是 LINE 後台的「自動回應訊息」回的，那裡的關鍵字要跟這裡一樣。</p></details></div>`;
+}
 
 /* ---------- 「完成」那一頁的區塊 ---------- */
 export function lineCard() {
-  const s = now.state, at = !me() || !me().keeps ? 'out' : now.trouble ? 'trouble' : stage(), go = (text, quiet) => `<button type="button" class="btn big${quiet ? ' quiet' : ''}" data-act="line">${text}</button>`;
-  const name = s && s.link ? `<b>${esc(s.link.name)}</b><small>${esc(s.link.premium || s.link.id)}</small>` : '<b>聊天室下方的選單</b><small>直接看得到台灣站的豆單和價格</small>';
-  const [text, button] = {
-    out: ['放上去之後，更新台灣站時會一起換。', go('看看樣子', true)], none: ['放上去之後，更新台灣站時會一起換。', go('設定 LINE 圖文選單', true)], wait: ['查看 LINE 目前的情況', go('看選單', true)],
-    trouble: [esc(now.trouble), go('看選單', true)], broken: ['LINE 的連結失效了，要重新連結一次。', go('重新連結')], off: ['已經連結，選單還沒放上去。', go('放上 LINE')], old: [at === 'old' ? whyOld() : '', go('更新到 LINE')], same: ['和官網一樣。更新台灣站時會一起換。', go('看選單', true)]
+  const s = now.state, at = !me() || !me().keeps ? 'out' : now.trouble ? 'trouble' : stage(), link = s && s.link, go = (text, quiet) => `<button type="button" class="${quiet ? 'link' : 'btn'}" data-act="line">${text}</button>`, says = text => `<p class="fine">${text}</p>`;
+  const trial = '聊天室下方的選單，直接看得到台灣站的豆單和價格。', [text, button] = {
+    out: [says(trial), go('看看樣子', true)], none: [says(trial), go('看看樣子', true)], wait: [says('查看 LINE 目前的情況'), ''], trouble: [says(trial), go('看看樣子', true)], broken: [says('重新連結之後才能更新。'), go('看選單', true)],
+    off: [says('目前是你在 LINE 後台做的那一份，也可以換成直接看得到豆單和價格的。'), go('看看樣子', true)], same: [says('和官網一樣。更新台灣站時會一起換。'), go('看選單', true)], old: [at === 'old' ? `<div class="notice"><p>${whyOld()}</p><div class="btns">${go('更新到 LINE')}</div></div>` : '', '']
   }[at];
-  return `<div class="goes">${ICON.chat}<p>${name}</p></div>${button}<p class="fine">${text}</p>`;
+  return `${at === 'trouble' ? `<div class="notice bad"><p>${esc(now.trouble)}</p></div>` : at === 'broken' ? `<div class="notice bad"><p>LINE 的連結失效了，要重新連結一次。</p><div class="btns">${go('重新連結')}</div></div>` : ''}
+    <div class="line-card">${replyRow(at)}<div class="line-row"><div><b>圖文選單</b>${at === 'old' ? '' : text}</div>${button}${at === 'old' ? text : ''}</div></div>
+    <p class="fine line-foot">${link ? `已連結 ${esc(link.name)}　${esc(link.premium || link.id)}` : at === 'none' ? '還沒連結 LINE 官方帳號，打開時會帶你設定，只要做一次。' : ''}</p>`;
 }
 
 /* ---------- 視窗 ---------- */
-export function openLine() { if (!dialog.open) dialog.showModal(); now.error = ''; box.dataset.at = ''; paint(); show(); checkLine(); }
+// then = 'reply'：從自動回覆的開關過來的，只顯示連結的步驟；連結好了就關掉視窗，接著打開
+export function openLine(then = '') {
+  now.then = then; now.error = ''; box.dataset.at = ''; view.hidden = !!then; $('#line-title').textContent = then ? '連結 LINE 官方帳號' : 'LINE 圖文選單';
+  if (!dialog.open) dialog.showModal(); paint(); if (!then) show(); checkLine().then(goOn);
+}
+// 連結好了（剛剛在這裡連的，或是在別台裝置已經連過）：回到開關那裡，接著打開
+function goOn() { if (now.then !== 'reply' || !dialog.open || !now.state || !now.state.link || !now.state.link.ok) return; dialog.close(); if (!replying()) turnReply(); }
 let drawing = 0;
 async function show() {
   const my = ++drawing; if (!now.pics) view.innerHTML = '<p class="loading"><span class="spin" aria-hidden="true"></span>照官網目前的豆單畫選單</p>';
@@ -95,8 +136,8 @@ function preview() {
     <div class="line-under"><p class="fine">客人看到的就是這樣，分頁和按鈕都可以點點看。</p><button type="button" class="link" data-line="save">存成圖片</button></div>`;
 }
 // 官網上寫的是基本 ID（@ 加三個數字、五個字母）時，直接打開那個帳號的設定頁；付費換過的 ID 網址不一樣，就從首頁進去
-const direct = () => /^@\d{3}[a-z]{5}$/.test(now.handle), manager = text => `<a href="https://manager.line.biz/${direct() ? `account/${now.handle}/setting/messaging-api` : ''}" target="_blank" rel="noopener">${text}</a>`;
-const connect = (s, again) => `<form id="line-form" novalidate>${again ? `<h3>重新連結</h3><p class="fine">到 ${manager(direct() ? `${now.handle} 的 Messaging API 設定` : 'LINE 官方帳號管理後台')}${direct() ? '' : '的「設定」→「Messaging API」'}，複製現在的 Channel ID 和 Channel secret。</p>` : `<h3>連結 LINE 官方帳號，只要做一次</h3>
+const direct = () => /^@\d{3}[a-z]{5}$/.test(now.handle), setting = page => `https://manager.line.biz/${direct() ? `account/${now.handle}/setting/${page}` : ''}`, manager = text => `<a href="${setting('messaging-api')}" target="_blank" rel="noopener">${text}</a>`;
+const connect = (s, again) => `<form id="line-form" novalidate>${again ? `<h3>重新連結</h3><p class="fine">到 ${manager(direct() ? `${now.handle} 的 Messaging API 設定` : 'LINE 官方帳號管理後台')}${direct() ? '' : '的「設定」→「Messaging API」'}，複製現在的 Channel ID 和 Channel secret。</p>` : `${now.then ? '' : '<h3>連結 LINE 官方帳號，只要做一次</h3>'}
     <ol class="line-steps">${direct() ? `<li>打開 ${manager(`${now.handle} 的 Messaging API 設定`)}，用管理這個帳號的 LINE 登入。手機 App 裡沒有這個設定，要用瀏覽器打開，最好用電腦。要有「管理員」權限才能設定。</li><li>` : `<li>用瀏覽器打開 ${manager('LINE 官方帳號管理後台')}（最好用電腦，手機 App 裡沒有這個設定），選你的帳號，按右上角的「設定」。要有「管理員」權限才能設定。</li><li>左邊選「Messaging API」，`}按「啟用 Messaging API」，照畫面選擇或新增服務提供者（Provider），再按「同意」。服務提供者<b>選好之後就不能換</b>，請用公司自己的；隱私權政策和服務條款可以留空。</li><li>同一頁會出現 Channel ID 和 Channel secret，複製貼到下面。</li></ol>`}
     <label class="field"><span>Channel ID</span><input type="text" id="line-id" inputmode="numeric" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
     <label class="field"><span>Channel secret</span><input type="text" id="line-secret" maxlength="60" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
@@ -131,7 +172,7 @@ const LINE = {
   push: (_, b) => act(b, '更新中⋯', async () => push(await latest()), 'LINE 圖文選單更新好了'),
   off(_, b) { if (confirm('停用後，客人會看到你在 LINE 後台做的圖文選單。之後按「放上 LINE」就能再打開。確定停用？')) act(b, '停用中⋯', async () => { now.state = await staff('line', {action: 'off'}, {ms: 60000}); }, '已停用，換回原本的選單'); },
   async unlink(_, b) {
-    if (!confirm('取消後，這裡的選單會從 LINE 拿掉，換回你在 LINE 後台做的。要再使用時，得重新貼一次 Channel ID 和 Channel secret。確定取消連結？')) return;
+    if (!confirm(`取消後，${now.state.reply && now.state.reply.on ? '客人不會再收到豆單圖片，' : ''}這裡的選單會從 LINE 拿掉，換回你在 LINE 後台做的。要再使用時，得重新貼一次 Channel ID 和 Channel secret。確定取消連結？`)) return;
     await act(b, '取消中⋯', async () => {
       try { now.state = await staff('line', {action: 'unlink'}, {ms: 60000}); }
       catch (err) { if (!['line_broken', 'line_unavailable', 'line_rejected', 'line_busy'].includes(err.code) || !confirm(`${err.message}\n\n現在拿不掉 LINE 上的選單。還是要取消連結嗎？取消後，選單會一直停在現在的樣子。`)) throw err; now.state = await staff('line', {action: 'unlink', force: true}, {ms: 60000}); }
@@ -149,7 +190,7 @@ dialog.addEventListener('click', event => { const b = event.target.closest('[dat
 box.addEventListener('submit', async event => {
   event.preventDefault(); const id = $('#line-id').value.trim(), secret = $('#line-secret').value.trim(), error = $('#line-form-error'), field = f => { $(f).focus(); }; complain(error, '');
   if (!id || !secret) { complain(error, id ? '請貼上 Channel secret。' : '請貼上 Channel ID。'); field(id ? '#line-secret' : '#line-id'); return; }
-  try { now.state = await busy($('#line-link'), '連結中⋯', () => staff('line', {action: 'link', id, secret}, {ms: 60000, again: false})); now.error = now.trouble = ''; box.dataset.at = ''; tell(); toast(`已連結 ${now.state.link.name}`); }
+  try { now.state = await busy($('#line-link'), '連結中⋯', () => staff('line', {action: 'link', id, secret}, {ms: 60000, again: false})); now.error = now.trouble = ''; box.dataset.at = ''; tell(); toast(`已連結 ${now.state.link.name}`); goOn(); }
   catch (err) { complain(error, err.message); if (err.why) field(err.why === 'id' ? '#line-id' : '#line-secret'); }
 });
 box.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.id === 'line-id' && !event.isComposing) { event.preventDefault(); $('#line-secret').focus(); } });

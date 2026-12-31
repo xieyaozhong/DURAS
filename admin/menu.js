@@ -2,20 +2,20 @@
 // 內容取自官網，先改在這台裝置（localStorage；自己上傳的 Logo 在 IndexedDB），登入後同時存到後台、換裝置接著改（work.js）。
 // 按「更新到官網」確認後才會改到官網（publish.js）。
 // 做好的豆單自動留一份在「豆單紀錄」（records.js）。登入在 account.js。
-import {$, $$, ICON, esc, toast, same, clock} from './common.js?v=20270101a';
-import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20270101a';
-import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20270101a';
-import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20270101a';
-import {FORMS} from './logo.js?v=20270101a';
-import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20270101a';
-import {SITES, CATS} from './sync.js?v=20270101a';
-import {IN_APP, APP_NAME, APP_CLEARS, me, onChange, openAccount, openOutside, startAccount} from './account.js?v=20270101a';
-import {target, placeName, compare, startPublish} from './publish.js?v=20270101a';
-import {fingerprint, keep, openRecords} from './records.js?v=20270101a';
-import {loadPhotos, addPhoto, pictureOf, pictureNow, openPictures} from './pictures.js?v=20270101a';
-import {onLine, checkLine, lineCard, openLine} from './line.js?v=20270101a';
-import {startWork, soon, caught} from './work.js?v=20270101a';
-import {inherit} from './inherit.js?v=20270101a';
+import {$, $$, ICON, esc, toast, same, clock} from './common.js?v=20270101b';
+import {Type, toSVG, toCanvas, loadImage} from './engine.js?v=20270101b';
+import {LATIN_FONTS, cjkFont, latinFont, fontsFor, facesFor, missingIn, ensure, fontTrouble, retryFonts} from './fonts.js?v=20270101b';
+import {PALETTES, PAPERS, LOGOS, LABELS, QR, DOCS, docFromSite, siteData, stampOf, traceOf, level, beansFrom, itemFrom, newItem, newSection, uid, parseMenu} from './data.js?v=20270101b';
+import {FORMS} from './logo.js?v=20270101b';
+import {TEMPLATES, ARTS, artFor, templateOf, resolveStyle, build, logoCard, formsOf} from './templates.js?v=20270101b';
+import {SITES, CATS} from './sync.js?v=20270101b';
+import {IN_APP, APP_NAME, APP_CLEARS, me, onChange, openAccount, openOutside, startAccount} from './account.js?v=20270101b';
+import {target, placeName, compare, startPublish, hasSheet} from './publish.js?v=20270101b';
+import {fingerprint, keep, openRecords} from './records.js?v=20270101b';
+import {loadPhotos, addPhoto, pictureOf, pictureNow, openPictures} from './pictures.js?v=20270101b';
+import {onLine, checkLine, lineCard, openLine, turnReply} from './line.js?v=20270101b';
+import {startWork, soon, caught} from './work.js?v=20270101b';
+import {inherit} from './inherit.js?v=20270101b';
 
 const VERSION = new URL(import.meta.url).search;      // 圖片跟著程式的版本號更新
 const panel = $('#panel'), stage = $('#stage'), box = $('#pages'), narrow = matchMedia('(max-width:899px)');
@@ -168,7 +168,7 @@ async function render() {
   if (fontTrouble() && !ui.told) { ui.told = true; toast('字體沒有載入，先用裝置內建字體顯示', '重試', () => { ui.told = false; retryFonts(); render(); }, 12000); } else if (!fontTrouble()) ui.told = false;
   return out;
 }
-// 不動預覽，另外排一次：更新官網用的 PDF、豆單紀錄的縮圖
+// 不動預覽，另外排一次：更新官網用的 PDF 和圖片、豆單紀錄的縮圖
 async function compose({doc, st}) {
   const lg = logoNow(st); if (isPicture(lg) && st.logoColor === 'mono' && !lg.tint) try { await shade(lg); } catch { /* 用原圖 */ }
   const own = new Type(facesFor(doc.region, resolveStyle(st))); let pages = build(own, doc, st, uploads);
@@ -277,7 +277,7 @@ const TABS = {
   done() {
     const {st} = entry(), long = st.format === 'long', m = ui.made, busy = k => ui.busy === k ? '<span class="spin" aria-hidden="true"></span>製作中' : '';
     return `<section class="sec" data-sec="site"><h2>更新官網</h2><div data-live="card">${siteCard()}</div></section>
-    <section class="sec" data-sec="line"><h2>LINE 圖文選單</h2><div data-live="linemenu">${lineCard()}</div></section>
+    <section class="sec" data-sec="line"><h2>LINE 官方帳號</h2><div data-live="linemenu">${lineCard()}</div></section>
     <section class="sec"><h2>存成檔案</h2>${formats()}
       <div class="outs"><button type="button" class="btn big quiet" data-act="png"${ui.busy ? ' disabled' : ''}>${busy('png') || '存成圖片'}</button><button type="button" class="btn big quiet" data-act="pdf"${ui.busy ? ' disabled' : ''}>${busy('pdf') || '存成 PDF'}</button>${long ? '' : `<button type="button" class="btn big quiet" data-act="print"${ui.busy ? ' disabled' : ''}>列印</button>`}</div>
       <p class="fine">${long ? '長圖適合傳 LINE、微信或發限時動態。' : 'PDF 的文字已轉外框、標誌線條是向量，可以直接交給印刷店。'}</p>${m ? made(m) : ''}</section>
@@ -285,7 +285,7 @@ const TABS = {
       <details class="more"><summary>用檔案帶到別台裝置</summary><div class="btns"><button type="button" class="btn quiet" data-act="draft">存成草稿檔</button><label class="btn quiet file"><input type="file" accept=".json,application/json" id="draft-file">打開草稿檔</label></div></details></section>`;
   }
 };
-/* 跟官網的差別：ui.site 是 {to: 要更新到哪裡, n: 幾處不同, stop: 不能更新的原因, sheet: 官網的 PDF 就是這一份, bad: 讀不到官網} */
+/* 跟官網的差別：ui.site 是 {to: 要更新到哪裡, n: 幾處不同, stop: 不能更新的原因, sheet: 官網的 PDF 和圖片就是這一份, bad: 讀不到官網} */
 const siteLine = () => { const s = ui.site; return !s ? '<p class="fine">對照官網中</p>' : s.bad ? '<p class="fine">暫時讀不到官網，先照常編輯。</p>' : s.stop || !s.to.sure ? '<p class="fine">改好後，到「完成」更新官網。</p>' : s.n ? `<p>有 <b>${s.n}</b> 處和${SITES[s.to.region]}不同</p><button type="button" class="btn" data-act="publish">更新到官網</button>` : `<p class="fine">和${SITES[s.to.region]}一樣。在這裡改好，就能更新到官網。</p>`; };
 function siteCard() {
   const s = ui.site, to = target(entry()), why = to.why.slice(0, 3).join('、');
@@ -296,7 +296,7 @@ function siteCard() {
 let siteTimer; const siteSoon = () => { clearTimeout(siteTimer); siteTimer = setTimeout(checkSite, 350); };
 async function checkSite() {
   const id = store.cur, e = entry(); if (!e) return; const to = target(e); let next;
-  try { const {catalog} = await siteData(to.region); if (store.cur !== id || entry() !== e) return; const p = compare(e, catalog, to); next = {to, n: p.changes.length + (picked(e, p) || 0), stop: p.stop, sheet: ((catalog.sheets || {})[to.cat] || '').endsWith('=' + fingerprint(e))}; }
+  try { const {catalog} = await siteData(to.region); if (store.cur !== id || entry() !== e) return; const p = compare(e, catalog, to); next = {to, n: p.changes.length + (picked(e, p) || 0), stop: p.stop, sheet: hasSheet(catalog, to.cat, fingerprint(e))}; }
   catch { if (store.cur !== id) return; next = {to, bad: true, n: 0}; }
   if (JSON.stringify(next) === JSON.stringify(ui.site)) return; ui.site = next; paintSite();
 }
@@ -416,7 +416,7 @@ function draw() {
   mark();
 }
 const spot = () => narrow.matches ? scrollY : panel.scrollTop, setSpot = y => narrow.matches ? scrollTo(0, y) : panel.scrollTo(0, y);
-function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'done' && !same) checkLine(); if (tab === 'font' && !samples) import('./samples.js?v=20270101a').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
+function go(tab) { const same = ui.tab === tab && !ui.view; ui.tab = tab; ui.view = null; draw(); if (!same || tab !== 'content') setSpot(0); if (tab === 'done' && !same) checkLine(); if (tab === 'font' && !samples) import('./samples.js?v=20270101b').then(m => { samples = m.SAMPLES; if (ui.tab === 'font') draw(); }).catch(() => {}); }
 function openItem(id) { if (!ui.view) ui.keep = ui.tab === 'content' ? spot() : 0; ui.tab = 'content'; ui.view = {name: 'item', id}; draw(); setSpot(0); }
 function back() { ui.view = null; draw(); setSpot(ui.keep); mark(); }
 
@@ -491,7 +491,7 @@ async function output(kind) {
   if (ui.busy) return; ui.busy = kind; if (ui.made) ui.made.urls.forEach(u => URL.revokeObjectURL(u)); ui.made = null; draw();
   try {
     const out = await ready(), name = fileName(); await new Promise(r => setTimeout(r, 30)); let files, note;
-    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20270101a'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
+    if (kind === 'pdf') { const {toPDF} = await import('./pdf.js?v=20270101b'), r = await toPDF(out.pages, out.type, {title: name, long: out.long}); files = [new File([r.blob], name + '.pdf', {type: 'application/pdf'})]; note = `${out.long ? '長圖' : 'A4'}，${out.pages.length} 頁${r.vector ? '' : '，300 dpi'}`; }
     else {
       files = []; let w, h;
       for (let i = 0; i < out.pages.length; i++) { const p = out.pages[i], z = out.long ? Math.min(2, Math.sqrt(15.5e6 / (p.w * p.h)), 16000 / p.h) : 2480 / 2100, c = await toCanvas(p, z); w = c.width; h = c.height; files.push(new File([await pngOf(c)], `${name}${out.pages.length > 1 ? ` ${i + 1}` : ''}.png`, {type: 'image/png'})); c.width = c.height = 0; }
@@ -523,11 +523,21 @@ async function thumbnail(e) {
 }
 // 自己上傳的 Logo 存一份夠印的大小就好
 async function smaller(blob) { if (blob.size < 700000) return blob; const im = await createImageBitmap(blob), z = Math.min(1, 800 / Math.max(im.width, im.height)), [c, x] = canvasOf(Math.round(im.width * z), Math.round(im.height * z)); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); return pngOf(c); }
-const sitePDF = async e => { const out = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20270101a'); return (await toPDF(out.pages, out.type, {title: fileName()})).blob; };
+// 更新官網時一起放上去的豆單：可以下載的 PDF；withPics 的話還有圖片，一頁一張，給 LINE 自動回覆用（LINE 一次最多回五則）
+async function siteSheet(e, withPics) {
+  const {pages, type} = await compose({doc: e.doc, st: {...e.st, format: 'a4'}}), {toPDF} = await import('./pdf.js?v=20270101b'), pics = [];
+  if (withPics) try { for (const p of pages.slice(0, 5)) pics.push(await picOf(p)); } catch (err) { console.error(err); pics.length = 0; }
+  return {pdf: (await toPDF(pages, type, {title: fileName()})).blob, pics};
+}
+// LINE 的圖片要 1 MB 以內。1500 像素寬，在手機上點開放大，字還是清楚的
+async function picOf(page) {
+  const c = await toCanvas(page, 1500 / page.w), jpg = q => new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
+  try { for (const q of [.9, .8, .7, .55]) { const b = await jpg(q); if (b && b.size < 1e6) return b; } throw new Error('豆單圖片做不出來'); } finally { c.width = c.height = 0; }
+}
 // 更新到官網：確認畫面和寫入在 publish.js
 function publish() {
   if (!entry()) return; const id = store.cur, e = JSON.parse(snap(entry())), fp = fingerprint(e);
-  startPublish({entry: e, fp, sheet: () => sitePDF(e), pictures: pictureOf, onDone({region, cat, catalog, ids, left}) {
+  startPublish({entry: e, fp, sheet: withPics => siteSheet(e, withPics), pictures: pictureOf, onDone({region, cat, catalog, ids, left}) {
     const m = DOCS.find(d => d.id === id), now = store.docs[id]; catalogs[region] = catalog;
     if (now) { for (const i of now.doc.items) { if (ids.has(i.id)) { i.ref = ids.get(i.id); const sent = e.doc.items.find(x => x.id === i.id); if (sent && i.pic === sent.pic) delete i.pic; } } if (m.cat === cat && m.region === region) { now.doc.left = left; level(now.doc, stampOf(beansFrom(catalog, cat), catalog)); } ui.news[id] = false; touch(id); }
     record('site', {region, cat}, now || e); if (store.cur === id) { ui.site = null; draw(); checkSite(); }
@@ -580,7 +590,7 @@ const PICK = {
   qr: v => change('qr', ({doc}) => { doc.qr = v; doc.qrLabel = QR[v].label[doc.region]; }), art: v => change('art', () => { itemOf(ui.view.id).art = v; })
 };
 const ACT = {
-  undo, redo, back, publish, line: openLine, png: () => output('png'), pdf: () => output('pdf'), print, draft, login: () => openAccount(), outside: () => openOutside(),
+  undo, redo, back, publish, line: () => openLine(), png: () => output('png'), pdf: () => output('pdf'), print, draft, reply: () => turnReply(), 'reply-back': () => turnReply(true), login: () => openAccount(), outside: () => openOutside(),
   records: () => openRecords({undo, open: async sheet => { try { await putIn(sheet); return true; } catch (err) { console.error(err); return false; } }}),
   async later() { await record('draft'); toast(me() && me().keeps ? '存好了，在別台裝置登入也看得到' : '存在這台裝置了，登入後會存到後台'); },
   bring() { ui.keep = spot(); ui.view = {name: 'bring'}; draw(); setSpot(0); },
@@ -688,7 +698,7 @@ panel.addEventListener('pointerup', e => { const b = e.target.closest('.shot'); 
 
 narrow.addEventListener('change', () => { document.body.classList.toggle('desk', !narrow.matches); fit(); }); document.body.classList.toggle('desk', !narrow.matches);
 $('#print').addEventListener('click', e => e.stopPropagation()); addEventListener('afterprint', () => { $('#print').textContent = ''; });
-onLine(() => { const c = $('[data-live=linemenu]', panel); if (c) c.innerHTML = lineCard(); });
+onLine(() => { const c = $('[data-live=linemenu]', panel); if (!c) return; const f = document.activeElement, act = c.contains(f) && f.dataset.act; c.innerHTML = lineCard(); const b = act && $(`[data-act="${act}"]`, c); if (b) b.focus({preventScroll: true}); });
 onChange(() => { if (entry() && (ui.tab === 'done' || (IN_APP && ui.tab === 'content')) && !ui.view) calmDraw(); });
 const opened = Promise.allSettled([loadLogos(), loadPhotos()]).then(() => openDoc(store.cur));
 opened.then(() => inherit(doc => record('draft', null, {doc, st: freshStyle(doc.region)}))).then(n => { if (n) toast('以前還沒發布的修改，已經放進豆單紀錄', '打開', ACT.records, 15000); }).catch(console.error);

@@ -5,6 +5,18 @@ window.DURAS_CATALOG = {
     "roasting": "menu-roasting.pdf?v=4iax1oe5jeql",
     "roasted": "menu-roasted.pdf?v=14ijs9dbhgs6n"
   },
+  "sheetPics": {
+    "green": [
+      "menu-green-1.jpg?v=1tcbyj81czm50g"
+    ],
+    "roasting": [
+      "menu-roasting-1.jpg?v=4iax1oe5jeql",
+      "menu-roasting-2.jpg?v=4iax1oe5jeql"
+    ],
+    "roasted": [
+      "menu-roasted-1.jpg?v=14ijs9dbhgs6n"
+    ]
+  },
   "menus": {
     "roasted": {
       "title": "獨樂思",

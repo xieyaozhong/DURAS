@@ -1,18 +1,20 @@
 // DURAS 後台的登入中繼（Cloudflare Worker，免費方案即可）。
 //
-// 官網是 GitHub Pages 靜態網站，沒有自己的伺服器。這支程式替後台做兩件事：
+// 官網是 GitHub Pages 靜態網站，沒有自己的伺服器。這支程式替後台做三件事：
 //   1. 網站管理者「用 GitHub 登入」：把一次性授權碼換成登入權杖。Client secret 只存在 Cloudflare。
 //   2. 業主用帳號密碼登入：帳號、密碼檢查與代為發布都在 owner-desk.js，業主不需要 GitHub。
+//   3. LINE 官方帳號：客人問豆單時自動回最新的圖片、更新圖文選單，見 line-desk.js。
 //
 // 在 Cloudflare：Workers & Pages → 這個 Worker → Settings → Variables and Secrets 新增
 //   GITHUB_CLIENT_SECRET  GitHub App 的 Client secret（請選 Secret）
-// 其他設定（GITHUB_CLIENT_ID、ALLOWED_ORIGIN、GITHUB_REPO、GITHUB_BRANCH）寫在 wrangler.toml。
+// 其他設定（GITHUB_CLIENT_ID、ALLOWED_ORIGIN、GITHUB_REPO、GITHUB_BRANCH、LINE_HOOK）寫在 wrangler.toml。
 //
 // 端點（皆為 POST、JSON）：
 //   /token    {code, redirect_uri}  → 用 GitHub 回傳的一次性授權碼換取登入權杖
 //   /refresh  {refresh_token}       → 權杖到期（GitHub App 預設 8 小時）時換新
 //   /owner/…                        → 業主帳號，見 owner-desk.js
 //   /box                            → 上面任何一個，整包加密後由別的主機轉送過來（大陸連不到 workers.dev），見 box.js
+//   /line/hook                      → LINE 的主機把客人的訊息送過來，用簽章確認是不是真的
 
 import {allowedOrigins, signIn} from './github-token.js';
 export {OwnerDesk} from './owner-desk.js';
@@ -29,6 +31,8 @@ export default {
       out.headers.set('Access-Control-Allow-Origin', origin || allowed[0]); out.headers.set('Vary', 'Origin');
       return out;
     }
+    // LINE 的主機直接送過來，沒有 Origin。沒帶簽章的不用理
+    if (path === '/line/hook') return request.method === 'POST' && request.headers.has('X-Line-Signature') && env.OWNER_DESK ? desk(env).fetch(request) : new Response(null, {status: 404});
     const originOk = allowed.includes(origin);
     const cors = originOk
       ? {'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin'}

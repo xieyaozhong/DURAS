@@ -82,9 +82,29 @@ input[type=password]:focus{border-color:var(--wine);outline:none;box-shadow:0 0 
 .steps .failed:before{border-color:var(--danger);background:linear-gradient(45deg,transparent 44%,var(--danger) 44% 56%,transparent 56%)}
 .steps+div .notice{margin:12px 0 0}
 
-/* ---------- LINE 圖文選單 ---------- */
-/* 按鈕疊在圖上對應的位置，跟在 LINE 裡一樣可以點 */
-[data-live=linemenu] .btn+.fine{margin-top:10px}
+/* ---------- LINE 官方帳號 ---------- */
+.line-card{border:1px solid var(--line);border-radius:8px;background:#fff}
+.line-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;padding:14px}
+.line-row+.line-row{border-top:1px solid var(--line)}
+.line-row b{display:block;font-weight:600;font-size:15px}
+.line-row>:nth-child(n+3){grid-column:1/-1}
+.line-row>.link{align-self:center}
+.line-row .notice,.line-row .form-error{margin:12px 0 0}
+[data-live=linemenu]>.notice{margin:0 0 14px}
+.line-foot{margin-top:10px}.line-foot:empty{display:none}
+.line-on{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:14px;line-height:1.5;color:var(--ok)}.line-on .ico,.line-on .spin{flex:none;width:18px;height:18px;stroke-width:2}
+.switch{position:relative;width:50px;height:44px;margin-top:-6px}
+.switch i{position:absolute;inset:7px 0;border-radius:15px;background:#cfc4b4;transition:background .18s}
+.switch i:after{content:'';position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .18s}
+.switch[aria-checked=true] i{background:var(--wine)}.switch[aria-checked=true] i:after{transform:translateX(20px)}
+.switch:disabled i,.switch[aria-busy] i{opacity:.55}
+.line-pics{margin:4px 0 -8px}
+.line-pics figure{margin:4px 0 14px}.line-pics figcaption{margin-bottom:7px;font-size:14px}
+.line-pics figure div{display:flex;flex-wrap:wrap;gap:8px}
+.line-pics a{display:block}.line-pics img{display:block;width:112px;height:auto;aspect-ratio:1500/2122;border:1px solid var(--line);background:var(--card)}
+.line-pics>.fine{padding-bottom:12px}
+
+/* 圖文選單：按鈕疊在圖上對應的位置，跟在 LINE 裡一樣可以點 */
 .line-menu{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:#fff}
 .line-menu img{display:block;width:100%;height:auto}
 .line-menu button,.line-menu a{position:absolute}
