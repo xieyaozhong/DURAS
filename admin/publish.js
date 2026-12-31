@@ -1,17 +1,20 @@
 // 更新官網：把手上這份豆單換成官網的商品資料。先判斷是台灣還是大陸、列出會改的地方，使用者確認後才寫入。
-// 換算和判斷在 sync.js。一次更新是一個 commit：商品資料、可下載的豆單 PDF、商品照片、預先渲染的頁面，GitHub Pages 約一分鐘後就會更新。
+// 換算和判斷在 sync.js。一次更新是一個 commit：商品資料、可下載的豆單 PDF、給 LINE 自動回覆用的豆單圖片（台灣站）、商品照片、預先渲染的頁面，GitHub Pages 約一分鐘後就會更新。
 // 官網的頁面範本和 scripts/prerender.mjs 共用 scripts/prerender-core.js，兩邊寫出來的內容相同。
-import {$, ICON, esc, sleep, toast} from './common.js?v=20270101a';
-import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20270101a';
-import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20270101a';
-import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20270101a';
-import {lineFollows, followSite, openLine} from './line.js?v=20270101a';
+import {$, ICON, esc, sleep, toast} from './common.js?v=20270101b';
+import {me, gh, readFile, desk, branch, whenSignedIn, AT_ENTRANCE} from './account.js?v=20270101b';
+import {DOCS, LOGOS, beansFrom, stampOf, setSite} from './data.js?v=20270101b';
+import {SITES, CATS, SELLS, detect, plan, artist} from './sync.js?v=20270101b';
+import {lineFollows, followSite, openLine, answering} from './line.js?v=20270101b';
 
 const PR = window.DURAS_PRERENDER, box = $('#publish-body'), foot = $('#publish-foot'), dialog = $('#publish-dialog');
 export const parse = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)), write = catalog => 'window.DURAS_CATALOG = ' + JSON.stringify(catalog, null, 2) + ';\n';
 const PHOTO = /^assets\/products\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i, photosOf = c => new Set(['roasted', 'roasting', 'green', 'dripBags'].flatMap(k => (c[k] || []).map(p => p.image)).filter(s => typeof s === 'string' && PHOTO.test(s)));
 const KINDS = {add: '新增', on: '上架', price: '改價', stock: '供應', edit: '修改', off: '下架', order: '順序', info: '其他'};
 
+// 官網上的豆單檔案（PDF；台灣站還有圖片）是不是這一份。檔名後面的 ?v= 是豆單內容的指紋
+export const hasSheet = (catalog, cat, fp) => { const mine = file => String(file || '').endsWith('?v=' + fp); return mine((catalog.sheets || {})[cat]) && (!catalog.sheetPics || (catalog.sheetPics[cat] || []).some(mine)); };
+const picsOf = c => Object.values(c.sheetPics || {}).flat().map(file => 'assets/' + file.split('?')[0]);
 // 這份豆單會更新到哪裡：{region, cat, sure, why, against}
 export function target({doc, st}) {
   const home = DOCS.find(d => d.id === doc.id), logo = LOGOS.find(l => l.id === st.logo);
@@ -26,7 +29,7 @@ export function compare({doc}, catalog, to) {
 /* ---------- 確認畫面 ---------- */
 // job：{ctx, to: 判斷結果, region, cat, keep: 豆單上沒有的要不要留著（null 是還沒選）, choose, now: 官網目前的商品資料, made: 換算結果}
 let job = null;
-// ctx：{entry, fp: 內容的指紋, sheet(): 做出 PDF, photos: 照片, onDone(結果)}
+// ctx：{entry, fp: 內容的指紋, sheet(要不要圖片): 做出 {pdf, pics}, pictures: 照片, onDone(結果)}
 export function openPublish(ctx) {
   const to = target(ctx.entry); job = {ctx, to, region: to.region, cat: to.cat, keep: null, choose: !to.sure, sites: {}};
   if (!dialog.open) dialog.showModal(); review();
@@ -57,7 +60,7 @@ function draw() {
   if (job.keep === null && made.gone.length && (made.gone.every(g => (doc.left || []).includes(g.id)) || (!own && made.gone.length * 2 > (now[CATS[cat].key] || []).filter(p => !p.hidden).length))) { keep = true; made = count(true); }
   job.left = keep ? made.gone.map(g => g.id) : [];
   job.made = made; addPhotos(made, ctx);
-  const n = made.changes.length, file = `menu-${cat}.pdf?v=${ctx.fp}`, freshSheet = (now.sheets || {})[cat] !== file, ready = to.sure || job.picked;
+  const n = made.changes.length, freshSheet = !hasSheet(now, cat, ctx.fp), ready = to.sure || job.picked;
   const late = own && doc.stamp && doc.stamp !== stampOf(beansFrom(now, cat), now) && n;
   const cash = {tw: 'NT$', cn: '¥'}[region], odd = doc.currency && doc.currency !== 'US$' && doc.currency !== cash;
   if (!ready) { box.innerHTML = goal(); foot.hidden = true; return; }      // 還沒選哪一站，先不列要改的地方
@@ -66,7 +69,7 @@ function draw() {
   box.innerHTML = `${goal()}${odd ? `<div class="notice"><p>這份豆單的幣別是「${esc(doc.currency)}」，放到${SITES[region]}會直接當成 ${cash} 的價格。</p></div>` : ''}${late ? '<div class="notice"><p>官網在這份豆單之後更新過。下面列的是跟現在官網的差別，請看仔細一點。</p></div>' : ''}
     ${made.gone.length ? `<section class="gone"><p>官網上有 ${made.gone.length} 款不在這份豆單上：${esc(made.gone.slice(0, 6).map(g => g.name).join('、'))}${made.gone.length > 6 ? '⋯' : ''}</p><div class="seg" role="group" aria-label="不在豆單上的品項"><button type="button" data-pub="keep:" aria-pressed="${!keep}">從官網下架</button><button type="button" data-pub="keep:1" aria-pressed="${keep}">留在官網</button></div>${keep ? '' : '<p class="fine">下架後資料會保留，之後加回豆單就會重新上架。</p>'}</section>` : ''}
     <section class="diff"><h3>${n ? `會改變 ${n} 個地方` : freshSheet ? '品項和價格都跟官網一樣' : '官網已經跟這份豆單一樣'}</h3>${n ? `<ul>${made.changes.map(row).join('')}</ul>` : ''}
-    ${freshSheet ? `<p class="fine pdf">${ICON.check}官網上可以下載的豆單 PDF 也會換成這一份</p>` : ''}</section>${made.asks.length ? `<section class="asks"><h3>請留意</h3><ul>${made.asks.map(a => `<li>${esc(a)}</li>`).join('')}</ul></section>` : ''}<p class="form-error" id="publish-error" role="alert" ${job.error ? '' : 'hidden'}>${esc(job.error || '')}</p>`;
+    ${freshSheet ? `<p class="fine pdf">${ICON.check}官網上可以下載的豆單 PDF${now.sheetPics && answering() ? '、LINE 自動回覆的圖片' : ' '}也會換成這一份</p>` : ''}</section>${made.asks.length ? `<section class="asks"><h3>請留意</h3><ul>${made.asks.map(a => `<li>${esc(a)}</li>`).join('')}</ul></section>` : ''}<p class="form-error" id="publish-error" role="alert" ${job.error ? '' : 'hidden'}>${esc(job.error || '')}</p>`;
   foot.innerHTML = `${n ? '<button type="button" class="btn quiet" data-pub="look">先看看官網的樣子</button>' : ''}${me() ? `<button type="button" class="btn" data-pub="go"${n || freshSheet ? '' : ' disabled'}>${n || !freshSheet ? `更新${SITES[region]}` : '更新豆單 PDF'}</button>` : '<button type="button" class="btn" data-pub="login">登入後繼續</button>'}`; foot.hidden = !n && !freshSheet;
 }
 // 官網圖片有換的，也列進會改變的地方
@@ -97,7 +100,7 @@ async function look() {
 }
 
 /* ---------- 寫入官網 ---------- */
-const STEPS = ['對照官網最新的內容', '製作可以下載的豆單 PDF', '產生網頁', '寫入官網', '更新 LINE 圖文選單', '等官網更新'], LINE = 4, LIVE = 5;      // LINE 那一步只有更新台灣站、而且選單已經放上 LINE 時才會出現（line.js）
+const STEPS = ['對照官網最新的內容', '製作豆單 PDF 和圖片', '產生網頁', '寫入官網', '更新 LINE 圖文選單', '等官網更新'], LINE = 4, LIVE = 5;      // LINE 那一步只有更新台灣站、而且選單已經放上 LINE 時才會出現（line.js）
 const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('檔案讀取失敗，請再試一次。')); r.readAsDataURL(blob); });
 function summary({region, cat, made}) {
   const named = made.changes.filter(c => c.kind !== 'order').map(c => c.kind === 'info' ? `${c.name}${c.text}` : `${KINDS[c.kind]}「${c.name}」`), list = named.slice(0, 4).join('、') + (named.length > 4 ? `等 ${named.length} 項` : '');
@@ -111,29 +114,34 @@ async function send(my, step) {
   const now = parse(nowText), seen = JSON.stringify(my.made.changes.map(c => [c.kind, c.name, c.text]));
   // 新豆子的編號和圖片沿用確認畫面上算好的；官網這段時間有變的話，請使用者再看一次
   if (JSON.stringify(now) !== JSON.stringify(my.sites[region])) { my.sites[region] = now; draw(); if (JSON.stringify(my.made.changes.map(c => [c.kind, c.name, c.text])) !== seen) throw Object.assign(new Error('官網剛剛被其他人更新，要改的地方不太一樣了，請再看一次。'), {again: true}); }
-  const next = my.made.catalog, files = [], up = async (blob, kind) => { const data = await base64(blob); return (owner ? await desk(kind, {data}) : await gh('/git/blobs', {method: 'POST', body: {content: data, encoding: 'base64'}})).sha; };
+  const next = my.made.catalog, files = [], up = async (blob, kind, more) => { const data = await base64(blob); return (owner ? await desk(kind, {data, ...more}) : await gh('/git/blobs', {method: 'POST', body: {content: data, encoding: 'base64'}})).sha; };
   const put = (path, more) => files.push({path: `${region}/${path}`, mode: '100644', type: 'blob', ...more});
-  step(1); const file = `menu-${cat}.pdf?v=${ctx.fp}`; my.noSheet = false;
-  if ((now.sheets || {})[cat] !== file) {
-    const pdf = await ctx.sheet(); my.noSheet = pdf.size > SHEET_MAX;                 // 太大就不放，也不留著舊的那一份
+  step(1); const file = `menu-${cat}.pdf?v=${ctx.fp}`; my.noSheet = my.noPics = false;
+  if (!hasSheet(now, cat, ctx.fp)) {
+    const {pdf, pics} = await ctx.sheet(!!now.sheetPics); my.noSheet = pdf.size > SHEET_MAX;                 // 太大就不放，也不留著舊的那一份
     next.sheets = {...now.sheets, [cat]: my.noSheet ? '' : file}; if (!my.noSheet) put(`assets/menu-${cat}.pdf`, {sha: await up(pdf, 'pdf'), cat});
+    // 圖片一頁一張，客人在 LINE 問豆單時回這幾張（cloudflare/line-desk.js）。沒做出來也一樣不留舊的
+    if (now.sheetPics) {
+      const names = pics.map((_, i) => `menu-${cat}-${i + 1}.jpg`); my.noPics = !names.length; next.sheetPics = {...now.sheetPics, [cat]: names.map(name => `${name}?v=${ctx.fp}`)};
+      for (const [i, name] of names.entries()) put('assets/' + name, {sha: await up(pics[i], 'photo', {pic: true}), pic: name});
+    }
   }
   const used = photosOf(next); for (const p of my.made.photos) if (used.has(p.path)) put(p.path, {sha: await up(p.blob, 'photo')});
-  const old = [...photosOf(now)].filter(p => !used.has(p)); if (old.length) { const have = new Set((await gh(`/git/trees/${root.tree.sha}?recursive=1`)).tree.map(x => x.path)); for (const p of old) if (have.has(`${region}/${p}`)) put(p, {sha: null}); }      // 換掉的照片一併移除
+  const old = [...[...photosOf(now)].filter(p => !used.has(p)), ...picsOf(now).filter(p => !picsOf(next).includes(p))]; if (old.length) { const have = new Set((await gh(`/git/trees/${root.tree.sha}?recursive=1`)).tree.map(x => x.path)); for (const p of old) if (have.has(`${region}/${p}`)) put(p, {sha: null}); }      // 換掉的照片、多出來的豆單圖片一併移除
   step(2); const catalog = write(next); put('catalog.js', {content: catalog});
   names.forEach((name, i) => { const out = PR.inject(pages[i], PR.renderApp({app, siteConfig, icons, catalog}, name, runScripts).html, `${region}/${name}.html`); if (out !== pages[i]) put(`${name}.html`, {content: out}); });
   step(3); const title = summary(my), inside = f => f.path.slice(region.length + 1);
   if (owner) {
     const of = fn => files.filter(fn);
     try {
-      await desk('publish', {region, base: head, summary: title, catalog, pages: Object.fromEntries(of(f => f.path.endsWith('.html')).map(f => [inside(f).replace(/\.html$/, ''), f.content])), photos: of(f => f.sha && !f.cat).map(f => ({path: inside(f), sha: f.sha})), remove: of(f => f.sha === null).map(inside), sheets: of(f => f.cat).map(f => ({cat: f.cat, sha: f.sha}))});
+      await desk('publish', {region, base: head, summary: title, catalog, pages: Object.fromEntries(of(f => f.path.endsWith('.html')).map(f => [inside(f).replace(/\.html$/, ''), f.content])), photos: of(f => f.sha && !f.cat && !f.pic).map(f => ({path: inside(f), sha: f.sha})), pics: of(f => f.pic).map(f => ({file: f.pic, sha: f.sha})), remove: of(f => f.sha === null).map(inside), sheets: of(f => f.cat).map(f => ({cat: f.cat, sha: f.sha}))});
     } catch (err) {
       // 送出後斷線：看一下官網是不是其實已經寫進去了
       if (!err.status || err.status >= 500) { if (await readFile(`${region}/catalog.js`).catch(() => '') === catalog) return {catalog, next}; }
       throw err.code === 'outdated' ? Object.assign(err, {retry: true}) : err;
     }
   } else {
-    const tree = await gh('/git/trees', {method: 'POST', body: {base_tree: root.tree.sha, tree: files.map(({cat: _, ...f}) => f)}}), done = await gh('/git/commits', {method: 'POST', body: {message: `${title}\n\n由後台的豆單產生器更新：同步 ${region}/catalog.js、豆單 PDF、商品照片與預先渲染頁面。`, tree: tree.sha, parents: [head]}});
+    const tree = await gh('/git/trees', {method: 'POST', body: {base_tree: root.tree.sha, tree: files.map(({cat: _, pic: __, ...f}) => f)}}), done = await gh('/git/commits', {method: 'POST', body: {message: `${title}\n\n由後台的豆單產生器更新：同步 ${region}/catalog.js、豆單 PDF 與圖片、商品照片與預先渲染頁面。`, tree: tree.sha, parents: [head]}});
     try { await gh(`/git/refs/heads/${main}`, {method: 'PATCH', body: {sha: done.sha, force: false}}); } catch (err) { throw err.status === 422 ? Object.assign(err, {retry: true}) : err; }
   }
   return {catalog, next};
@@ -149,7 +157,7 @@ async function go() {
   }
   delete dialog.dataset.busy; step(LINE); rows[LIVE].className = 'active'; setSite(region, got.next, my.sites[region]); my.sites = {};
   ctx.onDone({region, cat, catalog: got.next, ids: my.made.ids, left: my.left}); const page = new URL(`../${region}/${CATS[cat].page}`, location.href).href, out = $('#publish-result');
-  if (out) out.innerHTML = `<div class="result"><h3>已經送出</h3><p class="fine" id="live">官網正在更新，大約一分鐘。可以先關掉這個視窗。${my.noSheet ? '豆單 PDF 太大，這次沒有放上官網。' : ''}</p><p class="fine" id="live-line" hidden>LINE 圖文選單還在換，先不要關掉這個網頁。</p><div class="btns"><a class="btn quiet" href="${esc(page)}" target="_blank" rel="noopener">${ICON.out}打開${SITES[region]}</a></div></div>`;
+  if (out) out.innerHTML = `<div class="result"><h3>已經送出</h3><p class="fine" id="live">官網正在更新，大約一分鐘。可以先關掉這個視窗。${my.noSheet ? '豆單 PDF 太大，這次沒有放上官網。' : ''}${my.noPics && answering() ? '豆單圖片這次沒有做成，客人在 LINE 會先收到官網連結；再更新一次就會補上。' : ''}</p><p class="fine" id="live-line" hidden>LINE 圖文選單還在換，先不要關掉這個網頁。</p><div class="btns"><a class="btn quiet" href="${esc(page)}" target="_blank" rel="noopener">${ICON.out}打開${SITES[region]}</a></div></div>`;
   // 台灣站寫好了，LINE 上的選單跟著換。沒換成功不影響官網，可以在這裡再試一次
   my.toLine = async () => {
     if (!await follow) { rows[LINE].className = 'done'; return; } const wait = $('#live-line'), bad = $('#line-bad'), here = () => job === my && dialog.open; if (bad) bad.remove(); rows[LINE].className = 'active'; if (wait && job === my) wait.hidden = false;
@@ -165,7 +173,7 @@ async function go() {
   while (Date.now() < until) {
     await sleep(5000);
     try { const r = await fetch(`../${region}/catalog.js?v=${Date.now()}`, {cache: 'no-store'}); if (!r.ok || await r.text() !== got.catalog) continue; } catch { continue; }
-    if (job === my && $('#live')) { rows[LIVE].className = 'done'; $('#publish-result h3').textContent = `${SITES[region]}更新好了`; $('#live').textContent = '重新整理官網就看得到。'; } if (!dialog.open) toast(`${SITES[region]}更新好了`); return;
+    if (job === my && $('#live')) { rows[LIVE].className = 'done'; $('#publish-result h3').textContent = `${SITES[region]}更新好了`; $('#live').textContent = `重新整理官網就看得到。${region === 'tw' && answering() && !my.noPics ? '客人在 LINE 問豆單，收到的也是新的這一份。' : ''}`; } if (!dialog.open) toast(`${SITES[region]}更新好了`); return;
   }
   if (job === my && $('#live')) $('#live').textContent = '官網還在更新，請過幾分鐘再重新整理官網。';
 }

@@ -1,16 +1,16 @@
-// 業主更新官網前的內容檢查。業主的帳號只能改商品資料、豆單上的標題與說明、月份與免運條件、代烘費、商品照片、可下載的豆單 PDF，
+// 業主更新官網前的內容檢查。業主的帳號只能改商品資料、豆單上的標題與說明、月份與免運條件、代烘費、商品照片、可下載的豆單 PDF 和圖片，
 // 以及由商品資料產生的頁面；就算密碼外洩，也不能把程式碼、外部連結或其他檔案放進官網。
 // 不認得的寫法一律退回，寧可擋錯也不放行。
 
 export const REGIONS = ['tw', 'cn'], PAGES = ['index', 'coffee', 'roasting', 'story', 'journal', 'connect', 'contact', 'privacy'], SHEETS = ['roasted', 'roasting', 'green'];
 const LISTS = ['roasted', 'roasting', 'green', 'dripBags'];
-export const PHOTO = /^assets\/products\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,118}\.(?:jpe?g|png|webp)$/i;
+export const PHOTO = /^assets\/products\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,118}\.(?:jpe?g|png|webp)$/i, PIC = /^assets\/menu-(?:roasted|roasting|green)-[1-5]\.jpg$/;      // PHOTO：商品照片；PIC：豆單的圖片
 const LABEL = {name: '名稱', variety: '品種', process: '處理法', origin: '產地', originEn: '英文產地', altitude: '海拔', weight: '包裝', price: '價格', notes: '風味', variants: '包裝與價格', tiers: '級距價格', series: '系列', image: '照片'};
 const refuse = why => { throw new Error(why); };
 
 /* ---------- catalog.js：只能是資料 ---------- */
 const serialize = catalog => 'window.DURAS_CATALOG = ' + JSON.stringify(catalog, null, 2) + ';\n';
-const loose = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+export const loose = text => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 const FIELDS = new Set(['id', 'name', 'variety', 'process', 'origin', 'originEn', 'altitude', 'weight', 'price', 'notes', 'variants', 'tiers', 'series', 'sourceNumber', 'batch', 'currency', 'taxIncluded', 'image', 'icon', 'labelBrand', 'hidden', 'soldOut']);
 const PARTS = {variants: ['weight', 'price'], tiers: ['unitPrice', 'minimumKg']}, NUMBERS = ['price', 'unitPrice', 'minimumKg'];
 const text = (v, max = 120) => typeof v === 'string' && v.length <= max && !/[<>\u0000-\u001f\u007f\u2028\u2029]/.test(v);
@@ -28,6 +28,13 @@ function checkValue(key, v) {
 // 商品以外可以跟著豆單改的設定：標題、到港月份、免運條件、代烘費、豆單上的字、豆單 PDF。其他一律要跟官網目前的一樣
 const swap = (a, b, keys) => { const rest = o => JSON.stringify(o && typeof o === 'object' ? {...o, ...Object.fromEntries(keys.map(k => [k, 0]))} : o); return !!a && typeof a === 'object' && !Array.isArray(a) && keys.every(k => k in a) && rest(a) === rest(b); };
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v), only = (v, keys) => isObject(v) && Object.keys(v).every(k => keys.includes(k));
+// 豆單的圖片：一頁一張，跟同一份豆單的 PDF 一起更新，?v= 也一樣。LINE 一次最多回五則，所以最多五張
+const arePics = (cat, list) => Array.isArray(list) && list.length <= 5 && list.every((file, i) => typeof file === 'string' && new RegExp(`^menu-${cat}-${i + 1}\\.jpg\\?v=[a-z0-9]{1,20}$`).test(file));
+// 官網目前這一份豆單的圖片檔名。PDF 換過了、圖片還是上一份的，就當成沒有，不拿舊的給客人看
+export function sheetPics(catalog, cat) {
+  const list = (catalog.sheetPics || {})[cat], pdf = (catalog.sheets || {})[cat], version = file => file.split('?v=')[1];
+  return arePics(cat, list) && (!pdf || list.every(file => version(file) === version(pdf))) ? list : [];
+}
 const MORE = {
   roastedHeading: v => text(v, 60), greenHeading: v => text(v, 60),
   greenArrivalMonth: v => v === null || (typeof v === 'string' && /^20\d\d-(?:0[1-9]|1[0-2])$/.test(v)),
@@ -35,7 +42,8 @@ const MORE = {
   roastingFee: (v, old) => swap(v, old, ['amount']) && checkValue('price', v.amount),
   shipping: (v, old) => swap(v, old, ['threshold', 'sourceText']) && checkValue('price', v.threshold) && text(v.sourceText, 60),
   menus: v => only(v, SHEETS) && Object.values(v).every(m => only(m, ['title', 'headline', 'tagline', 'note', 'parts']) && ['title', 'headline', 'tagline', 'note'].every(k => text(m[k])) && Array.isArray(m.parts) && m.parts.length <= 60 && m.parts.every(x => only(x, ['at', 'name']) && checkValue('id', x.at) && text(x.name, 60))),
-  sheets: v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([k, file]) => SHEETS.includes(k) && typeof file === 'string' && (file === '' || new RegExp(`^menu-${k}\\.pdf\\?v=[a-z0-9]{1,20}$`).test(file)))
+  sheets: v => !!v && typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([k, file]) => SHEETS.includes(k) && typeof file === 'string' && (file === '' || new RegExp(`^menu-${k}\\.pdf\\?v=[a-z0-9]{1,20}$`).test(file))),
+  sheetPics: v => only(v, SHEETS) && Object.entries(v).every(([k, list]) => arePics(k, list))
 };
 export function checkCatalog(next, now) {
   if (typeof next !== 'string' || next.length > 400000) refuse('catalog 太大');
@@ -57,9 +65,10 @@ export function checkCatalog(next, now) {
       for (const [k, v] of Object.entries(p)) if (!FIELDS.has(k) || !checkValue(k, v)) refuse(`商品「${String(p.name).slice(0, 20)}」的${LABEL[k] || ' ' + k.slice(0, 20) + ' '}有不能用的符號（< 或 >）、太長，或格式不對`);
     }
   }
-  // 換掉的豆單 PDF：要跟這次更新一起送來，免得官網上的下載連結打不開
+  // 換掉的豆單 PDF 和圖片：要跟這次更新一起送來，免得連結打不開
   const newSheets = Object.keys(data.sheets || {}).filter(k => data.sheets[k] && data.sheets[k] !== (old.sheets || {})[k]);
-  return {data, newSheets};
+  const pics = c => Object.values(c.sheetPics || {}).flat(), newPics = pics(data).filter(file => !pics(old).includes(file)).map(file => file.split('?')[0]);
+  return {data, newSheets, newPics, pics: pics(data).map(file => file.split('?')[0])};
 }
 
 /* ---------- 頁面：只能換掉 <div id="app"> 裡面，而且只能是一般的文字與圖片標籤 ---------- */

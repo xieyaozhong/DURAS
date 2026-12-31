@@ -15,6 +15,8 @@ GITHUB_REPO = "xieyaozhong/DURAS"
 # 業主用 Google 登入：Google 的用戶端 ID，跟 admin/login-config.js 的 google 要一樣。留空就是還沒開通
 GOOGLE_CLIENT_ID = "986784185224-0npfqcomjgl9jjsvq7fqmmihdga0eqdn.apps.googleusercontent.com"
 GITHUB_BRANCH = "main"
+# 這支程式自己收 LINE 訊息的網址（cloudflare/line-desk.js）。在後台打開自動回覆時，會把它設成 LINE 官方帳號的 Webhook 網址
+LINE_HOOK = "https://duras-github-login.handsomeboy784.workers.dev/line/hook"
 
 # 業主帳號的資料（cloudflare/owner-desk.js）。部署時會自動建立，免費方案可用。
 [[durable_objects.bindings]]

@@ -13,12 +13,12 @@
 //   owner:<id>       業主：稱呼、帳號、密碼雜湊（PBKDF2＋鹽）、Google 帳號的代號與 Email、登入期限、設定連結的雜湊
 //   session:<雜湊>   登入中的裝置。只存雜湊，拿到資料庫也無法冒用
 //   strike:<誰>      猜錯密碼的次數（同一個網路、同一個帳號各算各的）
-//   photo:<sha>      剛上傳、等著發布的照片；pdf:<sha> 是等著發布的豆單 PDF
+//   photo:<sha>      剛上傳、等著發布的照片；pdf:<sha> 是等著發布的豆單 PDF，pic:<sha> 是豆單的圖片
 //   menu:<編號>      豆單紀錄的清單：名稱、哪一站、幾款、做成什麼、誰做的；thumb:<編號> 是縮圖
 //   sheet:<編號>     那一份豆單本身：內容、版型、自己上傳的 Logo
 //   work:<誰>:<哪一份> 做到一半的豆單：內容與版型。誰：業主是 o.<id>，用 GitHub 登入的是 g.<帳號>
 //   file:<誰>:<編號>  裡面用到的圖：自己上傳的 Logo、要放上官網的照片；pack:<誰> 是這些圖的清單
-//   line、line-menu  連結的 LINE 官方帳號，和掛在上面的圖文選單（line-desk.js）
+//   line、line-menu、line-reply  連結的 LINE 官方帳號、掛在上面的圖文選單、自動回覆豆單圖片（line-desk.js）
 //   lock             加密信封（box.js）用的一對鑰匙，第一次用到時產生
 //
 // 端點（POST、JSON；需要登入的帶 Authorization: Bearer <登入碼>）：
@@ -31,15 +31,16 @@
 //   /owner/logout    登入中
 //   /owner/back      只能經過 /box：用 cookie 找回登入 → 同 login，沒有就回 {}
 //   /owner/read      登入中 {path, raw}                → 讀官網儲存庫（公開內容）
-//   /owner/photo     登入中 {data}                     → {sha}
+//   /owner/photo     登入中 {data, pic}                → {sha}。pic: true 是豆單的圖片，只收 1 MB 以內的 JPG
 //   /owner/pdf       登入中 {data}                     → {sha} 豆單 PDF，只收豆單產生器做的
-//   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove, sheets} → {sha}
+//   /owner/publish   登入中 {region, base, summary, catalog, pages, photos, remove, sheets, pics} → {sha}
 //   /owner/menu      登入中，或 Bearer 為 GitHub 登入權杖 {action: list|get|put|mark|remove|restore, …} 豆單紀錄
 //   /owner/work      跟 menu 一樣的人 {action: list|put|file|pack, …} 做到一半的豆單
-//   /owner/line      跟 menu 一樣的人 {action: status|link|show|off|unlink, …} LINE 圖文選單，見 line-desk.js
+//   /owner/line      跟 menu 一樣的人 {action: status|link|show|off|reply|unlink, …} LINE 官方帳號，見 line-desk.js
 //   /owner/admin     Bearer 為 GitHub 登入權杖 {action: list|link|unlink|invite|reset|remove|term|extend, …}
 //   /owner/ping      試試看連不連得到。經過 /box 而且帶著登入 cookie 時多回 kept: true，用來確認轉送的主機有把 cookie 送過來
 //   /owner/key       → {key} 加密信封用的公鑰
+//   /line/hook       LINE 送來的客人訊息，不用登入，看 LINE 的簽章（line-desk.js 的 hook）
 //   /box             加密信封：裡面是上面任何一個，或 /token、/refresh
 //
 // cookie：後台從備用入口的網址打開時（render.yaml），登入碼另外存一份在 cookie（login、google、setup、me 帶 keep: true）。
@@ -51,12 +52,12 @@ import {newLock, loadLock, openBox} from './box.js';
 import {googleUser} from './google-id.js';
 import {Refuse} from './refuse.js';
 import {LineDesk} from './line-desk.js';
-import {REGIONS, PAGES, PHOTO, SHEETS, checkCatalog, checkPage, isPhoto, isSheet} from './owner-check.js';
+import {REGIONS, PAGES, PHOTO, PIC, SHEETS, checkCatalog, checkPage, isPhoto, isSheet} from './owner-check.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const VISIT = 12 * HOUR, ROUNDS = 100000;      // VISIT：沒勾選保持登入。ROUNDS：Workers 允許的上限
 const TERMS = [7, 30, 90, 180, 365], days = (v, fallback) => TERMS.includes(v) ? v : fallback;      // 登入期限與設定連結期限可以選的天數，最長一年
-const BODY_MAX = 7 * 1024 * 1024, PHOTO_MAX = 4 * 1024 * 1024, OWNERS_MAX = 20, DEVICES_MAX = 10;
+const BODY_MAX = 7 * 1024 * 1024, HOOK_MAX = 2 * 1024 * 1024, PHOTO_MAX = 4 * 1024 * 1024, PIC_MAX = 1024 * 1024, OWNERS_MAX = 20, DEVICES_MAX = 10;
 const MENUS_MAX = 2000, SHEET_MAX = 1.8 * 1024 * 1024, THUMB_MAX = 90000, MADE = ['png', 'pdf', 'print', 'draft'], WORK_MAX = 400 * 1024, FILES_MAX = 40;      // 資料庫一格最多 2 MB，豆單存成 UTF-8（直接存中文字串會佔兩倍）
 
 const bytes = s => new TextEncoder().encode(s);
@@ -95,13 +96,18 @@ export class OwnerDesk extends DurableObject {
 
   async fetch(request) {
     const path = new URL(request.url).pathname.replace(/\/+$/, ''), ip = request.headers.get('CF-Connecting-IP') || '';
-    if (path === '/box') return this.box(request, ip);
+    if (path === '/box') return this.box(request, ip); if (path === '/line/hook') return this.heard(request);
     let out;
     try {
       const input = parse(await new Blob(await take(request, limit(path))).text());
       out = await this.run(path, input, (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim(), ip);
     } catch (err) { out = failed(err); }
     return new Response(out.text ?? JSON.stringify(out.data), {status: out.status, headers: {'Content-Type': out.type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
+  }
+  // LINE 送來的客人訊息。LINE 只看狀態碼，不用回內容
+  async heard(request) {
+    let status = 200; try { await this.line.hook(new Uint8Array(await new Blob(await take(request, HOOK_MAX)).arrayBuffer()), request.headers.get('X-Line-Signature') || ''); } catch (err) { status = failed(err).status; }
+    return new Response(null, {status});
   }
   // 回傳 {status, data} 或 {status, text, type}；cookie: [登入碼, 期限] 只有經過 /box 時才會設定
   async run(url, input, bearer, ip, passed = '', kept = '') {
@@ -377,11 +383,11 @@ export class OwnerDesk extends DurableObject {
     const res = await this.github(path, {raw: !!raw});
     return {status: res.status, text: await res.text(), type: res.headers.get('Content-Type') || 'text/plain'};
   }
-  async photo({data}) {
+  async photo({data, pic}) {
     let b; try { b = unb64(data); } catch { throw new Refuse(400, 'bad_photo'); }
-    if (b.length > PHOTO_MAX) throw new Refuse(413, 'too_big'); if (!isPhoto(b)) throw new Refuse(400, 'bad_photo');
+    if (b.length > (pic ? PIC_MAX : PHOTO_MAX)) throw new Refuse(413, 'too_big'); if (!isPhoto(b) || (pic && b[0] !== 0xff)) throw new Refuse(400, 'bad_photo');
     const {sha} = await this.api('/git/blobs', {method: 'POST', body: {content: b64(b), encoding: 'base64'}});
-    await this.db.put('photo:' + sha, Date.now() + DAY); return {sha};
+    await this.db.put((pic ? 'pic:' : 'photo:') + sha, Date.now() + DAY); return {sha};
   }
   async pdf({data}) {
     let b; try { b = unb64(data); } catch { throw new Refuse(400, 'bad_pdf'); }
@@ -389,12 +395,12 @@ export class OwnerDesk extends DurableObject {
     const {sha} = await this.api('/git/blobs', {method: 'POST', body: {content: b64(b), encoding: 'base64'}});
     await this.db.put('pdf:' + sha, Date.now() + DAY); return {sha};
   }
-  async publish({region, base, summary, catalog, pages, photos, remove, sheets}, owner) {
+  async publish({region, base, summary, catalog, pages, photos, remove, sheets, pics}, owner) {
     const bad = why => { throw new Refuse(400, 'refused', {why}); }, branch = this.env.GITHUB_BRANCH || 'main';
     if (!REGIONS.includes(region)) bad('地區不對');
     const head = (await this.api('/git/ref/heads/' + branch)).object.sha; if (base !== head) throw new Refuse(409, 'outdated');
     const now = path => this.api(`/contents/${region}/${path}?ref=${head}`, {raw: true}), entry = (path, more) => ({path: `${region}/${path}`, mode: '100644', type: 'blob', ...more}), tree = [];
-    let data, newSheets; const old = await now('catalog.js'); try { ({data, newSheets} = checkCatalog(catalog, old)); } catch (err) { bad(err.message); }
+    let data, newSheets, newPics, kept; const old = await now('catalog.js'); try { ({data, newSheets, newPics, pics: kept} = checkCatalog(catalog, old)); } catch (err) { bad(err.message); }
     tree.push(entry('catalog.js', {content: catalog}));
     for (const [name, html] of Object.entries(pages && typeof pages === 'object' ? pages : {})) {
       if (!PAGES.includes(name)) bad('不能改這個頁面'); const before = await now(name + '.html');
@@ -413,10 +419,19 @@ export class OwnerDesk extends DurableObject {
       newSheets.splice(newSheets.indexOf(s.cat), 1); tree.push(entry(`assets/menu-${s.cat}.pdf`, {sha: s.sha}));
     }
     if (newSheets.length) bad('缺少豆單 PDF');
-    for (const path of Array.isArray(remove) ? remove.slice(0, 60) : []) { if (typeof path !== 'string' || !PHOTO.test(path) || path.includes('..') || used.has(path)) bad('不能移除這個檔案'); tree.push(entry(path, {sha: null})); }
+    for (const s of Array.isArray(pics) ? pics.slice(0, 15) : []) {
+      if (!s || !newPics.includes(s.file)) bad('豆單圖片的位置不對');
+      if (!/^[0-9a-f]{40}$/.test(s.sha) || !await this.db.get('pic:' + s.sha)) bad('豆單圖片要重新上傳');
+      newPics.splice(newPics.indexOf(s.file), 1); tree.push(entry('assets/' + s.file, {sha: s.sha}));
+    }
+    if (newPics.length) bad('缺少豆單圖片');
+    for (const path of Array.isArray(remove) ? remove.slice(0, 60) : []) {
+      const pic = typeof path === 'string' && PIC.test(path) && !kept.includes(path.slice(7)), photo = typeof path === 'string' && PHOTO.test(path) && !path.includes('..') && !used.has(path);
+      if (!pic && !photo) bad('不能移除這個檔案'); tree.push(entry(path, {sha: null}));
+    }
     const line = (typeof summary === 'string' ? summary : '').replace(/[\r\n]+/g, ' ').replace(/@/g, '＠').replace(/\[/g, '［').replace(/\]/g, '］').trim().slice(0, 300) || '豆單產生器：更新官網';
     const {tree: {sha: root}} = await this.api('/git/commits/' + head), made = await this.api('/git/trees', {method: 'POST', body: {base_tree: root, tree}});
-    const done = await this.api('/git/commits', {method: 'POST', body: {message: `${line}\n\n業主在後台的豆單產生器更新：同步 ${region}/catalog.js、豆單 PDF、商品照片與預先渲染頁面。`, tree: made.sha, parents: [head]}});
+    const done = await this.api('/git/commits', {method: 'POST', body: {message: `${line}\n\n業主在後台的豆單產生器更新：同步 ${region}/catalog.js、豆單 PDF 與圖片、商品照片與預先渲染頁面。`, tree: made.sha, parents: [head]}});
     await this.api('/git/refs/heads/' + branch, {method: 'PATCH', body: {sha: done.sha, force: false}});
     const fresh = await this.db.get('owner:' + owner.id); if (fresh) await this.save({...fresh, lastPublish: Date.now()});
     return {sha: done.sha};
@@ -497,7 +512,7 @@ export class OwnerDesk extends DurableObject {
     const now = Date.now(), dead = [];
     for (const [k, s] of await this.db.list({prefix: 'session:'})) if (s.until < now) dead.push(k);
     for (const [k, s] of await this.db.list({prefix: 'strike:'})) if (now - s.at > DAY) dead.push(k);
-    for (const prefix of ['photo:', 'pdf:']) for (const [k, until] of await this.db.list({prefix})) if (until < now) dead.push(k);
+    for (const prefix of ['photo:', 'pdf:', 'pic:']) for (const [k, until] of await this.db.list({prefix})) if (until < now) dead.push(k);
     for (const [k, m] of await this.db.list({prefix: 'menu:'})) if (m.gone && now - m.gone > 30 * DAY) dead.push(k, 'sheet:' + m.id, 'thumb:' + m.id);
     for (let i = 0; i < dead.length; i += 100) await this.db.delete(dead.slice(i, i + 100));
     for (const k of (await this.db.list({prefix: 'pack:'})).keys()) await this.unpack(k.slice(5));

@@ -1,10 +1,10 @@
 // LINE 圖文選單的畫面：把台灣站的豆單畫成 LINE 聊天室下方那塊選單，一份豆單一個分頁，內容跟官網同一份資料。
 // 這裡只負責排版和算出哪裡可以點，連線在 line.js；真正掛到 LINE 上的是 cloudflare/line-desk.js。
 // 2500 × 1686 是 LINE 的大型選單，手機上大約縮成 390 × 263，所以最小的字也要 60 以上才看得清楚。
-import {Type, Page, bean} from './engine.js?v=20270101a';
-import {facesFor, ensure} from './fonts.js?v=20270101a';
-import {PALETTES, DOCS, docFrom} from './data.js?v=20270101a';
-import {CATS, SELLS} from './sync.js?v=20270101a';
+import {Type, Page, bean} from './engine.js?v=20270101b';
+import {facesFor, ensure} from './fonts.js?v=20270101b';
+import {PALETTES, DOCS, docFrom} from './data.js?v=20270101b';
+import {CATS, SELLS} from './sync.js?v=20270101b';
 
 export const SIZE = {w: 2500, h: 1686}, HELLO = '您好，我想詢問：';                     // HELLO：按「詢問訂購」時先替客人打好的開頭，要跟 cloudflare/line-desk.js 一樣
 const LOOK = 1;                                                            // 版面改了就加一，後台才會知道 LINE 上的是舊版面
